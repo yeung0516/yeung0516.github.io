@@ -1,0 +1,354 @@
+const DEEPL_FREE_ORIGIN = "https://api-free.deepl.com";
+const MAX_TEXT_LENGTH = 5000;
+const MAX_TARGETS = 2;
+const RETRY_DELAYS_MS = [300, 900];
+
+export default {
+  async fetch(request, env, context) {
+    const origin = request.headers.get("Origin") || "";
+    const allowedOrigin = getAllowedOrigin(origin, env.ALLOWED_ORIGIN);
+
+    if (request.method === "OPTIONS") {
+      return origin && !allowedOrigin
+        ? json({ message: "Origin not allowed." }, 403, origin, env.ALLOWED_ORIGIN)
+        : new Response(null, {
+            status: 204,
+            headers: corsHeaders(allowedOrigin),
+          });
+    }
+
+    if (!allowedOrigin) {
+      return json({ message: "Origin not allowed." }, 403, "", env.ALLOWED_ORIGIN);
+    }
+
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === "/config" && request.method === "GET") {
+        return json({
+          configured: Boolean(env.DEEPL_API_KEY),
+          turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
+          maxCharacters: MAX_TEXT_LENGTH,
+          defaultTargets: ["EN-US", "ZH-HANT"],
+        }, 200, allowedOrigin);
+      }
+
+      if (!env.DEEPL_API_KEY) {
+        return json({ message: "Translation service is not configured." }, 503, allowedOrigin);
+      }
+
+      if (url.pathname === "/translate" && request.method === "POST") {
+        return await translate(request, env, allowedOrigin, context);
+      }
+
+      if (url.pathname === "/languages" && request.method === "GET") {
+        return await languages(request, env, allowedOrigin);
+      }
+
+      if (url.pathname === "/usage" && request.method === "GET") {
+        return await usage(request, env, allowedOrigin);
+      }
+
+      return json({ message: "Not found." }, 404, allowedOrigin);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        return json(
+          { message: error.message, code: error.code, traceIds: error.traceIds },
+          error.status,
+          allowedOrigin,
+          env.ALLOWED_ORIGIN,
+          error.headers,
+        );
+      }
+
+      console.error("Unexpected worker error", error);
+      return json({ message: "Translation service is temporarily unavailable." }, 502, allowedOrigin);
+    }
+  },
+};
+
+async function translate(request, env, origin, context) {
+  assertContentType(request);
+  const body = await readJson(request);
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  const targets = Array.isArray(body.targets) ? [...new Set(body.targets)] : [];
+
+  if (!text) {
+    throw new ApiError(400, "Enter text to translate.", "invalid_text");
+  }
+  if ([...text].length > MAX_TEXT_LENGTH) {
+    throw new ApiError(400, `Text must be ${MAX_TEXT_LENGTH} characters or fewer.`, "text_too_long");
+  }
+  if (!targets.length || targets.length > MAX_TARGETS) {
+    throw new ApiError(400, `Select between 1 and ${MAX_TARGETS} target languages.`, "invalid_targets");
+  }
+  if (targets.some((target) => typeof target !== "string" || !/^[A-Z]{2,3}(?:-[A-Z]{2,4})?$/.test(target))) {
+    throw new ApiError(400, "One or more target language codes are invalid.", "invalid_target_code");
+  }
+
+  await verifyTurnstile(body.turnstileToken, request, env);
+
+  if (env.RATE_LIMITS) {
+    await checkRateLimit(request, env);
+  }
+
+  const results = await Promise.allSettled(
+    targets.map((targetLang) => deeplRequest(env, "/v2/translate", {
+      method: "POST",
+      body: JSON.stringify({
+        text: [text],
+        target_lang: targetLang,
+        show_billed_characters: true,
+        preserve_formatting: true,
+        model_type: "prefer_quality_optimized",
+      }),
+    })),
+  );
+
+  const translations = [];
+  const failures = [];
+  let detectedSourceLanguage = "";
+
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      const reason = result.reason;
+      failures.push({ target: targets[index], message: reason instanceof Error ? reason.message : "Translation failed." });
+      return;
+    }
+
+    const item = result.value.data.translations?.[0];
+    if (!item) {
+      failures.push({ target: targets[index], message: "DeepL returned no translation." });
+      return;
+    }
+
+    detectedSourceLanguage ||= item.detected_source_language || "";
+    translations.push({
+      target: targets[index],
+      text: item.text,
+      billedCharacters: item.billed_characters ?? [...text].length,
+      traceId: result.value.traceId,
+    });
+  });
+
+  if (!translations.length) {
+    const apiError = results.find(
+      (result) => result.status === "rejected" && result.reason instanceof ApiError,
+    )?.reason;
+    if (apiError) {
+      throw apiError;
+    }
+    const failure = failures[0]?.message || "DeepL could not translate the text.";
+    throw new ApiError(502, failure, "translation_failed");
+  }
+
+  return json({
+    detectedSourceLanguage,
+    translations,
+    failures,
+  }, 200, origin);
+}
+
+async function languages(request, env, origin) {
+  const cache = caches.default;
+  const cacheKey = new Request(`${request.url.split("?", 1)[0]}?resource=translate_text`, request);
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return withCors(cached, origin);
+  }
+
+  const result = await deeplRequest(env, "/v3/languages?resource=translate_text");
+  const languages = (Array.isArray(result.data) ? result.data : [])
+    .filter((language) => language.usable_as_target)
+    .map((language) => ({
+      code: String(language.lang).toUpperCase(),
+      name: language.name,
+      status: language.status,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const response = json({ languages, traceId: result.traceId }, 200, origin);
+  response.headers.set("Cache-Control", "public, max-age=86400");
+  await cache.put(cacheKey, stripCors(response.clone()));
+  return response;
+}
+
+async function usage(request, env, origin) {
+  const result = await deeplRequest(env, "/v2/usage");
+  const characterCount = Number(result.data.character_count || 0);
+  const characterLimit = Number(result.data.character_limit || 0);
+
+  return json({
+    characterCount,
+    characterLimit,
+    remaining: Math.max(0, characterLimit - characterCount),
+    startTime: result.data.start_time || null,
+    endTime: result.data.end_time || null,
+    traceId: result.traceId,
+  }, 200, origin);
+}
+
+async function deeplRequest(env, path, init = {}) {
+  const requestInit = {
+    ...init,
+    headers: {
+      Authorization: `DeepL-Auth-Key ${env.DEEPL_API_KEY}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  };
+
+  let response;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    response = await fetch(`${DEEPL_FREE_ORIGIN}${path}`, {
+      ...requestInit,
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (response.ok || (response.status !== 429 && response.status < 500 && response.status !== 529)) {
+      break;
+    }
+    if (attempt < RETRY_DELAYS_MS.length) {
+      await delay(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+
+  const traceId = response.headers.get("X-Trace-ID") || "";
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    const message = data.message || data.error?.message || "DeepL request failed.";
+    const code = response.status === 456 ? "quota_exhausted" : `deepl_${response.status}`;
+    throw new ApiError(response.status, message, code, traceId ? [traceId] : [], retryAfterHeaders(response));
+  }
+
+  return { data, traceId };
+}
+
+async function verifyTurnstile(token, request, env) {
+  if (!env.TURNSTILE_SECRET) {
+    return;
+  }
+  if (typeof token !== "string" || !token) {
+    throw new ApiError(400, "Human verification is required.", "turnstile_required");
+  }
+
+  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      secret: env.TURNSTILE_SECRET,
+      response: token,
+      remoteip: request.headers.get("CF-Connecting-IP") || "",
+      idempotency_key: crypto.randomUUID(),
+    }),
+  });
+  const result = await response.json();
+  if (!result.success) {
+    throw new ApiError(403, "Human verification failed. Please try again.", "turnstile_failed");
+  }
+}
+
+async function checkRateLimit(request, env) {
+  const clientKey = await hashIp(request.headers.get("CF-Connecting-IP") || "unknown");
+  const bucket = Math.floor(Date.now() / 60000);
+  const key = `translate:${clientKey}:${bucket}`;
+  const count = Number(await env.RATE_LIMITS.get(key) || 0);
+  const limit = Number(env.REQUESTS_PER_MINUTE || 6);
+  if (count >= limit) {
+    throw new ApiError(429, "Too many translations. Please wait a minute.", "rate_limited", [], { "Retry-After": "60" });
+  }
+  await env.RATE_LIMITS.put(key, String(count + 1), { expirationTtl: 120 });
+}
+
+function assertContentType(request) {
+  if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+    throw new ApiError(415, "Content-Type must be application/json.", "invalid_content_type");
+  }
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > 32768) {
+    throw new ApiError(413, "Request body is too large.", "body_too_large");
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError(400, "Request body must be valid JSON.", "invalid_json");
+  }
+}
+
+function getAllowedOrigin(origin, configuredOrigins) {
+  const allowed = String(configuredOrigins || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return allowed.includes(origin) ? origin : "";
+}
+
+function corsHeaders(origin) {
+  return {
+    "Access-Control-Allow-Origin": origin || "null",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function json(data, status = 200, origin = "", configuredOrigin = "", headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...corsHeaders(origin),
+      ...headers,
+    },
+  });
+}
+
+function withCors(response, origin) {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin || "null");
+  headers.set("Vary", "Origin");
+  return new Response(response.body, { status: response.status, headers });
+}
+
+function stripCors(response) {
+  const headers = new Headers(response.headers);
+  headers.delete("Access-Control-Allow-Origin");
+  headers.delete("Vary");
+  return new Response(response.body, { status: response.status, headers });
+}
+
+function retryAfterHeaders(response) {
+  const value = response.headers.get("Retry-After");
+  return value ? { "Retry-After": value } : {};
+}
+
+async function hashIp(value) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].slice(0, 12).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function delay(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+class ApiError extends Error {
+  constructor(status, message, code = "request_failed", traceIds = [], headers = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.traceIds = traceIds;
+    this.headers = headers;
+  }
+}

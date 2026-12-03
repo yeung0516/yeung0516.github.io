@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="https://yeung0516-translator.yeunghy0516.workers.dev">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:8787; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#f6f3ea">
+  <title>LingoShift | DeepL Translator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f6f3ea;
+      --paper-strong: #fffdf7;
+      --ink: #18322a;
+      --muted: #65726d;
+      --line: #c9cec7;
+      --green: #1f6b55;
+      --green-soft: #dcebe3;
+      --coral: #d84a34;
+      --coral-soft: #f5d8ce;
+      --blue: #336f8c;
+      --blue-soft: #dceaf1;
+      --yellow: #edb93e;
+      --shadow: 0 12px 30px rgba(24, 50, 42, 0.08);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(24, 50, 42, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(24, 50, 42, 0.035) 1px, transparent 1px);
+      background-size: 32px 32px;
+      font-family: "DM Sans", sans-serif;
+    }
+
+    button,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button,
+    select {
+      color: inherit;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid rgba(51, 111, 140, 0.28);
+      outline-offset: 2px;
+    }
+
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 253, 247, 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .header-inner {
+      width: min(1500px, calc(100% - 40px));
+      min-height: 76px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      background: var(--yellow);
+      box-shadow: 4px 4px 0 var(--ink);
+      font-family: "Newsreader", serif;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .brand-copy strong {
+      display: block;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 26px;
+      line-height: 1;
+    }
+
+    .brand-copy span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .quota-widget {
+      width: min(390px, 48vw);
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper-strong);
+    }
+
+    .quota-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .quota-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .quota-value {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .quota-track {
+      height: 5px;
+      margin-top: 7px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: #e6e5dc;
+    }
+
+    .quota-fill {
+      width: 0;
+      height: 100%;
+      background: var(--green);
+      transition: width 240ms ease, background-color 240ms ease;
+    }
+
+    .quota-reset {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+    }
+
+    main {
+      width: min(1500px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 42px 0 28px;
+    }
+
+    .workspace-heading {
+      margin-bottom: 24px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    h1 {
+      max-width: 720px;
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 62px;
+      font-weight: 600;
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+
+    .service-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--paper-strong);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .service-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--yellow);
+    }
+
+    .translator-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      background: var(--paper-strong);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .translation-pane {
+      min-width: 0;
+      min-height: 510px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .translation-pane + .translation-pane {
+      border-left: 1px solid var(--line);
+    }
+
+    .pane-header {
+      min-height: 65px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #fffaf0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pane-kicker {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .pane-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .detected-language {
+      max-width: 190px;
+      overflow: hidden;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    select {
+      max-width: 210px;
+      min-height: 38px;
+      padding: 6px 34px 6px 10px;
+      border: 1px solid var(--ink);
+      border-radius: 6px;
+      background: var(--paper-strong);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .text-area-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 360px;
+      flex: 1;
+      resize: none;
+      border: 0;
+      padding: 24px 22px 56px;
+      color: var(--ink);
+      background: transparent;
+      font-size: 17px;
+      line-height: 1.7;
+    }
+
+    textarea::placeholder {
+      color: #9aa39f;
+    }
+
+    textarea:focus {
+      outline: 0;
+    }
+
+    textarea[readonly] {
+      color: #254139;
+    }
+
+    .source-pane textarea {
+      background-image: linear-gradient(to bottom, transparent 40px, rgba(31, 107, 85, 0.035) 41px);
+      background-size: 100% 41px;
+    }
+
+    .text-counter {
+      position: absolute;
+      right: 18px;
+      bottom: 16px;
+      color: var(--muted);
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    .pane-footer {
+      min-height: 58px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--line);
+      background: #fffdf8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .output-note {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 11px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .button-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .button {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 10px;
+      background: var(--paper-strong);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .button:hover:not(:disabled) {
+      border-color: var(--ink);
+      background: #f7f4ea;
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .button-primary {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .button-primary:hover:not(:disabled) {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .button-icon {
+      min-width: 36px;
+      padding: 7px;
+      font-size: 16px;
+    }
+
+    .status-bar {
+      min-height: 48px;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .status-copy {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status-indicator {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--yellow);
+    }
+
+    .status-copy[data-state="busy"] .status-indicator {
+      animation: pulse 900ms ease-in-out infinite alternate;
+      background: var(--blue);
+    }
+
+    .status-copy[data-state="success"] .status-indicator {
+      background: var(--green);
+    }
+
+    .status-copy[data-state="error"] .status-indicator {
+      background: var(--coral);
+    }
+
+    .auto-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .auto-control input {
+      width: 34px;
+      height: 18px;
+      margin: 0;
+      appearance: none;
+      border: 1px solid var(--ink);
+      border-radius: 9px;
+      background: #d9ddd7;
+      cursor: pointer;
+      position: relative;
+      transition: background 160ms ease;
+    }
+
+    .auto-control input::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: var(--ink);
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .auto-control input:checked {
+      background: var(--green-soft);
+    }
+
+    .auto-control input:checked::after {
+      transform: translateX(16px);
+      background: var(--green);
+    }
+
+    .turnstile-host {
+      min-height: 0;
+      margin-top: 8px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    footer {
+      width: min(1500px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 0 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    footer a {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.35; transform: scale(0.85); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 1120px) {
+      h1 {
+        font-size: 52px;
+      }
+
+      .translator-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .source-pane {
+        grid-column: 1 / -1;
+        min-height: 350px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .translation-pane.source-pane textarea {
+        min-height: 245px;
+      }
+
+      .translation-pane:nth-child(2) {
+        border-left: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .header-inner {
+        width: min(100% - 24px, 1500px);
+        min-height: auto;
+        padding: 14px 0;
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .quota-widget {
+        width: 100%;
+      }
+
+      main {
+        width: min(100% - 24px, 1500px);
+        padding-top: 28px;
+      }
+
+      .workspace-heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      h1 {
+        font-size: 39px;
+      }
+
+      .translator-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .source-pane,
+      .translation-pane {
+        min-height: 360px;
+      }
+
+      .translation-pane + .translation-pane,
+      .translation-pane:nth-child(2) {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .translation-pane.source-pane {
+        border-top: 0;
+      }
+
+      .translation-pane textarea {
+        min-height: 250px;
+        font-size: 16px;
+      }
+
+      .pane-header {
+        align-items: flex-start;
+      }
+
+      select {
+        max-width: 185px;
+      }
+
+      .status-bar,
+      footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand" aria-label="LingoShift translator">
+        <div class="brand-mark" aria-hidden="true">L</div>
+        <div class="brand-copy">
+          <strong>LingoShift</strong>
+          <span>DeepL translator</span>
+        </div>
+      </div>
+
+      <section class="quota-widget" aria-labelledby="quota-label">
+        <div class="quota-row">
+          <span class="quota-label" id="quota-label">DeepL quota</span>
+          <span class="quota-value" id="quota-value">Checking usage...</span>
+        </div>
+        <div class="quota-track" role="progressbar" aria-label="Characters remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quota-progress">
+          <div class="quota-fill" id="quota-fill"></div>
+        </div>
+        <div class="quota-reset" id="quota-reset">Current billing period</div>
+      </section>
+    </div>
+  </header>
+
+  <main>
+    <div class="workspace-heading">
+      <h1>Write once. Read in two languages.</h1>
+      <div class="service-chip" title="Provider status">
+        <span class="service-dot" id="service-dot"></span>
+        <span id="service-label">Connecting to DeepL</span>
+      </div>
+    </div>
+
+    <section class="translator-grid" aria-label="Translation workspace">
+      <article class="translation-pane source-pane">
+        <header class="pane-header">
+          <div>
+            <span class="pane-kicker">Source</span>
+            <span class="pane-title">Auto-detect</span>
+          </div>
+          <span class="detected-language" id="detected-language">Waiting for text</span>
+        </header>
+        <div class="text-area-wrap">
+          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="Text to translate" placeholder="Type or paste a paragraph here..."></textarea>
+          <span class="text-counter" id="source-counter">0 / 5,000</span>
+        </div>
+        <footer class="pane-footer">
+          <span class="output-note">Preserves line breaks</span>
+          <div class="button-row">
+            <button class="button button-icon" id="clear-button" type="button" aria-label="Clear source text" title="Clear text">&times;</button>
+            <button class="button button-primary" id="translate-button" type="button">Translate</button>
+          </div>
+        </footer>
+      </article>
+
+      <article class="translation-pane">
+        <header class="pane-header">
+          <div>
+            <span class="pane-kicker">Translation 1</span>
+            <span class="pane-title">Primary</span>
+          </div>
+          <label>
+            <span class="visually-hidden">First target language</span>
+            <select id="target-one" aria-label="First target language"></select>
+          </label>
+        </header>
+        <div class="text-area-wrap">
+          <textarea id="output-one" readonly aria-label="First translation" placeholder="Your first translation will appear here."></textarea>
+        </div>
+        <footer class="pane-footer">
+          <span class="output-note" id="note-one">English (American)</span>
+          <button class="button" id="copy-one" type="button" disabled>Copy</button>
+        </footer>
+      </article>
+
+      <article class="translation-pane">
+        <header class="pane-header">
+          <div>
+            <span class="pane-kicker">Translation 2</span>
+            <span class="pane-title">Secondary</span>
+          </div>
+          <label>
+            <span class="visually-hidden">Second target language</span>
+            <select id="target-two" aria-label="Second target language"></select>
+          </label>
+        </header>
+        <div class="text-area-wrap">
+          <textarea id="output-two" readonly aria-label="Second translation" placeholder="Your second translation will appear here."></textarea>
+        </div>
+        <footer class="pane-footer">
+          <span class="output-note" id="note-two">Traditional Chinese (Hong Kong)</span>
+          <button class="button" id="copy-two" type="button" disabled>Copy</button>
+        </footer>
+      </article>
+    </section>
+
+    <div class="status-bar">
+      <div class="status-copy" id="status-copy" data-state="idle" role="status" aria-live="polite">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span id="status-text">Ready</span>
+      </div>
+      <label class="auto-control">
+        <input type="checkbox" id="auto-translate" checked>
+        <span>Auto-translate</span>
+      </label>
+    </div>
+    <div class="turnstile-host" id="turnstile-host" aria-label="Human verification"></div>
+  </main>
+
+  <footer>
+    <span>Text is processed by DeepL through the configured translation service.</span>
+    <a href="https://www.deepl.com/privacy" target="_blank" rel="noreferrer">DeepL privacy</a>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const FALLBACK_LANGUAGES = [
+        ["EN-US", "English (American)"],
+        ["EN-GB", "English (British)"],
+        ["ZH-HANS", "Chinese (Simplified)"],
+        ["ZH-HANT", "Chinese (Traditional)"],
+        ["JA", "Japanese"],
+        ["KO", "Korean"],
+        ["ES", "Spanish"],
+        ["FR", "French"],
+        ["DE", "German"],
+        ["IT", "Italian"],
+        ["PT-BR", "Portuguese (Brazilian)"],
+        ["RU", "Russian"],
+        ["TH", "Thai"],
+        ["VI", "Vietnamese"],
+        ["ID", "Indonesian"]
+      ];
+
+      const sourceText = document.querySelector("#source-text");
+      const outputOne = document.querySelector("#output-one");
+      const outputTwo = document.querySelector("#output-two");
+      const targetOne = document.querySelector("#target-one");
+      const targetTwo = document.querySelector("#target-two");
+      const translateButton = document.querySelector("#translate-button");
+      const clearButton = document.querySelector("#clear-button");
+      const autoTranslate = document.querySelector("#auto-translate");
+      const statusCopy = document.querySelector("#status-copy");
+      const statusText = document.querySelector("#status-text");
+      const detectedLanguage = document.querySelector("#detected-language");
+      const sourceCounter = document.querySelector("#source-counter");
+      const quotaValue = document.querySelector("#quota-value");
+      const quotaFill = document.querySelector("#quota-fill");
+      const quotaProgress = document.querySelector("#quota-progress");
+      const quotaReset = document.querySelector("#quota-reset");
+      const serviceDot = document.querySelector("#service-dot");
+      const serviceLabel = document.querySelector("#service-label");
+
+      const queryApi = new URLSearchParams(location.search).get("api");
+      const apiBase = normalizeApiBase(queryApi || document.documentElement.dataset.apiBase || "");
+      let languageNames = new Map(FALLBACK_LANGUAGES);
+      let turnstileSiteKey = "";
+      let turnstileWidgetId = null;
+      let turnstilePromise = null;
+      let activeController = null;
+      let debounceTimer = null;
+      let requestSequence = 0;
+      let lastRequestKey = "";
+      let maxCharacters = 5000;
+      let quotaEndTime = null;
+
+      populateLanguageSelects(FALLBACK_LANGUAGES.map(([code, name]) => ({ code, name })));
+      bindEvents();
+      initialize();
+
+      async function initialize() {
+        if (!apiBase) {
+          setService(false, "Backend URL not configured");
+          setStatus("Add the deployed Worker URL to the page or the api query parameter.", "error");
+          quotaValue.textContent = "Usage unavailable";
+          quotaReset.textContent = "Backend not configured";
+          translateButton.disabled = true;
+          return;
+        }
+
+        try {
+          const config = await fetchJson("/config");
+          if (!config.configured) {
+            setService(false, "Translation service needs setup");
+            setStatus("The Worker is reachable, but its DeepL secret is not configured.", "error");
+            quotaValue.textContent = "Usage unavailable";
+            quotaReset.textContent = "DeepL secret missing";
+            translateButton.disabled = true;
+            return;
+          }
+
+          maxCharacters = Number(config.maxCharacters) || 5000;
+          sourceText.maxLength = maxCharacters;
+          sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
+          turnstileSiteKey = config.turnstileSiteKey || "";
+
+          if (Array.isArray(config.defaultTargets)) {
+            targetOne.value = config.defaultTargets[0] || "EN-US";
+            targetTwo.value = config.defaultTargets[1] || "ZH-HANT";
+          }
+
+          try {
+            const languageData = await fetchJson("/languages");
+            if (Array.isArray(languageData.languages) && languageData.languages.length) {
+              populateLanguageSelects(languageData.languages);
+            }
+          } catch (error) {
+            console.warn("Using fallback language list", error);
+          }
+
+          if (turnstileSiteKey) {
+            await loadTurnstile();
+          }
+
+          updateTargetNotes();
+          setService(true, "Connected to DeepL");
+          setStatus("Ready", "idle");
+          refreshUsage();
+        } catch (error) {
+          setService(false, "DeepL service unavailable");
+          setStatus(error.message, "error");
+          quotaValue.textContent = "Usage unavailable";
+          quotaReset.textContent = "Check service configuration";
+        }
+      }
+
+      function bindEvents() {
+        sourceText.addEventListener("input", () => {
+          lastRequestKey = "";
+          sourceCounter.textContent = `${[...sourceText.value].length.toLocaleString()} / ${maxCharacters.toLocaleString()}`;
+          clearTimeout(debounceTimer);
+          if (!sourceText.value.trim()) {
+            cancelTranslation();
+            clearOutputs();
+            detectedLanguage.textContent = "Waiting for text";
+            setStatus("Ready", "idle");
+            return;
+          }
+          if (autoTranslate.checked) {
+            setStatus("Waiting for you to pause typing...", "idle");
+            debounceTimer = setTimeout(() => translate(), 900);
+          }
+        });
+
+        targetOne.addEventListener("change", handleTargetChange);
+        targetTwo.addEventListener("change", handleTargetChange);
+        translateButton.addEventListener("click", () => translate({ manual: true }));
+        clearButton.addEventListener("click", clearAll);
+        autoTranslate.addEventListener("change", () => {
+          if (autoTranslate.checked && sourceText.value.trim()) {
+            debounceTimer = setTimeout(() => translate(), 250);
+          }
+        });
+        document.querySelector("#copy-one").addEventListener("click", () => copyOutput(outputOne));
+        document.querySelector("#copy-two").addEventListener("click", () => copyOutput(outputTwo));
+
+        sourceText.addEventListener("keydown", (event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            translate({ manual: true });
+          }
+        });
+      }
+
+      function handleTargetChange() {
+        lastRequestKey = "";
+        updateTargetNotes();
+        if (autoTranslate.checked && sourceText.value.trim()) {
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => translate(), 250);
+        }
+      }
+
+      async function translate({ manual = false } = {}) {
+        clearTimeout(debounceTimer);
+        const text = sourceText.value.trim();
+        if (!text) {
+          if (manual) {
+            setStatus("Enter text before translating.", "error");
+          }
+          return;
+        }
+        if (!apiBase) {
+          setStatus("Translation service is not configured.", "error");
+          return;
+        }
+        if ([...text].length > maxCharacters) {
+          setStatus(`Text must be ${maxCharacters.toLocaleString()} characters or fewer.`, "error");
+          return;
+        }
+
+        const targets = [targetOne.value, targetTwo.value];
+        const requestKey = `${text}\u0000${targets.join("|")}`;
+        if (requestKey === lastRequestKey && !manual) {
+          return;
+        }
+
+        cancelTranslation();
+        const sequence = ++requestSequence;
+        activeController = new AbortController();
+        translateButton.disabled = true;
+        setStatus("Translating with DeepL...", "busy");
+        outputOne.placeholder = "Translating...";
+        outputTwo.placeholder = "Translating...";
+
+        try {
+          const turnstileToken = await getTurnstileToken();
+          const data = await fetchJson("/translate", {
+            method: "POST",
+            signal: activeController.signal,
+            body: JSON.stringify({ text, targets, turnstileToken })
+          });
+          if (sequence !== requestSequence) {
+            return;
+          }
+
+          lastRequestKey = requestKey;
+          const translations = Array.isArray(data.translations) ? data.translations : [];
+          outputOne.value = translations.find((item) => item.target === targetOne.value)?.text || "";
+          outputTwo.value = translations.find((item) => item.target === targetTwo.value)?.text || "";
+          detectedLanguage.textContent = displaySourceLanguage(data.detectedSourceLanguage);
+          updateOutputState();
+
+          if (Array.isArray(data.failures) && data.failures.length) {
+            setStatus(data.failures.map((failure) => `${failure.target}: ${failure.message}`).join(" "), "error");
+          } else {
+            setStatus("Translation updated", "success");
+          }
+          refreshUsage();
+        } catch (error) {
+          if (error.name === "AbortError") {
+            return;
+          }
+          setStatus(error.message, "error");
+        } finally {
+          if (sequence === requestSequence) {
+            translateButton.disabled = false;
+            outputOne.placeholder = "Your first translation will appear here.";
+            outputTwo.placeholder = "Your second translation will appear here.";
+            activeController = null;
+            resetTurnstile();
+          }
+        }
+      }
+
+      function cancelTranslation() {
+        requestSequence += 1;
+        activeController?.abort();
+        activeController = null;
+      }
+
+      async function refreshUsage() {
+        if (!apiBase) {
+          return;
+        }
+        try {
+          const usage = await fetchJson("/usage");
+          const count = Number(usage.characterCount || 0);
+          const limit = Number(usage.characterLimit || 0);
+          const remaining = Number(usage.remaining ?? Math.max(0, limit - count));
+          const percentage = limit > 0 ? Math.max(0, Math.min(100, (remaining / limit) * 100)) : 0;
+
+          quotaValue.textContent = `${remaining.toLocaleString()} / ${limit.toLocaleString()} chars left`;
+          quotaFill.style.width = `${percentage}%`;
+          quotaFill.style.backgroundColor = percentage < 10 ? "var(--coral)" : percentage < 25 ? "var(--yellow)" : "var(--green)";
+          quotaProgress.setAttribute("aria-valuenow", String(Math.round(percentage)));
+          quotaEndTime = usage.endTime ? new Date(usage.endTime) : null;
+          updateQuotaReset();
+        } catch (error) {
+          quotaValue.textContent = "Usage unavailable";
+          quotaReset.textContent = error.message;
+        }
+      }
+
+      function updateQuotaReset() {
+        if (!quotaEndTime || Number.isNaN(quotaEndTime.getTime())) {
+          quotaEndTime = null;
+          quotaReset.textContent = "DeepL current billing period";
+          return;
+        }
+
+        const milliseconds = quotaEndTime.getTime() - Date.now();
+        if (milliseconds <= 0) {
+          quotaReset.textContent = "Quota period updating";
+          return;
+        }
+        const totalMinutes = Math.floor(milliseconds / 60000);
+        const days = Math.floor(totalMinutes / 1440);
+        const hours = Math.floor((totalMinutes % 1440) / 60);
+        const minutes = totalMinutes % 60;
+        quotaReset.textContent = `Resets in ${days}d ${hours}h ${minutes}m`;
+      }
+
+      async function fetchJson(path, init = {}) {
+        const response = await fetch(`${apiBase}${path}`, {
+          ...init,
+          headers: {
+            Accept: "application/json",
+            ...(init.body ? { "Content-Type": "application/json" } : {}),
+            ...(init.headers || {})
+          }
+        });
+        let data = {};
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+        if (!response.ok) {
+          const error = new Error(data.message || `Request failed (${response.status}).`);
+          error.status = response.status;
+          error.code = data.code;
+          throw error;
+        }
+        return data;
+      }
+
+      function populateLanguageSelects(languages) {
+        const previousOne = targetOne.value || "EN-US";
+        const previousTwo = targetTwo.value || "ZH-HANT";
+        languageNames = new Map(languages.map((language) => [String(language.code).toUpperCase(), language.name]));
+        const options = languages.map((language) => {
+          const option = document.createElement("option");
+          option.value = String(language.code).toUpperCase();
+          option.textContent = displayTargetName(option.value, language.name);
+          return option;
+        });
+
+        for (const select of [targetOne, targetTwo]) {
+          select.replaceChildren(...options.map((option) => option.cloneNode(true)));
+        }
+        targetOne.value = languageNames.has(previousOne) ? previousOne : "EN-US";
+        targetTwo.value = languageNames.has(previousTwo) ? previousTwo : "ZH-HANT";
+        updateTargetNotes();
+      }
+
+      function updateTargetNotes() {
+        document.querySelector("#note-one").textContent = displayTargetName(targetOne.value, languageNames.get(targetOne.value));
+        document.querySelector("#note-two").textContent = displayTargetName(targetTwo.value, languageNames.get(targetTwo.value));
+      }
+
+      function displayTargetName(code, fallback) {
+        if (code === "ZH-HANT") {
+          return "Traditional Chinese (Hong Kong)";
+        }
+        if (code === "ZH-HANS") {
+          return "Chinese (Simplified)";
+        }
+        return fallback || code;
+      }
+
+      function displaySourceLanguage(code) {
+        if (!code) {
+          return "Language detected";
+        }
+        try {
+          if (typeof Intl.DisplayNames === "function") {
+            const names = new Intl.DisplayNames([document.documentElement.lang], { type: "language" });
+            return names.of(String(code).toLowerCase()) || code;
+          }
+        } catch {
+          // Fall through to the language code.
+        }
+        return code;
+      }
+
+      function updateOutputState() {
+        document.querySelector("#copy-one").disabled = !outputOne.value;
+        document.querySelector("#copy-two").disabled = !outputTwo.value;
+      }
+
+      async function copyOutput(output) {
+        if (!output.value) {
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(output.value);
+          setStatus("Copied to clipboard", "success");
+        } catch {
+          output.select();
+          document.execCommand("copy");
+          setStatus("Copied to clipboard", "success");
+        }
+      }
+
+      function clearAll() {
+        clearTimeout(debounceTimer);
+        cancelTranslation();
+        sourceText.value = "";
+        sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
+        detectedLanguage.textContent = "Waiting for text";
+        lastRequestKey = "";
+        clearOutputs();
+        setStatus("Ready", "idle");
+        sourceText.focus();
+      }
+
+      function clearOutputs() {
+        outputOne.value = "";
+        outputTwo.value = "";
+        updateOutputState();
+      }
+
+      function setStatus(message, state) {
+        statusText.textContent = message;
+        statusCopy.dataset.state = state;
+      }
+
+      function setService(connected, label) {
+        serviceDot.style.background = connected ? "var(--green)" : "var(--coral)";
+        serviceLabel.textContent = label;
+      }
+
+      function normalizeApiBase(value) {
+        if (!value) {
+          return "";
+        }
+        try {
+          const url = new URL(value, location.href);
+          if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
+            return "";
+          }
+          return url.href.replace(/\/$/, "");
+        } catch {
+          return "";
+        }
+      }
+
+      async function loadTurnstile() {
+        if (window.turnstile) {
+          renderTurnstile();
+          return;
+        }
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.async = true;
+          script.defer = true;
+          script.onload = () => {
+            renderTurnstile();
+            resolve();
+          };
+          script.onerror = () => reject(new Error("Human verification could not be loaded."));
+          document.head.append(script);
+        });
+      }
+
+      function renderTurnstile() {
+        if (turnstileWidgetId !== null || !window.turnstile) {
+          return;
+        }
+        turnstileWidgetId = window.turnstile.render("#turnstile-host", {
+          sitekey: turnstileSiteKey,
+          size: "invisible",
+          callback: (token) => {
+            turnstilePromise?.resolve(token);
+            turnstilePromise = null;
+          },
+          "error-callback": () => {
+            turnstilePromise?.reject(new Error("Human verification failed. Please try again."));
+            turnstilePromise = null;
+          },
+          "expired-callback": () => {
+            turnstilePromise = null;
+          }
+        });
+      }
+
+      function getTurnstileToken() {
+        if (!turnstileSiteKey) {
+          return Promise.resolve("");
+        }
+        if (turnstileWidgetId === null || !window.turnstile) {
+          return Promise.reject(new Error("Human verification is not ready."));
+        }
+        return new Promise((resolve, reject) => {
+          turnstilePromise = { resolve, reject };
+          window.turnstile.execute(turnstileWidgetId);
+        });
+      }
+
+      function resetTurnstile() {
+        if (turnstileWidgetId !== null && window.turnstile) {
+          window.turnstile.reset(turnstileWidgetId);
+        }
+      }
+
+      setInterval(updateQuotaReset, 60000);
+      setInterval(refreshUsage, 300000);
+    })();
+  </script>
+  <style>
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+  </style>
+</body>
+</html>

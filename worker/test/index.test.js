@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import worker from "../src/index.js";
+
+const originalFetch = globalThis.fetch;
+const originalCaches = globalThis.caches;
+let cachedResponses;
+
+beforeEach(() => {
+  cachedResponses = new Map();
+  globalThis.caches = {
+    default: {
+      async match(key) {
+        return cachedResponses.get(key.url) || undefined;
+      },
+      async put(key, response) {
+        cachedResponses.set(key.url, response.clone());
+      },
+    },
+  };
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  globalThis.caches = originalCaches;
+});
+
+function request(path, init = {}) {
+  return new Request(`https://worker.example${path}`, {
+    ...init,
+    headers: {
+      Origin: "https://yeung0516.github.io",
+      ...(init.headers || {}),
+    },
+  });
+}
+
+function environment(overrides = {}) {
+  return {
+    ALLOWED_ORIGIN: "https://yeung0516.github.io",
+    DEEPL_API_KEY: "test-only-key",
+    ...overrides,
+  };
+}
+
+function deepLResponse(body, init = {}) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Trace-ID": "trace-123",
+      ...(init.headers || {}),
+    },
+    ...init,
+  });
+}
+
+test("public config contains only browser-safe values", async () => {
+  const response = await worker.fetch(request("/config"), environment({
+    DEEPL_API_KEY: "",
+    TURNSTILE_SITE_KEY: "public-site-key",
+    TURNSTILE_SECRET: "private-secret",
+  }), {});
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.configured, false);
+  assert.equal(data.turnstileSiteKey, "public-site-key");
+  assert.equal(data.maxCharacters, 5000);
+  assert.deepEqual(data.defaultTargets, ["EN-US", "ZH-HANT"]);
+  assert.equal("TURNSTILE_SECRET" in data, false);
+});
+
+test("rejects an origin outside the configured Pages origin", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/usage", {
+    headers: { Origin: "https://example.com" },
+  }), environment(), {});
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { message: "Origin not allowed." });
+});
+
+test("rejects oversized and invalid translation requests before DeepL", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    throw new Error("DeepL should not be called");
+  };
+
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "x".repeat(5001), targets: ["EN-US"] }),
+  }), environment(), {});
+
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "text_too_long");
+  assert.equal(fetchCount, 0);
+});
+
+test("requires Turnstile when its server secret is configured", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return deepLResponse({});
+  };
+
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Hello", targets: ["EN-US"] }),
+  }), environment({ TURNSTILE_SECRET: "turnstile-secret" }), {});
+
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "turnstile_required");
+  assert.equal(fetchCount, 0);
+});
+
+test("accepts current three-letter DeepL target codes", async () => {
+  let requestedTarget = "";
+  globalThis.fetch = async (_url, init) => {
+    requestedTarget = JSON.parse(init.body).target_lang;
+    return deepLResponse({
+      translations: [{ detected_source_language: "EN", text: "你好", billed_characters: 5 }],
+    });
+  };
+
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Hello", targets: ["YUE"] }),
+  }), environment(), {});
+
+  assert.equal(response.status, 200);
+  assert.equal(requestedTarget, "YUE");
+});
+
+test("translates both targets with DeepL and preserves source auto-detection", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    const body = JSON.parse(init.body);
+    const text = body.target_lang === "EN-US" ? "Hello" : "你好";
+    return deepLResponse({
+      translations: [{
+        detected_source_language: "ZH",
+        text,
+        billed_characters: 2,
+      }],
+    });
+  };
+
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "你好", targets: ["EN-US", "ZH-HANT"] }),
+  }), environment(), {});
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.detectedSourceLanguage, "ZH");
+  assert.deepEqual(data.translations.map((item) => item.target), ["EN-US", "ZH-HANT"]);
+  assert.equal(data.translations[1].text, "你好");
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    const body = JSON.parse(call.init.body);
+    assert.equal("source_lang" in body, false);
+    assert.equal(call.init.headers.Authorization, "DeepL-Auth-Key test-only-key");
+    assert.equal(call.url, "https://api-free.deepl.com/v2/translate");
+  }
+});
+
+test("returns DeepL quota exhaustion without retrying", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return deepLResponse({ message: "Quota exceeded" }, {
+      status: 456,
+      headers: { "X-Trace-ID": "quota-trace" },
+    });
+  };
+
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Hello", targets: ["EN-US"] }),
+  }), environment(), {});
+  const data = await response.json();
+
+  assert.equal(response.status, 456);
+  assert.equal(data.code, "quota_exhausted");
+  assert.deepEqual(data.traceIds, ["quota-trace"]);
+  assert.equal(fetchCount, 1);
+});
+
+test("normalizes usage into remaining characters and exposes reset only when DeepL provides it", async () => {
+  globalThis.fetch = async () => deepLResponse({
+    character_count: 125000,
+    character_limit: 500000,
+  });
+
+  const response = await worker.fetch(request("/usage"), environment(), {});
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.characterCount, 125000);
+  assert.equal(data.characterLimit, 500000);
+  assert.equal(data.remaining, 375000);
+  assert.equal(data.startTime, null);
+  assert.equal(data.endTime, null);
+});
+
+test("returns only usable DeepL text targets and caches language metadata", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return deepLResponse([
+      { lang: "en", name: "English", usable_as_source: true, usable_as_target: false, status: "stable" },
+      { lang: "zh-Hant", name: "Chinese (Traditional)", usable_as_target: true, status: "stable" },
+    ]);
+  };
+
+  const first = await worker.fetch(request("/languages"), environment(), {});
+  const firstData = await first.json();
+  const second = await worker.fetch(request("/languages"), environment(), {});
+  const secondData = await second.json();
+
+  assert.equal(first.status, 200);
+  assert.deepEqual(firstData.languages, [{
+    code: "ZH-HANT",
+    name: "Chinese (Traditional)",
+    status: "stable",
+  }]);
+  assert.deepEqual(secondData.languages, firstData.languages);
+  assert.equal(fetchCount, 1);
+});

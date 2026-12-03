@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "deepl-docs": {
+      "type": "http",
+      "url": "https://developers.deepl.com/mcp"
+    }
+  }
+}

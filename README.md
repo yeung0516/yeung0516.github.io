@@ -4,6 +4,9 @@ A collection of interactive web applications hosted on GitHub Pages.
 
 ## Pages
 
+### 🌐 [LingoShift DeepL Translator](Translate.html)
+Responsive three-pane translator with automatic source-language detection, automatic translation after typing pauses, English (American) and Traditional Chinese defaults, two language dropdowns, copy controls, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
+
 ### 🚌 [Shuttle Bus Schedule](index.html)
 Real-time shuttle bus timetable dashboard for Villa Concerto ↔ Sunshine City (Ma On Shan) / New Town Plaza (Sha Tin). Features live countdown timers, next-bus tracking, in-transit status, bilingual interface (Chinese/English), day-type auto-detection (weekday/weekend), and font-size accessibility control. Schedule data is loaded from `shuttle_bus_schedule.json`.
 
@@ -90,6 +93,41 @@ Full-screen interactive map centred on Hong Kong International Airport (HKIA), p
 **Status Panel** — Shows the last successful traffic data update time as a human-readable relative timestamp (e.g. "3 min ago"), refreshed every 30 seconds in-page.
 
 **Collapsible Panels** — All four floating UI panels (info panel, traffic legend, route list, toggle controls) can be individually collapsed to a small circular icon button to maximise the map view. Click the icon to restore any panel.
+
+## DeepL Translator Deployment
+
+The translator frontend is [`Translate.html`](Translate.html). The request proxy is [`worker/src/index.js`](worker/src/index.js). GitHub Pages cannot hold a DeepL secret safely because every static file is public, so the DeepL API key is read only from a Cloudflare Worker secret.
+
+### Security Prerequisite
+
+The DeepL key previously shared in chat must be treated as compromised: deactivate it in the DeepL account and generate a replacement before deployment. Never paste that replacement into HTML, JavaScript, `wrangler.toml`, a GitHub Actions workflow, a GitHub secret used to build Pages, or any committed file.
+
+### One-time Cloudflare Setup
+
+1. Sign in to Cloudflare and open Workers & Pages. A free account is sufficient for this implementation.
+2. Create an Invisible Turnstile widget for `yeung0516.github.io`. Keep its **site key** public and its **secret key** private.
+3. In [`worker/wrangler.toml`](worker/wrangler.toml), set `TURNSTILE_SITE_KEY` to the public site key. Keep `ALLOWED_ORIGIN` set to the exact GitHub Pages origin.
+4. From `worker/`, install the tooling with `npm install` and authenticate with `npx wrangler login`.
+5. Store the newly rotated DeepL key with `npx wrangler secret put DEEPL_API_KEY`.
+6. Store the Turnstile secret with `npx wrangler secret put TURNSTILE_SECRET`.
+7. Deploy with `npm run deploy` and copy the resulting HTTPS Worker URL.
+8. Set the `<html data-api-base="">` value in [`Translate.html`](Translate.html) to that URL, or append `?api=https://your-worker.example` while testing.
+9. Commit and deploy the static page through the existing GitHub Pages workflow.
+
+For shared request throttling, create a Cloudflare KV namespace with `npx wrangler kv namespace create RATE_LIMITS`, then uncomment the `[[kv_namespaces]]` binding in `wrangler.toml` and use the returned namespace ID. Without the binding, Turnstile and the origin restriction still apply, but quota throttling is not shared across Worker isolates.
+
+### Runtime Behavior
+
+- The browser calls only the Cloudflare Worker. The Worker calls `api-free.deepl.com` using `Authorization: DeepL-Auth-Key ...`.
+- Source language is auto-detected because the proxy intentionally omits `source_lang`.
+- The second default is DeepL `ZH-HANT`, labelled Traditional Chinese (Hong Kong). DeepL does not expose Cantonese as a separate text target.
+- Every translation reports DeepL's billed characters, and the quota meter reads `/v2/usage`. The DeepL Free response does not provide a billing-period end timestamp, so the page does not invent a daily reset countdown.
+- The Worker retries only transient 429/5xx responses. It does not retry invalid requests or HTTP 456 quota exhaustion.
+- The public project uses the official read-only DeepL Docs MCP at `https://developers.deepl.com/mcp`, configured in [`.vscode/mcp.json`](.vscode/mcp.json). It is for development only and is not called by the webpage.
+
+### Local Worker Check
+
+From `worker/`, run `npm test` for focused contract tests. Use `npm run dev` for a local Worker and open the page with `?api=http://localhost:8787` after adding `http://localhost` to `ALLOWED_ORIGIN` for local testing only.
 
 ## GitHub Actions Workflows
 
