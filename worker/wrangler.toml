@@ -6,7 +6,7 @@ workers_dev = true
 [vars]
 ALLOWED_ORIGIN = "https://yeung0516.github.io"
 REQUESTS_PER_MINUTE = "6"
-TURNSTILE_SITE_KEY = ""
+TURNSTILE_SITE_KEY = "0x4AAAAAAGeNeC8bCeadPSbn"
 
 # Bind DEEPL_API_KEY and TURNSTILE_SECRET with:
 # npx wrangler secret put DEEPL_API_KEY

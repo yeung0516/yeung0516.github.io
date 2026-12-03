@@ -5,7 +5,7 @@ A collection of interactive web applications hosted on GitHub Pages.
 ## Pages
 
 ### 🌐 [LingoShift DeepL Translator](Translate.html)
-Responsive three-pane translator with automatic source-language detection, automatic translation after typing pauses, English (American) and Traditional Chinese defaults, two language dropdowns, copy controls, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
+Responsive three-pane translator with automatic source-language detection, automatic translation after typing pauses, English (American) and Cantonese defaults, two language dropdowns, copy controls, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
 
 ### 🚌 [Shuttle Bus Schedule](index.html)
 Real-time shuttle bus timetable dashboard for Villa Concerto ↔ Sunshine City (Ma On Shan) / New Town Plaza (Sha Tin). Features live countdown timers, next-bus tracking, in-transit status, bilingual interface (Chinese/English), day-type auto-detection (weekday/weekend), and font-size accessibility control. Schedule data is loaded from `shuttle_bus_schedule.json`.
@@ -120,7 +120,7 @@ For shared request throttling, create a Cloudflare KV namespace with `npx wrangl
 
 - The browser calls only the Cloudflare Worker. The Worker calls `api-free.deepl.com` using `Authorization: DeepL-Auth-Key ...`.
 - Source language is auto-detected because the proxy intentionally omits `source_lang`.
-- The second default is DeepL `ZH-HANT`, labelled Traditional Chinese (Hong Kong). DeepL does not expose Cantonese as a separate text target.
+- The second default is DeepL `YUE` (廣東話). `ZH-HANT` remains available as 繁體中文（香港）.
 - Every translation reports DeepL's billed characters, and the quota meter reads `/v2/usage`. The DeepL Free response does not provide a billing-period end timestamp, so the page does not invent a daily reset countdown.
 - The Worker retries only transient 429/5xx responses. It does not retry invalid requests or HTTP 456 quota exhaustion.
 - The public project uses the official read-only DeepL Docs MCP at `https://developers.deepl.com/mcp`, configured in [`.vscode/mcp.json`](.vscode/mcp.json). It is for development only and is not called by the webpage.

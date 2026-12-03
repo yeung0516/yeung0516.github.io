@@ -67,7 +67,7 @@ test("public config contains only browser-safe values", async () => {
   assert.equal(data.configured, false);
   assert.equal(data.turnstileSiteKey, "public-site-key");
   assert.equal(data.maxCharacters, 5000);
-  assert.deepEqual(data.defaultTargets, ["EN-US", "ZH-HANT"]);
+  assert.deepEqual(data.defaultTargets, ["EN-US", "YUE"]);
   assert.equal("TURNSTILE_SECRET" in data, false);
 });
 

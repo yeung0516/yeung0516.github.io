@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-api-base="https://yeung0516-translator.yeunghy0516.workers.dev">
+<html lang="zh-Hant-HK" data-api-base="https://yeung0516-translator.yeunghy0516.workers.dev">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:8787; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#f6f3ea">
-  <title>LingoShift | DeepL Translator</title>
+  <meta name="description" content="使用 DeepL 自動偵測語言，並將文字即時翻譯成英文、繁體中文或廣東話。">
+  <title>語言快譯｜DeepL 翻譯工具</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
@@ -31,6 +32,11 @@
       box-sizing: border-box;
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
     body {
       min-width: 320px;
       min-height: 100vh;
@@ -41,7 +47,8 @@
         linear-gradient(rgba(24, 50, 42, 0.035) 1px, transparent 1px),
         linear-gradient(90deg, rgba(24, 50, 42, 0.035) 1px, transparent 1px);
       background-size: 32px 32px;
-      font-family: "DM Sans", sans-serif;
+      font-family: "DM Sans", "PingFang TC", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      overflow-x: hidden;
     }
 
     button,
@@ -53,6 +60,26 @@
     button,
     select {
       color: inherit;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(31, 107, 85, 0.16);
+    }
+
+    .skip-link {
+      position: fixed;
+      z-index: 1000;
+      top: 8px;
+      left: 8px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #fff;
+      font-weight: 700;
+      transform: translateY(-160%);
+      transition: transform 120ms ease;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
     }
 
     button:focus-visible,
@@ -63,6 +90,7 @@
     }
 
     .site-header {
+      padding-top: env(safe-area-inset-top);
       border-bottom: 1px solid var(--line);
       background: rgba(255, 253, 247, 0.94);
       backdrop-filter: blur(12px);
@@ -72,6 +100,8 @@
       width: min(1500px, calc(100% - 40px));
       min-height: 76px;
       margin: 0 auto;
+      padding-left: max(0px, env(safe-area-inset-left));
+      padding-right: max(0px, env(safe-area-inset-right));
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -270,8 +300,8 @@
 
     select {
       max-width: 210px;
-      min-height: 38px;
-      padding: 6px 34px 6px 10px;
+      min-height: 44px;
+      padding: 8px 34px 8px 10px;
       border: 1px solid var(--ink);
       border-radius: 6px;
       background: var(--paper-strong);
@@ -352,7 +382,7 @@
     }
 
     .button {
-      min-height: 36px;
+      min-height: 44px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -388,9 +418,10 @@
     }
 
     .button-icon {
-      min-width: 36px;
+      min-width: 44px;
+      min-height: 44px;
       padding: 7px;
-      font-size: 16px;
+      font-size: 18px;
     }
 
     .status-bar {
@@ -487,7 +518,7 @@
     footer {
       width: min(1500px, calc(100% - 40px));
       margin: 0 auto;
-      padding: 0 0 24px;
+      padding: 0 max(0px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -534,13 +565,31 @@
       .header-inner {
         width: min(100% - 24px, 1500px);
         min-height: auto;
-        padding: 14px 0;
+        padding: 12px max(0px, env(safe-area-inset-right)) 14px max(0px, env(safe-area-inset-left));
         align-items: stretch;
         flex-direction: column;
+        gap: 14px;
+      }
+
+      .brand-copy strong {
+        font-size: 25px;
       }
 
       .quota-widget {
         width: 100%;
+      }
+
+      .quota-row {
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .quota-value {
+        max-width: 72%;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+        text-align: right;
+        white-space: normal;
       }
 
       main {
@@ -551,10 +600,19 @@
       .workspace-heading {
         align-items: flex-start;
         flex-direction: column;
+        gap: 14px;
       }
 
       h1 {
-        font-size: 39px;
+        max-width: 11ch;
+        font-size: 38px;
+        line-height: 1.05;
+        text-wrap: balance;
+      }
+
+      .service-chip {
+        max-width: 100%;
+        white-space: normal;
       }
 
       .translator-grid {
@@ -563,7 +621,7 @@
 
       .source-pane,
       .translation-pane {
-        min-height: 360px;
+        min-height: 0;
       }
 
       .translation-pane + .translation-pane,
@@ -577,22 +635,103 @@
       }
 
       .translation-pane textarea {
-        min-height: 250px;
+        min-height: 220px;
+        padding: 20px 16px 52px;
         font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .translation-pane.source-pane textarea {
+        min-height: 190px;
       }
 
       .pane-header {
-        align-items: flex-start;
+        min-height: 70px;
+        padding: 12px 14px;
+        align-items: center;
+      }
+
+      .pane-header > div {
+        min-width: 0;
+      }
+
+      .pane-header label {
+        max-width: 62%;
       }
 
       select {
-        max-width: 185px;
+        width: 100%;
+        max-width: 220px;
+        font-size: 16px;
+      }
+
+      .pane-footer {
+        min-height: 64px;
+        padding: 10px 14px;
+      }
+
+      .output-note {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .button {
+        padding: 9px 13px;
+        font-size: 14px;
+      }
+
+      .status-copy {
+        align-items: flex-start;
+        line-height: 1.5;
       }
 
       .status-bar,
       footer {
         align-items: flex-start;
         flex-direction: column;
+      }
+
+      .auto-control {
+        min-height: 44px;
+      }
+    }
+
+    @media (max-width: 390px) {
+      h1 {
+        max-width: 100%;
+        font-size: 34px;
+      }
+
+      .pane-header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .pane-header label {
+        max-width: 100%;
+      }
+
+      select {
+        max-width: 100%;
+      }
+
+      .detected-language {
+        align-self: flex-start;
+        max-width: 100%;
+      }
+
+      .pane-footer {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .pane-footer .button-row,
+      .pane-footer > .button {
+        width: 100%;
+      }
+
+      .pane-footer .button {
+        flex: 1;
       }
     }
 
@@ -609,56 +748,57 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#translator-main">跳到翻譯工作區</a>
   <header class="site-header">
     <div class="header-inner">
-      <div class="brand" aria-label="LingoShift translator">
-        <div class="brand-mark" aria-hidden="true">L</div>
+      <div class="brand" aria-label="語言快譯翻譯工具">
+        <div class="brand-mark" aria-hidden="true">語</div>
         <div class="brand-copy">
-          <strong>LingoShift</strong>
-          <span>DeepL translator</span>
+          <strong>語言快譯</strong>
+          <span>DeepL 翻譯工具</span>
         </div>
       </div>
 
       <section class="quota-widget" aria-labelledby="quota-label">
         <div class="quota-row">
-          <span class="quota-label" id="quota-label">DeepL quota</span>
-          <span class="quota-value" id="quota-value">Checking usage...</span>
+          <span class="quota-label" id="quota-label">DeepL 用量</span>
+          <span class="quota-value" id="quota-value">正在檢查用量…</span>
         </div>
-        <div class="quota-track" role="progressbar" aria-label="Characters remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quota-progress">
+        <div class="quota-track" role="progressbar" aria-label="剩餘可翻譯字元" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quota-progress">
           <div class="quota-fill" id="quota-fill"></div>
         </div>
-        <div class="quota-reset" id="quota-reset">Current billing period</div>
+        <div class="quota-reset" id="quota-reset">目前結算期</div>
       </section>
     </div>
   </header>
 
-  <main>
+  <main id="translator-main" tabindex="-1">
     <div class="workspace-heading">
-      <h1>Write once. Read in two languages.</h1>
-      <div class="service-chip" title="Provider status">
+      <h1>輸入一次，雙語呈現。</h1>
+      <div class="service-chip" title="翻譯服務狀態">
         <span class="service-dot" id="service-dot"></span>
-        <span id="service-label">Connecting to DeepL</span>
+        <span id="service-label">正在連接 DeepL</span>
       </div>
     </div>
 
-    <section class="translator-grid" aria-label="Translation workspace">
+    <section class="translator-grid" aria-label="翻譯工作區">
       <article class="translation-pane source-pane">
         <header class="pane-header">
           <div>
-            <span class="pane-kicker">Source</span>
-            <span class="pane-title">Auto-detect</span>
+            <span class="pane-kicker">原文</span>
+            <span class="pane-title">自動偵測語言</span>
           </div>
-          <span class="detected-language" id="detected-language">Waiting for text</span>
+          <span class="detected-language" id="detected-language">等待輸入</span>
         </header>
         <div class="text-area-wrap">
-          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="Text to translate" placeholder="Type or paste a paragraph here..."></textarea>
+          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="輸入需要翻譯的文字" placeholder="在此輸入或貼上一段文字…"></textarea>
           <span class="text-counter" id="source-counter">0 / 5,000</span>
         </div>
         <footer class="pane-footer">
-          <span class="output-note">Preserves line breaks</span>
+          <span class="output-note">會保留原文段落及換行</span>
           <div class="button-row">
-            <button class="button button-icon" id="clear-button" type="button" aria-label="Clear source text" title="Clear text">&times;</button>
-            <button class="button button-primary" id="translate-button" type="button">Translate</button>
+            <button class="button button-icon" id="clear-button" type="button" aria-label="清除原文" title="清除原文">&times;</button>
+            <button class="button button-primary" id="translate-button" type="button">翻譯</button>
           </div>
         </footer>
       </article>
@@ -666,40 +806,40 @@
       <article class="translation-pane">
         <header class="pane-header">
           <div>
-            <span class="pane-kicker">Translation 1</span>
-            <span class="pane-title">Primary</span>
+            <span class="pane-kicker">譯文一</span>
+            <span class="pane-title">第一語言</span>
           </div>
           <label>
-            <span class="visually-hidden">First target language</span>
-            <select id="target-one" aria-label="First target language"></select>
+            <span class="visually-hidden">選擇第一種目標語言</span>
+            <select id="target-one" aria-label="選擇第一種目標語言"></select>
           </label>
         </header>
         <div class="text-area-wrap">
-          <textarea id="output-one" readonly aria-label="First translation" placeholder="Your first translation will appear here."></textarea>
+          <textarea id="output-one" readonly aria-label="第一種語言的翻譯結果" placeholder="第一種語言的譯文會在這裡顯示。"></textarea>
         </div>
         <footer class="pane-footer">
-          <span class="output-note" id="note-one">English (American)</span>
-          <button class="button" id="copy-one" type="button" disabled>Copy</button>
+          <span class="output-note" id="note-one">美式英文</span>
+          <button class="button" id="copy-one" type="button" disabled>複製</button>
         </footer>
       </article>
 
       <article class="translation-pane">
         <header class="pane-header">
           <div>
-            <span class="pane-kicker">Translation 2</span>
-            <span class="pane-title">Secondary</span>
+            <span class="pane-kicker">譯文二</span>
+            <span class="pane-title">第二語言</span>
           </div>
           <label>
-            <span class="visually-hidden">Second target language</span>
-            <select id="target-two" aria-label="Second target language"></select>
+            <span class="visually-hidden">選擇第二種目標語言</span>
+            <select id="target-two" aria-label="選擇第二種目標語言"></select>
           </label>
         </header>
         <div class="text-area-wrap">
-          <textarea id="output-two" readonly aria-label="Second translation" placeholder="Your second translation will appear here."></textarea>
+          <textarea id="output-two" readonly aria-label="第二種語言的翻譯結果" placeholder="第二種語言的譯文會在這裡顯示。"></textarea>
         </div>
         <footer class="pane-footer">
-          <span class="output-note" id="note-two">Traditional Chinese (Hong Kong)</span>
-          <button class="button" id="copy-two" type="button" disabled>Copy</button>
+          <span class="output-note" id="note-two">廣東話</span>
+          <button class="button" id="copy-two" type="button" disabled>複製</button>
         </footer>
       </article>
     </section>
@@ -707,19 +847,19 @@
     <div class="status-bar">
       <div class="status-copy" id="status-copy" data-state="idle" role="status" aria-live="polite">
         <span class="status-indicator" aria-hidden="true"></span>
-        <span id="status-text">Ready</span>
+        <span id="status-text">準備就緒</span>
       </div>
       <label class="auto-control">
         <input type="checkbox" id="auto-translate" checked>
-        <span>Auto-translate</span>
+        <span>自動翻譯</span>
       </label>
     </div>
-    <div class="turnstile-host" id="turnstile-host" aria-label="Human verification"></div>
+    <div class="turnstile-host" id="turnstile-host" aria-label="真人驗證"></div>
   </main>
 
   <footer>
-    <span>Text is processed by DeepL through the configured translation service.</span>
-    <a href="https://www.deepl.com/privacy" target="_blank" rel="noreferrer">DeepL privacy</a>
+    <span>文字會經由設定的翻譯服務傳送至 DeepL 處理。</span>
+    <a href="https://www.deepl.com/privacy" target="_blank" rel="noreferrer">DeepL 私隱政策</a>
   </footer>
 
   <script>
@@ -727,22 +867,37 @@
       "use strict";
 
       const FALLBACK_LANGUAGES = [
-        ["EN-US", "English (American)"],
-        ["EN-GB", "English (British)"],
-        ["ZH-HANS", "Chinese (Simplified)"],
-        ["ZH-HANT", "Chinese (Traditional)"],
-        ["JA", "Japanese"],
-        ["KO", "Korean"],
-        ["ES", "Spanish"],
-        ["FR", "French"],
-        ["DE", "German"],
-        ["IT", "Italian"],
-        ["PT-BR", "Portuguese (Brazilian)"],
-        ["RU", "Russian"],
-        ["TH", "Thai"],
-        ["VI", "Vietnamese"],
-        ["ID", "Indonesian"]
+        ["EN-US", "美式英文"],
+        ["EN-GB", "英式英文"],
+        ["ZH-HANS", "簡體中文"],
+        ["ZH-HANT", "繁體中文（香港）"],
+        ["YUE", "廣東話"],
+        ["JA", "日文"],
+        ["KO", "韓文"],
+        ["ES", "西班牙文"],
+        ["FR", "法文"],
+        ["DE", "德文"],
+        ["IT", "意大利文"],
+        ["PT-BR", "巴西葡萄牙文"],
+        ["RU", "俄文"],
+        ["TH", "泰文"],
+        ["VI", "越南文"],
+        ["ID", "印尼文"]
       ];
+
+      const TARGET_LANGUAGE_NAMES = {
+        "EN": "英文",
+        "EN-US": "美式英文",
+        "EN-GB": "英式英文",
+        "ZH": "中文",
+        "ZH-HANS": "簡體中文",
+        "ZH-HANT": "繁體中文（香港）",
+        "YUE": "廣東話",
+        "JA": "日文",
+        "KO": "韓文",
+        "PT-BR": "巴西葡萄牙文",
+        "PT-PT": "葡萄牙文（葡萄牙）"
+      };
 
       const sourceText = document.querySelector("#source-text");
       const outputOne = document.querySelector("#output-one");
@@ -782,10 +937,10 @@
 
       async function initialize() {
         if (!apiBase) {
-          setService(false, "Backend URL not configured");
-          setStatus("Add the deployed Worker URL to the page or the api query parameter.", "error");
-          quotaValue.textContent = "Usage unavailable";
-          quotaReset.textContent = "Backend not configured";
+          setService(false, "尚未設定後端服務");
+          setStatus("翻譯服務尚未設定，請稍後再試。", "error");
+          quotaValue.textContent = "無法取得用量";
+          quotaReset.textContent = "後端服務未設定";
           translateButton.disabled = true;
           return;
         }
@@ -793,10 +948,10 @@
         try {
           const config = await fetchJson("/config");
           if (!config.configured) {
-            setService(false, "Translation service needs setup");
-            setStatus("The Worker is reachable, but its DeepL secret is not configured.", "error");
-            quotaValue.textContent = "Usage unavailable";
-            quotaReset.textContent = "DeepL secret missing";
+            setService(false, "翻譯服務尚待設定");
+            setStatus("翻譯服務尚未完成設定，請稍後再試。", "error");
+            quotaValue.textContent = "無法取得用量";
+            quotaReset.textContent = "DeepL 服務未設定";
             translateButton.disabled = true;
             return;
           }
@@ -806,10 +961,8 @@
           sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
           turnstileSiteKey = config.turnstileSiteKey || "";
 
-          if (Array.isArray(config.defaultTargets)) {
-            targetOne.value = config.defaultTargets[0] || "EN-US";
-            targetTwo.value = config.defaultTargets[1] || "ZH-HANT";
-          }
+          targetOne.value = "EN-US";
+          targetTwo.value = "YUE";
 
           try {
             const languageData = await fetchJson("/languages");
@@ -817,7 +970,7 @@
               populateLanguageSelects(languageData.languages);
             }
           } catch (error) {
-            console.warn("Using fallback language list", error);
+            console.warn("改用後備語言清單", error);
           }
 
           if (turnstileSiteKey) {
@@ -825,14 +978,14 @@
           }
 
           updateTargetNotes();
-          setService(true, "Connected to DeepL");
-          setStatus("Ready", "idle");
+          setService(true, "已連接 DeepL");
+          setStatus("準備就緒", "idle");
           refreshUsage();
         } catch (error) {
-          setService(false, "DeepL service unavailable");
-          setStatus(error.message, "error");
-          quotaValue.textContent = "Usage unavailable";
-          quotaReset.textContent = "Check service configuration";
+          setService(false, "DeepL 服務無法使用");
+          setStatus(localizeError(error), "error");
+          quotaValue.textContent = "無法取得用量";
+          quotaReset.textContent = "請檢查服務設定";
         }
       }
 
@@ -844,12 +997,12 @@
           if (!sourceText.value.trim()) {
             cancelTranslation();
             clearOutputs();
-            detectedLanguage.textContent = "Waiting for text";
-            setStatus("Ready", "idle");
+            detectedLanguage.textContent = "等待輸入";
+            setStatus("準備就緒", "idle");
             return;
           }
           if (autoTranslate.checked) {
-            setStatus("Waiting for you to pause typing...", "idle");
+            setStatus("等待你暫停輸入…", "idle");
             debounceTimer = setTimeout(() => translate(), 900);
           }
         });
@@ -888,16 +1041,16 @@
         const text = sourceText.value.trim();
         if (!text) {
           if (manual) {
-            setStatus("Enter text before translating.", "error");
+            setStatus("請先輸入需要翻譯的文字。", "error");
           }
           return;
         }
         if (!apiBase) {
-          setStatus("Translation service is not configured.", "error");
+          setStatus("翻譯服務尚未設定。", "error");
           return;
         }
         if ([...text].length > maxCharacters) {
-          setStatus(`Text must be ${maxCharacters.toLocaleString()} characters or fewer.`, "error");
+          setStatus(`文字不能超過 ${maxCharacters.toLocaleString("zh-HK")} 個字元。`, "error");
           return;
         }
 
@@ -911,9 +1064,9 @@
         const sequence = ++requestSequence;
         activeController = new AbortController();
         translateButton.disabled = true;
-        setStatus("Translating with DeepL...", "busy");
-        outputOne.placeholder = "Translating...";
-        outputTwo.placeholder = "Translating...";
+        setStatus("正在使用 DeepL 翻譯…", "busy");
+        outputOne.placeholder = "正在翻譯…";
+        outputTwo.placeholder = "正在翻譯…";
 
         try {
           const turnstileToken = await getTurnstileToken();
@@ -934,21 +1087,21 @@
           updateOutputState();
 
           if (Array.isArray(data.failures) && data.failures.length) {
-            setStatus(data.failures.map((failure) => `${failure.target}: ${failure.message}`).join(" "), "error");
+            setStatus(data.failures.map((failure) => `${displayTargetName(failure.target)}：${localizeError(failure)}`).join(" "), "error");
           } else {
-            setStatus("Translation updated", "success");
+            setStatus("翻譯已更新", "success");
           }
           refreshUsage();
         } catch (error) {
           if (error.name === "AbortError") {
             return;
           }
-          setStatus(error.message, "error");
+          setStatus(localizeError(error), "error");
         } finally {
           if (sequence === requestSequence) {
             translateButton.disabled = false;
-            outputOne.placeholder = "Your first translation will appear here.";
-            outputTwo.placeholder = "Your second translation will appear here.";
+            outputOne.placeholder = "第一種語言的譯文會在這裡顯示。";
+            outputTwo.placeholder = "第二種語言的譯文會在這裡顯示。";
             activeController = null;
             resetTurnstile();
           }
@@ -972,35 +1125,36 @@
           const remaining = Number(usage.remaining ?? Math.max(0, limit - count));
           const percentage = limit > 0 ? Math.max(0, Math.min(100, (remaining / limit) * 100)) : 0;
 
-          quotaValue.textContent = `${remaining.toLocaleString()} / ${limit.toLocaleString()} chars left`;
+          quotaValue.textContent = `剩餘 ${remaining.toLocaleString("zh-HK")} / ${limit.toLocaleString("zh-HK")} 個字元`;
           quotaFill.style.width = `${percentage}%`;
           quotaFill.style.backgroundColor = percentage < 10 ? "var(--coral)" : percentage < 25 ? "var(--yellow)" : "var(--green)";
           quotaProgress.setAttribute("aria-valuenow", String(Math.round(percentage)));
+          quotaProgress.setAttribute("aria-valuetext", `剩餘 ${Math.round(percentage)}%`);
           quotaEndTime = usage.endTime ? new Date(usage.endTime) : null;
           updateQuotaReset();
         } catch (error) {
-          quotaValue.textContent = "Usage unavailable";
-          quotaReset.textContent = error.message;
+          quotaValue.textContent = "無法取得用量";
+          quotaReset.textContent = localizeError(error);
         }
       }
 
       function updateQuotaReset() {
         if (!quotaEndTime || Number.isNaN(quotaEndTime.getTime())) {
           quotaEndTime = null;
-          quotaReset.textContent = "DeepL current billing period";
+          quotaReset.textContent = "DeepL 目前結算期";
           return;
         }
 
         const milliseconds = quotaEndTime.getTime() - Date.now();
         if (milliseconds <= 0) {
-          quotaReset.textContent = "Quota period updating";
+          quotaReset.textContent = "配額週期更新中";
           return;
         }
         const totalMinutes = Math.floor(milliseconds / 60000);
         const days = Math.floor(totalMinutes / 1440);
         const hours = Math.floor((totalMinutes % 1440) / 60);
         const minutes = totalMinutes % 60;
-        quotaReset.textContent = `Resets in ${days}d ${hours}h ${minutes}m`;
+        quotaReset.textContent = `${days} 日 ${hours} 小時 ${minutes} 分鐘後重設`;
       }
 
       async function fetchJson(path, init = {}) {
@@ -1019,7 +1173,7 @@
           data = {};
         }
         if (!response.ok) {
-          const error = new Error(data.message || `Request failed (${response.status}).`);
+          const error = new Error(data.message || `請求失敗（${response.status}）。`);
           error.status = response.status;
           error.code = data.code;
           throw error;
@@ -1029,7 +1183,7 @@
 
       function populateLanguageSelects(languages) {
         const previousOne = targetOne.value || "EN-US";
-        const previousTwo = targetTwo.value || "ZH-HANT";
+        const previousTwo = targetTwo.value || "YUE";
         languageNames = new Map(languages.map((language) => [String(language.code).toUpperCase(), language.name]));
         const options = languages.map((language) => {
           const option = document.createElement("option");
@@ -1042,7 +1196,7 @@
           select.replaceChildren(...options.map((option) => option.cloneNode(true)));
         }
         targetOne.value = languageNames.has(previousOne) ? previousOne : "EN-US";
-        targetTwo.value = languageNames.has(previousTwo) ? previousTwo : "ZH-HANT";
+        targetTwo.value = languageNames.has(previousTwo) ? previousTwo : "YUE";
         updateTargetNotes();
       }
 
@@ -1052,28 +1206,54 @@
       }
 
       function displayTargetName(code, fallback) {
-        if (code === "ZH-HANT") {
-          return "Traditional Chinese (Hong Kong)";
+        const normalizedCode = String(code || "").toUpperCase();
+        if (TARGET_LANGUAGE_NAMES[normalizedCode]) {
+          return TARGET_LANGUAGE_NAMES[normalizedCode];
         }
-        if (code === "ZH-HANS") {
-          return "Chinese (Simplified)";
+        try {
+          if (typeof Intl.DisplayNames === "function") {
+            const names = new Intl.DisplayNames(["zh-Hant-HK"], { type: "language" });
+            return names.of(normalizedCode.toLowerCase()) || fallback || normalizedCode;
+          }
+        } catch {
+          // Use a language code if the browser lacks a Traditional Chinese locale.
         }
-        return fallback || code;
+        return normalizedCode;
       }
 
       function displaySourceLanguage(code) {
         if (!code) {
-          return "Language detected";
+          return "已偵測語言";
         }
-        try {
-          if (typeof Intl.DisplayNames === "function") {
-            const names = new Intl.DisplayNames([document.documentElement.lang], { type: "language" });
-            return names.of(String(code).toLowerCase()) || code;
-          }
-        } catch {
-          // Fall through to the language code.
+        return displayTargetName(code, code);
+      }
+
+      function localizeError(error) {
+        const code = error?.code || "";
+        const message = error?.message || "";
+        const normalized = message.toLowerCase();
+        if (code === "quota_exhausted" || normalized.includes("quota exceeded")) {
+          return "DeepL 本期免費配額已用完，請下個結算期再試。";
         }
-        return code;
+        if (code === "rate_limited" || error?.status === 429) {
+          return "翻譯次數過於頻密，請稍後再試。";
+        }
+        if (code === "invalid_target_code") {
+          return "廣東話翻譯服務尚未更新，請稍後再試；更新後即可選用廣東話。";
+        }
+        if (code === "turnstile_required") {
+          return "請先完成真人驗證。";
+        }
+        if (code === "turnstile_failed" || normalized.includes("human verification failed")) {
+          return "真人驗證未通過，請重新嘗試。";
+        }
+        if (normalized.includes("human verification is not ready")) {
+          return "真人驗證尚未完成載入，請稍後再試。";
+        }
+        if (normalized.includes("failed to fetch")) {
+          return "無法連接翻譯服務，請檢查網絡後重試。";
+        }
+        return "翻譯服務暫時無法使用，請稍後再試。";
       }
 
       function updateOutputState() {
@@ -1087,11 +1267,11 @@
         }
         try {
           await navigator.clipboard.writeText(output.value);
-          setStatus("Copied to clipboard", "success");
+          setStatus("已複製譯文", "success");
         } catch {
           output.select();
           document.execCommand("copy");
-          setStatus("Copied to clipboard", "success");
+          setStatus("已複製譯文", "success");
         }
       }
 
@@ -1099,11 +1279,11 @@
         clearTimeout(debounceTimer);
         cancelTranslation();
         sourceText.value = "";
-        sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
-        detectedLanguage.textContent = "Waiting for text";
+        sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString("zh-HK")}`;
+        detectedLanguage.textContent = "等待輸入";
         lastRequestKey = "";
         clearOutputs();
-        setStatus("Ready", "idle");
+        setStatus("準備就緒", "idle");
         sourceText.focus();
       }
 
@@ -1152,7 +1332,7 @@
             renderTurnstile();
             resolve();
           };
-          script.onerror = () => reject(new Error("Human verification could not be loaded."));
+          script.onerror = () => reject(new Error("無法載入真人驗證。"));
           document.head.append(script);
         });
       }
@@ -1170,7 +1350,7 @@
             turnstilePromise = null;
           },
           "error-callback": () => {
-            turnstilePromise?.reject(new Error("Human verification failed. Please try again."));
+            turnstilePromise?.reject(new Error("真人驗證未通過，請重新嘗試。"));
             turnstilePromise = null;
           },
           "expired-callback": () => {
@@ -1184,7 +1364,7 @@
           return Promise.resolve("");
         }
         if (turnstileWidgetId === null || !window.turnstile) {
-          return Promise.reject(new Error("Human verification is not ready."));
+          return Promise.reject(new Error("真人驗證尚未完成載入，請稍後再試。"));
         }
         return new Promise((resolve, reject) => {
           turnstilePromise = { resolve, reject };

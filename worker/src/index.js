@@ -28,7 +28,7 @@ export default {
           configured: Boolean(env.DEEPL_API_KEY),
           turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
           maxCharacters: MAX_TEXT_LENGTH,
-          defaultTargets: ["EN-US", "ZH-HANT"],
+          defaultTargets: ["EN-US", "YUE"],
         }, 200, allowedOrigin);
       }
 
