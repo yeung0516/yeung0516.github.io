@@ -1164,6 +1164,7 @@
         turnstileWidgetId = window.turnstile.render("#turnstile-host", {
           sitekey: turnstileSiteKey,
           size: "invisible",
+          execution: "execute",
           callback: (token) => {
             turnstilePromise?.resolve(token);
             turnstilePromise = null;
