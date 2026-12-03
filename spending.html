@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="個人理財及消費分析儀表板（已匿名化處理）">
+    <title>個人理財分析儀表板 | Power BI Style</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --pbi-bg: #F3F2F1;
+            --pbi-surface: #FFFFFF;
+            --pbi-border: #E1DFDD;
+            --pbi-header: #1B1A19;
+            --pbi-text: #252423;
+            --pbi-accent: #F2C811;
+            --pbi-primary: #118DFF;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--pbi-bg);
+            color: var(--pbi-text);
+        }
+
+        .pbi-card {
+            background-color: var(--pbi-surface);
+            border: 1px solid var(--pbi-border);
+            border-radius: 4px;
+            box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.06), 0 0.3px 0.9px 0 rgba(0, 0, 0, 0.04);
+            transition: box-shadow 0.2s ease;
+        }
+
+        .pbi-card:hover {
+            box-shadow: 0 3.2px 7.2px 0 rgba(0, 0, 0, 0.10), 0 0.6px 1.8px 0 rgba(0, 0, 0, 0.08);
+        }
+
+        .pbi-header {
+            background-color: var(--pbi-header);
+            color: #FFFFFF;
+        }
+
+        .slicer-btn {
+            transition: all 0.15s ease;
+        }
+
+        .slicer-btn.active {
+            background-color: var(--pbi-primary);
+            color: #FFFFFF;
+            border-color: var(--pbi-primary);
+            font-weight: 600;
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-track {
+            background: var(--pbi-bg);
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #C8C6C4;
+            border-radius: 3px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #A19F9D;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="pbi-header px-5 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-30 shadow-md">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded bg-[#F2C811] flex items-end justify-center p-1.5 gap-0.5" aria-hidden="true">
+                <div class="w-1.5 h-2.5 bg-[#1B1A19] rounded-t-sm"></div>
+                <div class="w-1.5 h-4 bg-[#1B1A19] rounded-t-sm"></div>
+                <div class="w-1.5 h-5 bg-[#1B1A19] rounded-t-sm"></div>
+            </div>
+            <div>
+                <h1 class="text-base md:text-lg font-bold tracking-wide leading-tight">個人理財及消費分析儀表板</h1>
+                <p id="headerSubtitle" class="text-xs text-gray-400">數據範圍：載入中...｜貨幣：HKD（商戶及地點已匿名化）</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <label class="flex items-center gap-2 bg-[#2D2C2B] hover:bg-[#3B3A39] px-3 py-1.5 rounded border border-gray-600 cursor-pointer select-none text-sm">
+                <input type="checkbox" id="excludeWalletToggle" class="w-4 h-4 accent-[#F2C811] rounded cursor-pointer">
+                <span id="excludeWalletLabel" class="text-gray-100 font-medium">撇除電子錢包增值</span>
+            </label>
+            <button type="button" id="resetFiltersBtn" class="text-xs bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded transition">
+                重設篩選
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-[1440px] w-full mx-auto p-4 md:p-6 space-y-5 flex-1">
+
+        <!-- Slicer Bar -->
+        <section class="pbi-card p-3.5 flex flex-wrap items-center justify-between gap-4" aria-label="數據篩選器">
+            <div id="monthSlicerGroup" class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider mr-1">月份篩選：</span>
+                <!-- Month buttons dynamically generated from TRANSACTIONS -->
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-gray-500">類別：</span>
+                    <select id="categoryFilter" class="text-xs border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-[#118DFF]">
+                        <option value="ALL">所有消費類別</option>
+                    </select>
+                </label>
+                <label class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-gray-500">支付方式：</span>
+                    <select id="paymentFilter" class="text-xs border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-[#118DFF]">
+                        <option value="ALL">全部</option>
+                        <option value="Apple Pay">Apple Pay</option>
+                        <option value="網上/自動轉賬/其他">網上/自動轉賬/其他</option>
+                    </select>
+                </label>
+            </div>
+        </section>
+
+        <!-- Row 1: KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="關鍵績效指標">
+            <article class="pbi-card p-4 border-l-4 border-l-[#118DFF]">
+                <h2 class="text-xs font-semibold text-gray-500 mb-1">總支出金額 (HKD)</h2>
+                <div id="kpiTotalSpend" class="text-2xl md:text-3xl font-bold text-[#252423]">$0.00</div>
+                <p id="kpiSpendSub" class="text-xs text-gray-500 mt-1.5">包含所有篩選條件下之簽賬</p>
+            </article>
+
+            <article class="pbi-card p-4 border-l-4 border-l-[#12239E]">
+                <h2 class="text-xs font-semibold text-gray-500 mb-1">簽賬交易筆數 / 平均每筆</h2>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpiTxCount" class="text-2xl md:text-3xl font-bold text-[#252423]">0</span>
+                    <span class="text-xs text-gray-500">筆</span>
+                </div>
+                <p id="kpiAvgTx" class="text-xs text-gray-500 mt-1.5">平均每筆：$0.00</p>
+            </article>
+
+            <article class="pbi-card p-4 border-l-4 border-l-[#E66C37]">
+                <h2 class="text-xs font-semibold text-gray-500 mb-1">最大支出類別</h2>
+                <div id="kpiTopCat" class="text-xl md:text-2xl font-bold text-[#252423] truncate">-</div>
+                <p id="kpiTopCatAmt" class="text-xs text-gray-500 mt-2">佔比 0% ($0.00)</p>
+            </article>
+
+            <article class="pbi-card p-4 border-l-4 border-l-[#107C10]">
+                <h2 class="text-xs font-semibold text-gray-500 mb-1">信用卡獎賞抵銷及回贈</h2>
+                <div id="kpiRebatesTotal" class="text-2xl md:text-3xl font-bold text-[#107C10]">+$1,210.07</div>
+                <p id="kpiRebatesSub" class="text-xs text-gray-500 mt-1.5">積分抵銷 $1,200 + 旅遊回贈 $10.07</p>
+            </article>
+        </section>
+
+        <!-- Row 2: Main Charts -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4" aria-label="主要消費圖表">
+            <article class="pbi-card p-4 lg:col-span-8 flex flex-col">
+                <div class="mb-3">
+                    <h2 class="text-sm font-bold text-gray-800">每日消費走勢 (Daily Spending Trend)</h2>
+                    <p class="text-xs text-gray-500">按交易日期顯示每日總簽賬額</p>
+                </div>
+                <div class="relative flex-1 min-h-[280px]">
+                    <canvas id="dailyTrendChart"></canvas>
+                </div>
+            </article>
+
+            <article class="pbi-card p-4 lg:col-span-4 flex flex-col">
+                <div class="mb-3">
+                    <h2 class="text-sm font-bold text-gray-800">消費類別分佈 (Spending by Category)</h2>
+                    <p class="text-xs text-gray-500">各類開支金額及百分比佔比</p>
+                </div>
+                <div class="relative flex-1 min-h-[280px] flex items-center justify-center">
+                    <canvas id="categoryDonutChart"></canvas>
+                </div>
+            </article>
+        </section>
+
+        <!-- Row 3: Secondary Charts -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4" aria-label="商戶與月份對比圖表">
+            <article class="pbi-card p-4 lg:col-span-6 flex flex-col">
+                <div class="mb-3">
+                    <h2 class="text-sm font-bold text-gray-800">十大最高消費商戶 (Top 10 Merchants)</h2>
+                    <p class="text-xs text-gray-500">已合併相同匿名品牌之分店簽賬</p>
+                </div>
+                <div class="relative flex-1 min-h-[280px]">
+                    <canvas id="topMerchantsChart"></canvas>
+                </div>
+            </article>
+
+            <article class="pbi-card p-4 lg:col-span-6 flex flex-col">
+                <div class="mb-3">
+                    <h2 class="text-sm font-bold text-gray-800">月份與支付方式對比 (Monthly &amp; Payment Mix)</h2>
+                    <p class="text-xs text-gray-500">按月份比較 Apple Pay 與網上/轉賬開支</p>
+                </div>
+                <div class="relative flex-1 min-h-[280px]">
+                    <canvas id="monthlyStackChart"></canvas>
+                </div>
+            </article>
+        </section>
+
+        <!-- Row 4: Smart Insights Panel (Anonymized) -->
+        <section class="pbi-card p-5 bg-gradient-to-r from-white to-[#FAF9F8]" aria-label="理財智能洞察">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="w-2 h-5 bg-[#F2C811] rounded-sm inline-block" aria-hidden="true"></span>
+                <h2 class="text-sm font-bold text-gray-800">理財數據智能洞察 (Smart Insights)</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs leading-relaxed text-gray-700">
+                <div class="p-3 bg-blue-50/60 rounded border border-blue-100">
+                    <h3 class="font-bold text-[#12239E] mb-1">💡 資金流與儲分習慣</h3>
+                    <p>每月定期進行<strong>電子錢包增值 $5,000</strong>（共 $10,000）及頻繁使用<strong>交通卡自動增值</strong>（13 次共 $3,250），並透過 <strong>$1,200 積分抵銷</strong>減低賬單開支。建議分析時勾選右上角「撇除電子錢包增值」以掌握真實消費水平。</p>
+                </div>
+                <div class="p-3 bg-amber-50/60 rounded border border-amber-100">
+                    <h3 class="font-bold text-amber-800 mb-1">⚠️ 跨境港幣手續費 (DCC/CBF) 提醒</h3>
+                    <p>賬單內出現 3 筆<strong>跨境港幣手續費</strong>（共 $4.21），源於在海外商戶（美國、荷蘭及新加坡）以港幣結算。建議將海外訂閱服務及網約車轉綁免收 CBF 手續費的信用卡，長遠節省約 1% 額外費用。</p>
+                </div>
+                <div class="p-3 bg-emerald-50/60 rounded border border-emerald-100">
+                    <h3 class="font-bold text-emerald-800 mb-1">🍱 消費結構與固定開支</h3>
+                    <p>日常線下餐飲以日式餐廳及連鎖咖啡店（$800）為主。每月固定開支約 $1,040+（保險 $434 + $28、健身會籍 $498、雲端開發訂閱 $80），整體收支結構清晰穩定。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Row 5: Interactive Transaction Details Table -->
+        <section class="pbi-card p-4" aria-label="交易明細表">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-800">交易明細表 (Transaction Details)</h2>
+                    <p class="text-xs text-gray-500">顯示符合上方篩選條件的所有簽賬記錄</p>
+                </div>
+                <div>
+                    <label for="searchInput" class="sr-only">搜尋交易記錄</label>
+                    <input type="search" id="searchInput" placeholder="搜尋匿名商戶、類別或地區..." class="text-xs border border-gray-300 rounded px-3 py-1.5 w-60 focus:outline-none focus:border-[#118DFF]">
+                </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-[400px] custom-scroll border border-gray-200 rounded">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-[#F3F2F1] text-gray-600 sticky top-0 z-10 border-b border-gray-300">
+                        <tr>
+                            <th scope="col" class="py-2.5 px-3 font-semibold">交易日期</th>
+                            <th scope="col" class="py-2.5 px-3 font-semibold">商戶 / 描述（已匿名）</th>
+                            <th scope="col" class="py-2.5 px-3 font-semibold">消費類別</th>
+                            <th scope="col" class="py-2.5 px-3 font-semibold">支付方式</th>
+                            <th scope="col" class="py-2.5 px-3 font-semibold">國家 / 地區</th>
+                            <th scope="col" class="py-2.5 px-3 font-semibold text-right">金額 (HKD)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="txTableBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center text-xs text-gray-400 py-4 border-t border-gray-200 bg-white mt-6">
+        個人財務數據視覺化儀表板｜商戶及地點資訊已匿名化處理，所有運算均於瀏覽器本地執行。
+    </footer>
+
+    <!-- =========================================================================
+         DATA & CONFIGURATION SECTION
+         To append new data in the future:
+         1. Add new objects to the top (or bottom) of `TRANSACTIONS` below.
+         2. Keep the exact schema:
+            { date: "YYYY-MM-DD", merchant: "CODE", brand: "名稱", cat: "類別", pay: "支付方式", country: "國家", area: "本地/海外", amt: 0.00 }
+         3. Month slicers, date ranges, and monthly charts will update automatically.
+         ========================================================================= -->
+    <script>
+        const DASHBOARD_CONFIG = {
+            currency: "HKD",
+            walletCategory: "電子錢包增值",
+            rebates: {
+                total: 1210.07,
+                breakdown: "積分抵銷 $1,200 + 旅遊回贈 $10.07"
+            },
+            categoryColors: {
+                "電子錢包增值": "#6B007B",
+                "餐飲美食": "#118DFF",
+                "購物及護理": "#E66C37",
+                "旅遊及海外": "#12239E",
+                "交通及八達通": "#1AAB40",
+                "保險及醫療": "#D9B300",
+                "健身及健康": "#D64550",
+                "超市及日用品": "#00B8AA",
+                "訂閱及數碼": "#744EC2",
+                "銀行手續費": "#A19F9D"
+            }
+        };
+
+        // 120 Anonymized Debit Transactions (All dates & numeric amounts strictly preserved)
+        const TRANSACTIONS = [
+            // === APPEND NEW TRANSACTIONS ABOVE THIS LINE ===
+            { date: "2026-12-03", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 33.00 },
+            { date: "2026-12-02", merchant: "INSURANCE CO C", brand: "保險公司 C", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 28.00 },
+            { date: "2026-12-02", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 33.00 },
+            { date: "2026-12-01", merchant: "COSMETICS STORE A", brand: "個人護理店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 144.00 },
+            { date: "2026-12-01", merchant: "ONLINE RETAIL A", brand: "海外網購平台 A", cat: "購物及護理", pay: "網上/自動轉賬/其他", country: "美國", area: "海外", amt: 1108.15 },
+            { date: "2026-12-01", merchant: "FX / CBF FEE", brand: "跨境港幣手續費", cat: "銀行手續費", pay: "網上/自動轉賬/其他", country: "新加坡", area: "-", amt: 0.01 },
+            { date: "2026-12-01", merchant: "DIGITAL ADS A", brand: "數碼廣告平台 A", cat: "訂閱及數碼", pay: "網上/自動轉賬/其他", country: "新加坡", area: "海外", amt: 1.19 },
+            { date: "2026-12-01", merchant: "FITNESS CENTER A", brand: "健身中心 A", cat: "健身及健康", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 498.00 },
+            { date: "2026-12-01", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 32.00 },
+            { date: "2026-11-30", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-11-30", merchant: "INSURANCE CO A", brand: "保險公司 A", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 210.21 },
+            { date: "2026-11-29", merchant: "AI SUBSCRIPTION A", brand: "AI 訂閱服務 A", cat: "訂閱及數碼", pay: "網上/自動轉賬/其他", country: "美國", area: "海外", amt: 79.91 },
+            { date: "2026-11-29", merchant: "JAPANESE DINING A", brand: "日式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 92.00 },
+            { date: "2026-11-29", merchant: "LOCAL DINING A", brand: "本地餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 152.00 },
+            { date: "2026-11-28", merchant: "JAPANESE DINING B", brand: "日式餐廳 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 238.00 },
+            { date: "2026-11-26", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-11-26", merchant: "FX / CBF FEE", brand: "跨境港幣手續費", cat: "銀行手續費", pay: "網上/自動轉賬/其他", country: "美國", area: "-", amt: 2.40 },
+            { date: "2026-11-26", merchant: "AI SUBSCRIPTION A", brand: "AI 訂閱服務 A", cat: "訂閱及數碼", pay: "網上/自動轉賬/其他", country: "美國", area: "海外", amt: 240.00 },
+            { date: "2026-11-25", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 71.10 },
+            { date: "2026-11-25", merchant: "FX / CBF FEE", brand: "跨境港幣手續費", cat: "銀行手續費", pay: "網上/自動轉賬/其他", country: "荷蘭", area: "-", amt: 1.80 },
+            { date: "2026-11-25", merchant: "RIDE HAILING A", brand: "網約車平台 A", cat: "交通及八達通", pay: "Apple Pay", country: "荷蘭", area: "海外", amt: 180.17 },
+            { date: "2026-11-22", merchant: "INSURANCE CO A", brand: "保險公司 A", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 224.22 },
+            { date: "2026-11-22", merchant: "JAPANESE DINING A", brand: "日式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 221.00 },
+            { date: "2026-11-22", merchant: "APPAREL STORE A", brand: "服飾零售店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 200.00 },
+            { date: "2026-11-22", merchant: "COSMETICS STORE A", brand: "個人護理店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 888.00 },
+            { date: "2026-11-22", merchant: "DAILY GOODS A", brand: "日用品店 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 84.00 },
+            { date: "2026-11-21", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-11-21", merchant: "OVERSEAS RIDE A", brand: "海外網約車 A", cat: "旅遊及海外", pay: "Apple Pay", country: "日本", area: "海外", amt: 115.95 },
+            { date: "2026-11-19", merchant: "AIRLINE A", brand: "航空公司 A", cat: "旅遊及海外", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 3040.00 },
+            { date: "2026-11-18", merchant: "OVERSEAS TRANSIT CARD", brand: "海外交通卡增值", cat: "旅遊及海外", pay: "Apple Pay", country: "日本", area: "海外", amt: 503.57 },
+            { date: "2026-11-14", merchant: "OVERSEAS TRANSIT CARD", brand: "海外交通卡增值", cat: "旅遊及海外", pay: "Apple Pay", country: "日本", area: "海外", amt: 501.29 },
+            { date: "2026-11-14", merchant: "CLOUD DEV PLATFORM A", brand: "雲端開發平台 A", cat: "訂閱及數碼", pay: "網上/自動轉賬/其他", country: "美國", area: "海外", amt: 80.00 },
+            { date: "2026-11-14", merchant: "RIDE HAILING A", brand: "網約車平台 A", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 393.84 },
+            { date: "2026-11-13", merchant: "FOOD DELIVERY A", brand: "外賣平台 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 91.30 },
+            { date: "2026-11-12", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-11-11", merchant: "SUPERMARKET A", brand: "超級市場 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 118.00 },
+            { date: "2026-11-11", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 29.00 },
+            { date: "2026-11-09", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 28.50 },
+            { date: "2026-11-08", merchant: "SUPERMARKET B", brand: "超級市場 B", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 25.00 },
+            { date: "2026-11-08", merchant: "TEA SHOP A", brand: "茶飲店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 28.00 },
+            { date: "2026-11-08", merchant: "JAPANESE DINING C", brand: "日式餐廳 C", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 116.60 },
+            { date: "2026-11-08", merchant: "HOME FURNISHING A", brand: "家居用品店 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 35.00 },
+            { date: "2026-11-08", merchant: "LOCAL DINING B", brand: "本地餐廳 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 97.00 },
+            { date: "2026-11-08", merchant: "APPAREL STORE B", brand: "服飾零售店 B", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 150.00 },
+            { date: "2026-11-08", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-11-07", merchant: "PERSONAL CARE B", brand: "個人護理店 B", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 34.90 },
+            { date: "2026-11-07", merchant: "SNACK GROCER A", brand: "零食雜貨店 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 115.70 },
+            { date: "2026-11-06", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-11-05", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-11-05", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 51.30 },
+            { date: "2026-11-04", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 51.30 },
+            { date: "2026-11-03", merchant: "LIFESTYLE STORE A", brand: "生活百貨店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 40.00 },
+            { date: "2026-11-03", merchant: "INSURANCE CO C", brand: "保險公司 C", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 28.00 },
+            { date: "2026-11-02", merchant: "LOCAL DINING C", brand: "本地餐廳 C", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 253.00 },
+            { date: "2026-11-01", merchant: "E-WALLET TOPUP", brand: "電子錢包增值", cat: "電子錢包增值", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 5000.00 },
+            { date: "2026-11-01", merchant: "INSURANCE CO B", brand: "保險公司 B", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 363.73 },
+            { date: "2026-11-01", merchant: "FITNESS CENTER A", brand: "健身中心 A", cat: "健身及健康", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 498.00 },
+            { date: "2026-10-31", merchant: "TEA SHOP A", brand: "茶飲店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 59.00 },
+            { date: "2026-10-31", merchant: "LOCAL DINING B", brand: "本地餐廳 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 311.00 },
+            { date: "2026-10-31", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-30", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 51.30 },
+            { date: "2026-10-29", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 51.30 },
+            { date: "2026-10-29", merchant: "INSURANCE CO A", brand: "保險公司 A", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 210.21 },
+            { date: "2026-10-28", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-26", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-10-26", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 22.50 },
+            { date: "2026-10-25", merchant: "JAPANESE DINING D", brand: "日式餐廳 D", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 154.00 },
+            { date: "2026-10-24", merchant: "JAPANESE DINING E", brand: "日式餐廳 E", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 259.60 },
+            { date: "2026-10-24", merchant: "FAST FOOD CHAIN A", brand: "連鎖快餐店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 36.50 },
+            { date: "2026-10-24", merchant: "LOCAL E-COMMERCE A", brand: "本地網購平台 A", cat: "超市及日用品", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 116.90 },
+            { date: "2026-10-24", merchant: "SUPERMARKET C", brand: "超級市場 C", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 50.00 },
+            { date: "2026-10-24", merchant: "LIFESTYLE STORE B", brand: "生活百貨店 B", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 39.00 },
+            { date: "2026-10-23", merchant: "SUPERMARKET C", brand: "超級市場 C", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 36.00 },
+            { date: "2026-10-22", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-22", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 48.40 },
+            { date: "2026-10-22", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-10-22", merchant: "INSURANCE CO A", brand: "保險公司 A", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 224.22 },
+            { date: "2026-10-20", merchant: "E-WALLET TOPUP", brand: "電子錢包增值", cat: "電子錢包增值", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 5000.00 },
+            { date: "2026-10-20", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-10-19", merchant: "RETAIL MERCHANT A", brand: "零售商戶 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 156.00 },
+            { date: "2026-10-19", merchant: "JAPANESE DINING E", brand: "日式餐廳 E", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 237.60 },
+            { date: "2026-10-19", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-18", merchant: "SPORTSWEAR STORE A", brand: "運動服飾店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 1290.00 },
+            { date: "2026-10-18", merchant: "JAPANESE DINING A", brand: "日式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 246.00 },
+            { date: "2026-10-18", merchant: "SUPERMARKET A", brand: "超級市場 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 50.00 },
+            { date: "2026-10-17", merchant: "PARKING / TOLL FEE", brand: "本地泊車/隧道費", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 8.00 },
+            { date: "2026-10-17", merchant: "FOOD DELIVERY A", brand: "外賣平台 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 181.50 },
+            { date: "2026-10-17", merchant: "PARKING / TOLL FEE", brand: "本地泊車/隧道費", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 4.00 },
+            { date: "2026-10-17", merchant: "PARKING / TOLL FEE", brand: "本地泊車/隧道費", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 8.00 },
+            { date: "2026-10-17", merchant: "PARKING / TOLL FEE", brand: "本地泊車/隧道費", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 8.00 },
+            { date: "2026-10-17", merchant: "PARKING / TOLL FEE", brand: "本地泊車/隧道費", cat: "交通及八達通", pay: "Apple Pay", country: "香港", area: "本地", amt: 20.00 },
+            { date: "2026-10-17", merchant: "LOCAL FOOD SHOP A", brand: "本地食品店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 41.00 },
+            { date: "2026-10-16", merchant: "TAIWANESE DINING A", brand: "台式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 73.00 },
+            { date: "2026-10-16", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-15", merchant: "FAST FOOD CHAIN B", brand: "連鎖快餐店 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 52.20 },
+            { date: "2026-10-14", merchant: "CLOUD DEV PLATFORM A", brand: "雲端開發平台 A", cat: "訂閱及數碼", pay: "網上/自動轉賬/其他", country: "美國", area: "海外", amt: 80.02 },
+            { date: "2026-10-14", merchant: "TELECOM PROVIDER A", brand: "電訊服務商 A", cat: "訂閱及數碼", pay: "Apple Pay", country: "香港", area: "本地", amt: 48.00 },
+            { date: "2026-10-14", merchant: "FOOD DELIVERY A", brand: "外賣平台 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 37.00 },
+            { date: "2026-10-13", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-12", merchant: "SUPERMARKET C", brand: "超級市場 C", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 58.00 },
+            { date: "2026-10-11", merchant: "RETAIL MERCHANT B", brand: "零售商戶 B", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 524.00 },
+            { date: "2026-10-11", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-10", merchant: "SUPERMARKET D", brand: "超級市場 D", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 132.00 },
+            { date: "2026-10-10", merchant: "STATIONERY SHOP A", brand: "文具精品店 A", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 131.00 },
+            { date: "2026-10-10", merchant: "JAPANESE DINING B", brand: "日式餐廳 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 260.00 },
+            { date: "2026-10-10", merchant: "PERSONAL CARE C", brand: "個人護理店 C", cat: "購物及護理", pay: "Apple Pay", country: "香港", area: "本地", amt: 808.50 },
+            { date: "2026-10-09", merchant: "JAPANESE DINING D", brand: "日式餐廳 D", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 90.00 },
+            { date: "2026-10-09", merchant: "LOCAL DINING B", brand: "本地餐廳 B", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 123.00 },
+            { date: "2026-10-08", merchant: "LOCAL DINING D", brand: "本地餐廳 D", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 269.00 },
+            { date: "2026-10-08", merchant: "HOME FURNISHING A", brand: "家居用品店 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 49.90 },
+            { date: "2026-10-08", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-10-08", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-05", merchant: "COFFEE CHAIN A", brand: "連鎖咖啡店 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 100.00 },
+            { date: "2026-10-05", merchant: "TRANSIT CARD AUTO-TOPUP", brand: "交通卡自動增值", cat: "交通及八達通", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 250.00 },
+            { date: "2026-10-04", merchant: "WESTERN DINING A", brand: "西式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 74.70 },
+            { date: "2026-10-04", merchant: "HOME FURNISHING A", brand: "家居用品店 A", cat: "超市及日用品", pay: "Apple Pay", country: "香港", area: "本地", amt: 35.90 },
+            { date: "2026-10-04", merchant: "VIETNAMESE DINING A", brand: "越式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 167.00 },
+            { date: "2026-10-03", merchant: "JAPANESE DINING A", brand: "日式餐廳 A", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 340.00 },
+            { date: "2026-10-03", merchant: "INSURANCE CO C", brand: "保險公司 C", cat: "保險及醫療", pay: "網上/自動轉賬/其他", country: "香港", area: "本地", amt: 28.00 },
+            { date: "2026-10-02", merchant: "JAPANESE DINING F", brand: "日式餐廳 F", cat: "餐飲美食", pay: "Apple Pay", country: "香港", area: "本地", amt: 276.00 }
+        ];
+    </script>
+
+    <!-- =========================================================================
+         APPLICATION LOGIC (No edits needed when appending new transactions)
+         ========================================================================= -->
+    <script>
+        (() => {
+            'use strict';
+
+            // Application State
+            const state = {
+                month: "ALL",
+                category: "ALL",
+                payment: "ALL",
+                excludeWallet: false,
+                search: ""
+            };
+
+            // Chart Instances
+            const charts = {
+                daily: null,
+                donut: null,
+                merchants: null,
+                monthly: null
+            };
+
+            // DOM Cache
+            const el = {
+                headerSubtitle: document.getElementById('headerSubtitle'),
+                excludeWalletToggle: document.getElementById('excludeWalletToggle'),
+                excludeWalletLabel: document.getElementById('excludeWalletLabel'),
+                resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+                monthSlicerGroup: document.getElementById('monthSlicerGroup'),
+                categoryFilter: document.getElementById('categoryFilter'),
+                paymentFilter: document.getElementById('paymentFilter'),
+                searchInput: document.getElementById('searchInput'),
+                kpiTotalSpend: document.getElementById('kpiTotalSpend'),
+                kpiSpendSub: document.getElementById('kpiSpendSub'),
+                kpiTxCount: document.getElementById('kpiTxCount'),
+                kpiAvgTx: document.getElementById('kpiAvgTx'),
+                kpiTopCat: document.getElementById('kpiTopCat'),
+                kpiTopCatAmt: document.getElementById('kpiTopCatAmt'),
+                kpiRebatesTotal: document.getElementById('kpiRebatesTotal'),
+                kpiRebatesSub: document.getElementById('kpiRebatesSub'),
+                txTableBody: document.getElementById('txTableBody')
+            };
+
+            // Helpers
+            const fmtHKD = (num) => "$" + num.toLocaleString('en-HK', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+
+            const formatMonthLabel = (ym) => {
+                const [year, month] = ym.split('-');
+                return `${year}年 ${parseInt(month, 10)}月`;
+            };
+
+            const getSortedUniqueMonths = (transactions) => {
+                return [...new Set(transactions.map(t => t.date.slice(0, 7)))].sort();
+            };
+
+            // Initialize Metadata & Dynamic Slicers
+            function init() {
+                // Sort transactions descending by date for consistent table display
+                TRANSACTIONS.sort((a, b) => b.date.localeCompare(a.date));
+
+                // 1. Dynamic Header Date Range
+                if (TRANSACTIONS.length > 0) {
+                    const dates = TRANSACTIONS.map(t => t.date).sort();
+                    const minDate = dates[0].replaceAll('-', '/');
+                    const maxDate = dates[dates.length - 1].replaceAll('-', '/');
+                    el.headerSubtitle.textContent = `數據範圍：${minDate} - ${maxDate}｜貨幣：${DASHBOARD_CONFIG.currency}（商戶及地點已匿名化）`;
+                }
+
+                // 2. Dynamic Wallet Top-up Label
+                const walletTotal = TRANSACTIONS
+                    .filter(t => t.cat === DASHBOARD_CONFIG.walletCategory)
+                    .reduce((sum, t) => sum + t.amt, 0);
+                el.excludeWalletLabel.textContent = `撇除電子錢包增值 ($${walletTotal.toLocaleString('en-HK')})`;
+
+                // 3. Rebates KPI from config
+                el.kpiRebatesTotal.textContent = `+${fmtHKD(DASHBOARD_CONFIG.rebates.total)}`;
+                el.kpiRebatesSub.textContent = DASHBOARD_CONFIG.rebates.breakdown;
+
+                // 4. Dynamic Month Slicer Buttons
+                const months = getSortedUniqueMonths(TRANSACTIONS);
+                const monthOptions = [
+                    { value: "ALL", label: "全部月份" },
+                    ...months.map(m => ({ value: m, label: formatMonthLabel(m) }))
+                ];
+
+                monthOptions.forEach(({ value, label }) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.dataset.month = value;
+                    btn.textContent = label;
+                    btn.className = `slicer-btn px-3 py-1 text-xs rounded border border-gray-300 bg-white text-gray-700${value === 'ALL' ? ' active' : ''}`;
+                    btn.addEventListener('click', () => {
+                        el.monthSlicerGroup.querySelectorAll('.slicer-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        state.month = value;
+                        updateDashboard();
+                    });
+                    el.monthSlicerGroup.appendChild(btn);
+                });
+
+                // 5. Dynamic Category Dropdown
+                const categories = [...new Set(TRANSACTIONS.map(t => t.cat))].sort();
+                categories.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c;
+                    opt.textContent = c;
+                    el.categoryFilter.appendChild(opt);
+                });
+
+                // 6. Bind Filter Events
+                el.categoryFilter.addEventListener('change', (e) => {
+                    state.category = e.target.value;
+                    updateDashboard();
+                });
+
+                el.paymentFilter.addEventListener('change', (e) => {
+                    state.payment = e.target.value;
+                    updateDashboard();
+                });
+
+                el.excludeWalletToggle.addEventListener('change', (e) => {
+                    state.excludeWallet = e.target.checked;
+                    updateDashboard();
+                });
+
+                el.searchInput.addEventListener('input', (e) => {
+                    state.search = e.target.value.trim().toLowerCase();
+                    updateDashboard();
+                });
+
+                el.resetFiltersBtn.addEventListener('click', resetFilters);
+
+                updateDashboard();
+            }
+
+            function resetFilters() {
+                state.month = "ALL";
+                state.category = "ALL";
+                state.payment = "ALL";
+                state.excludeWallet = false;
+                state.search = "";
+
+                el.monthSlicerGroup.querySelectorAll('.slicer-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.month === "ALL");
+                });
+                el.categoryFilter.value = "ALL";
+                el.paymentFilter.value = "ALL";
+                el.excludeWalletToggle.checked = false;
+                el.searchInput.value = "";
+
+                updateDashboard();
+            }
+
+            function getFilteredData() {
+                return TRANSACTIONS.filter(t => {
+                    if (state.excludeWallet && t.cat === DASHBOARD_CONFIG.walletCategory) return false;
+                    if (state.month !== "ALL" && !t.date.startsWith(state.month)) return false;
+                    if (state.category !== "ALL" && t.cat !== state.category) return false;
+                    if (state.payment !== "ALL" && t.pay !== state.payment) return false;
+                    if (state.search) {
+                        const haystack = `${t.merchant} ${t.brand} ${t.cat} ${t.area} ${t.country}`.toLowerCase();
+                        if (!haystack.includes(state.search)) return false;
+                    }
+                    return true;
+                });
+            }
+
+            function updateDashboard() {
+                const data = getFilteredData();
+
+                // Update KPIs
+                const total = data.reduce((sum, t) => sum + t.amt, 0);
+                const count = data.length;
+                const avg = count > 0 ? total / count : 0;
+
+                el.kpiTotalSpend.textContent = fmtHKD(total);
+                el.kpiSpendSub.textContent = state.excludeWallet
+                    ? "已撇除電子錢包增值之實際開支"
+                    : "賬面總支出（包含電子錢包增值）";
+                el.kpiTxCount.textContent = String(count);
+                el.kpiAvgTx.textContent = `平均每筆：${fmtHKD(avg)}`;
+
+                const catMap = {};
+                data.forEach(t => { catMap[t.cat] = (catMap[t.cat] || 0) + t.amt; });
+                const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+
+                if (sortedCats.length > 0) {
+                    const [topCat, topAmt] = sortedCats[0];
+                    const pct = total > 0 ? ((topAmt / total) * 100).toFixed(1) : "0.0";
+                    el.kpiTopCat.textContent = topCat;
+                    el.kpiTopCatAmt.textContent = `佔比 ${pct}% (${fmtHKD(topAmt)})`;
+                } else {
+                    el.kpiTopCat.textContent = "無數據";
+                    el.kpiTopCatAmt.textContent = "-";
+                }
+
+                // Render Visualizations
+                renderDailyChart(data);
+                renderDonutChart(sortedCats, total);
+                renderTopMerchantsChart(data);
+                renderMonthlyStackChart(data);
+                renderTable(data);
+            }
+
+            function renderDailyChart(data) {
+                const dateMap = {};
+                data.forEach(t => { dateMap[t.date] = (dateMap[t.date] || 0) + t.amt; });
+                const sortedDates = Object.keys(dateMap).sort();
+
+                if (charts.daily) charts.daily.destroy();
+                const ctx = document.getElementById('dailyTrendChart').getContext('2d');
+                charts.daily = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedDates.map(d => d.slice(5)),
+                        datasets: [{
+                            label: '當日支出 (HKD)',
+                            data: sortedDates.map(d => dateMap[d]),
+                            backgroundColor: '#118DFF',
+                            hoverBackgroundColor: '#12239E',
+                            borderRadius: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: { label: (ctx) => `支出：${fmtHKD(ctx.raw)}` }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: '#F3F2F1' },
+                                ticks: {
+                                    font: { size: 11 },
+                                    callback: (v) => '$' + v.toLocaleString()
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderDonutChart(sortedCats, total) {
+                const labels = sortedCats.map(c => c[0]);
+                const values = sortedCats.map(c => c[1]);
+                const colors = labels.map(l => DASHBOARD_CONFIG.categoryColors[l] || '#999999');
+
+                if (charts.donut) charts.donut.destroy();
+                const ctx = document.getElementById('categoryDonutChart').getContext('2d');
+                charts.donut = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: colors,
+                            borderWidth: 2,
+                            borderColor: '#FFFFFF'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: { boxWidth: 10, font: { size: 11 }, padding: 10 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const pct = total > 0 ? ((ctx.raw / total) * 100).toFixed(1) : "0.0";
+                                        return ` ${ctx.label}: ${fmtHKD(ctx.raw)} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderTopMerchantsChart(data) {
+                const mMap = {};
+                data.forEach(t => { mMap[t.brand] = (mMap[t.brand] || 0) + t.amt; });
+                const top10 = Object.entries(mMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+                if (charts.merchants) charts.merchants.destroy();
+                const ctx = document.getElementById('topMerchantsChart').getContext('2d');
+                charts.merchants = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: top10.map(m => m[0]),
+                        datasets: [{
+                            label: '總消費 (HKD)',
+                            data: top10.map(m => m[1]),
+                            backgroundColor: '#E66C37',
+                            borderRadius: 3
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: { label: (ctx) => `總計：${fmtHKD(ctx.raw)}` }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                grid: { color: '#F3F2F1' },
+                                ticks: { font: { size: 11 }, callback: (v) => '$' + v.toLocaleString() }
+                            },
+                            y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                        }
+                    }
+                });
+            }
+
+            function renderMonthlyStackChart(data) {
+                const months = getSortedUniqueMonths(TRANSACTIONS);
+                const monthLabels = months.map(formatMonthLabel);
+
+                const applePayData = months.map(m =>
+                    data.filter(t => t.date.startsWith(m) && t.pay === "Apple Pay")
+                        .reduce((sum, t) => sum + t.amt, 0)
+                );
+                const otherPayData = months.map(m =>
+                    data.filter(t => t.date.startsWith(m) && t.pay !== "Apple Pay")
+                        .reduce((sum, t) => sum + t.amt, 0)
+                );
+
+                if (charts.monthly) charts.monthly.destroy();
+                const ctx = document.getElementById('monthlyStackChart').getContext('2d');
+                charts.monthly = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: monthLabels,
+                        datasets: [
+                            {
+                                label: 'Apple Pay',
+                                data: applePayData,
+                                backgroundColor: '#12239E',
+                                borderRadius: 3
+                            },
+                            {
+                                label: '網上/自動轉賬/其他',
+                                data: otherPayData,
+                                backgroundColor: '#00B8AA',
+                                borderRadius: 3
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: { label: (ctx) => `${ctx.dataset.label}：${fmtHKD(ctx.raw)}` }
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                grid: { color: '#F3F2F1' },
+                                ticks: { font: { size: 11 }, callback: (v) => '$' + v.toLocaleString() }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderTable(data) {
+                el.txTableBody.textContent = '';
+
+                if (data.length === 0) {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.colSpan = 6;
+                    td.className = 'py-8 text-center text-gray-400';
+                    td.textContent = '沒有符合條件的交易記錄';
+                    tr.appendChild(td);
+                    el.txTableBody.appendChild(tr);
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+
+                data.forEach(t => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-blue-50/40 transition-colors';
+
+                    // Date
+                    const tdDate = document.createElement('td');
+                    tdDate.className = 'py-2 px-3 text-gray-600 whitespace-nowrap';
+                    tdDate.textContent = t.date;
+
+                    // Merchant & Brand
+                    const tdMerchant = document.createElement('td');
+                    tdMerchant.className = 'py-2 px-3';
+                    const brandDiv = document.createElement('div');
+                    brandDiv.className = 'font-medium text-gray-800';
+                    brandDiv.textContent = t.brand;
+                    const merchantDiv = document.createElement('div');
+                    merchantDiv.className = 'text-[10px] text-gray-400';
+                    merchantDiv.textContent = t.merchant;
+                    tdMerchant.append(brandDiv, merchantDiv);
+
+                    // Category Badge
+                    const tdCat = document.createElement('td');
+                    tdCat.className = 'py-2 px-3 whitespace-nowrap';
+                    const badge = document.createElement('span');
+                    badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium text-white';
+                    badge.style.backgroundColor = DASHBOARD_CONFIG.categoryColors[t.cat] || '#666666';
+                    badge.textContent = t.cat;
+                    tdCat.appendChild(badge);
+
+                    // Payment Method
+                    const tdPay = document.createElement('td');
+                    tdPay.className = 'py-2 px-3 text-gray-600 whitespace-nowrap';
+                    tdPay.textContent = t.pay;
+
+                    // Country / Area
+                    const tdLoc = document.createElement('td');
+                    tdLoc.className = 'py-2 px-3 text-gray-500 whitespace-nowrap';
+                    tdLoc.textContent = t.area && t.area !== '-' ? `${t.country} · ${t.area}` : t.country;
+
+                    // Amount
+                    const tdAmt = document.createElement('td');
+                    tdAmt.className = 'py-2 px-3 text-right font-semibold text-gray-800 whitespace-nowrap';
+                    tdAmt.textContent = fmtHKD(t.amt);
+
+                    tr.append(tdDate, tdMerchant, tdCat, tdPay, tdLoc, tdAmt);
+                    fragment.appendChild(tr);
+                });
+
+                el.txTableBody.appendChild(fragment);
+            }
+
+            document.addEventListener('DOMContentLoaded', init);
+        })();
+    </script>
+</body>
+</html>
