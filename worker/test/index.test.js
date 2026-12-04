@@ -67,7 +67,7 @@ test("public config contains only browser-safe values", async () => {
   assert.equal(data.configured, false);
   assert.equal(data.turnstileSiteKey, "public-site-key");
   assert.equal(data.maxCharacters, 5000);
-  assert.deepEqual(data.defaultTargets, ["EN-US", "YUE"]);
+  assert.deepEqual(data.defaultTargets, ["YUE", "EN-US"]);
   assert.equal("TURNSTILE_SECRET" in data, false);
 });
 
@@ -232,5 +232,94 @@ test("returns only usable DeepL text targets and caches language metadata", asyn
     status: "stable",
   }]);
   assert.deepEqual(secondData.languages, firstData.languages);
+  assert.equal(fetchCount, 1);
+});
+
+test("uploads each distinct document target once and preserves partial failures", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    const target = init.body.get("target_lang");
+    if (target === "YUE") return deepLResponse({ message: "Unsupported target" }, { status: 400 });
+    return deepLResponse({ document_id: "ABC123", document_key: "SECRET123" });
+  };
+  const form = new FormData();
+  form.append("file", new Blob(["hello"], { type: "text/plain" }), "sample.txt");
+  form.append("targets", "YUE");
+  form.append("targets", "EN-US");
+  const response = await worker.fetch(request("/document", { method: "POST", body: form }), environment(), {});
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(data.jobs, [{ target: "EN-US", documentId: "ABC123", documentKey: "SECRET123" }]);
+  assert.equal(data.failures[0].target, "YUE");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, "https://api-free.deepl.com/v2/document");
+  assert.equal(calls[0].init.headers.Authorization, "DeepL-Auth-Key test-only-key");
+  assert.equal("Content-Type" in calls[0].init.headers, false);
+  assert.equal(calls[0].init.body.get("file").name, "sample.txt");
+});
+
+test("rejects invalid files and requires Turnstile for document uploads", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => { fetchCount += 1; return deepLResponse({}); };
+  const invalid = new FormData();
+  invalid.append("file", new Blob(["data"]), "file.exe");
+  invalid.append("targets", "EN-US");
+  const rejected = await worker.fetch(request("/document", { method: "POST", body: invalid }), environment(), {});
+  assert.equal((await rejected.json()).code, "invalid_document");
+  const valid = new FormData();
+  valid.append("file", new Blob(["data"]), "file.pdf");
+  valid.append("targets", "EN-US");
+  const verification = await worker.fetch(request("/document", { method: "POST", body: valid }), environment({ TURNSTILE_SECRET: "secret" }), {});
+  assert.equal((await verification.json()).code, "turnstile_required");
+  assert.equal(fetchCount, 0);
+});
+
+test("proxies document status and binary result with document credentials", async () => {
+  const paths = [];
+  globalThis.fetch = async (url, init) => {
+    paths.push(String(url));
+    assert.deepEqual(JSON.parse(init.body), { document_key: "KEY123" });
+    if (String(url).endsWith("/result")) return new Response(new Uint8Array([0, 1, 255]), { headers: { "Content-Type": "application/pdf" } });
+    return deepLResponse({ status: "done" });
+  };
+  const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: "ID123", documentKey: "KEY123" }) };
+  const status = await worker.fetch(request("/document/status", init), environment(), {});
+  assert.equal((await status.json()).status, "done");
+  const result = await worker.fetch(request("/document/result", init), environment(), {});
+  assert.equal(result.headers.get("Content-Type"), "application/pdf");
+  assert.deepEqual([...new Uint8Array(await result.arrayBuffer())], [0, 1, 255]);
+  assert.deepEqual(paths, ["https://api-free.deepl.com/v2/document/ID123", "https://api-free.deepl.com/v2/document/ID123/result"]);
+});
+
+test("uses a separate cache for document languages", async () => {
+  const paths = [];
+  globalThis.fetch = async (url) => { paths.push(String(url)); return deepLResponse([{ lang: "EN-US", name: "English", usable_as_target: true }]); };
+  await worker.fetch(request("/languages"), environment(), {});
+  await worker.fetch(request("/languages?resource=translate_document"), environment(), {});
+  assert.deepEqual(paths, ["https://api-free.deepl.com/v3/languages?resource=translate_text", "https://api-free.deepl.com/v3/languages?resource=translate_document"]);
+});
+
+test("enforces format-specific limits before calling DeepL", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => { fetchCount += 1; return deepLResponse({}); };
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(1024 * 1024 + 1)]), "large.txt");
+  form.append("targets", "EN-US");
+  const response = await worker.fetch(request("/document", { method: "POST", body: form }), environment(), {});
+  assert.equal((await response.json()).code, "invalid_document");
+  assert.equal(fetchCount, 0);
+});
+
+test("does not retry a document upload after an upstream failure", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async () => { fetchCount += 1; return deepLResponse({ message: "Unavailable" }, { status: 503 }); };
+  const form = new FormData();
+  form.append("file", new Blob(["hello"]), "file.pdf");
+  form.append("targets", "EN-US");
+  const response = await worker.fetch(request("/document", { method: "POST", body: form }), environment(), {});
+  const data = await response.json();
+  assert.equal(data.jobs.length, 0);
+  assert.equal(data.failures[0].target, "EN-US");
   assert.equal(fetchCount, 1);
 });

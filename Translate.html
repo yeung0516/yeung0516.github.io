@@ -243,7 +243,7 @@
 
     .translator-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       border: 1px solid var(--ink);
       border-radius: var(--radius);
       background: var(--paper-strong);
@@ -261,6 +261,32 @@
     .translation-pane + .translation-pane {
       border-left: 1px solid var(--line);
     }
+
+    .source-pane {
+      grid-column: 1 / -1;
+      min-height: 350px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .translation-pane.output-first {
+      border-left: 0;
+    }
+
+    .target-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: var(--green-soft);
+    }
+
+    .target-row select { width: 100%; max-width: none; }
+    .file-input { max-width: 100%; font-size: 13px; }
+    .file-details { padding: 0 18px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .download-link { color: var(--green); font-size: 12px; font-weight: 700; }
+    .download-link[hidden] { display: none; }
 
     .pane-header {
       min-height: 65px;
@@ -556,7 +582,7 @@
         min-height: 245px;
       }
 
-      .translation-pane:nth-child(2) {
+      .translation-pane.output-first {
         border-left: 0;
       }
     }
@@ -625,7 +651,7 @@
       }
 
       .translation-pane + .translation-pane,
-      .translation-pane:nth-child(2) {
+      .translation-pane.output-first {
         border-left: 0;
         border-top: 1px solid var(--line);
       }
@@ -795,30 +821,33 @@
           <span class="text-counter" id="source-counter">0 / 5,000</span>
         </div>
         <footer class="pane-footer">
-          <span class="output-note">會保留原文段落及換行</span>
+          <label class="output-note">上載文件 <input class="file-input" id="source-file" type="file" accept=".pdf,.doc,.docx,.pptx,.xlsx,.xlsm,.txt,.html,.htm,.xlf,.xliff,.srt,.odt,.rtf"></label>
           <div class="button-row">
             <button class="button button-icon" id="clear-button" type="button" aria-label="清除原文" title="清除原文">&times;</button>
             <button class="button button-primary" id="translate-button" type="button">翻譯</button>
           </div>
         </footer>
+        <div class="file-details" id="file-details">PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。</div>
       </article>
 
-      <article class="translation-pane">
+      <div class="target-row" aria-label="目標語言">
+        <label><span class="visually-hidden">選擇第一種目標語言</span><select id="target-one" aria-label="選擇第一種目標語言"></select></label>
+        <label><span class="visually-hidden">選擇第二種目標語言</span><select id="target-two" aria-label="選擇第二種目標語言"></select></label>
+      </div>
+
+      <article class="translation-pane output-first">
         <header class="pane-header">
           <div>
             <span class="pane-kicker">譯文一</span>
             <span class="pane-title">第一語言</span>
           </div>
-          <label>
-            <span class="visually-hidden">選擇第一種目標語言</span>
-            <select id="target-one" aria-label="選擇第一種目標語言"></select>
-          </label>
         </header>
         <div class="text-area-wrap">
           <textarea id="output-one" readonly aria-label="第一種語言的翻譯結果" placeholder="第一種語言的譯文會在這裡顯示。"></textarea>
         </div>
         <footer class="pane-footer">
-          <span class="output-note" id="note-one">美式英文</span>
+          <span class="output-note" id="note-one">廣東話</span>
+          <a class="download-link" id="download-one" hidden>下載文件</a>
           <button class="button" id="copy-one" type="button" disabled>複製</button>
         </footer>
       </article>
@@ -829,16 +858,13 @@
             <span class="pane-kicker">譯文二</span>
             <span class="pane-title">第二語言</span>
           </div>
-          <label>
-            <span class="visually-hidden">選擇第二種目標語言</span>
-            <select id="target-two" aria-label="選擇第二種目標語言"></select>
-          </label>
         </header>
         <div class="text-area-wrap">
           <textarea id="output-two" readonly aria-label="第二種語言的翻譯結果" placeholder="第二種語言的譯文會在這裡顯示。"></textarea>
         </div>
         <footer class="pane-footer">
-          <span class="output-note" id="note-two">廣東話</span>
+          <span class="output-note" id="note-two">美式英文</span>
+          <a class="download-link" id="download-two" hidden>下載文件</a>
           <button class="button" id="copy-two" type="button" disabled>複製</button>
         </footer>
       </article>
@@ -900,6 +926,8 @@
       };
 
       const sourceText = document.querySelector("#source-text");
+      const sourceFile = document.querySelector("#source-file");
+      const fileDetails = document.querySelector("#file-details");
       const outputOne = document.querySelector("#output-one");
       const outputTwo = document.querySelector("#output-two");
       const targetOne = document.querySelector("#target-one");
@@ -930,6 +958,7 @@
       let lastRequestKey = "";
       let maxCharacters = 5000;
       let quotaEndTime = null;
+      let documentUrls = [];
 
       populateLanguageSelects(FALLBACK_LANGUAGES.map(([code, name]) => ({ code, name })));
       bindEvents();
@@ -961,8 +990,8 @@
           sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
           turnstileSiteKey = config.turnstileSiteKey || "";
 
-          targetOne.value = "EN-US";
-          targetTwo.value = "YUE";
+          targetOne.value = "YUE";
+          targetTwo.value = "EN-US";
 
           try {
             const languageData = await fetchJson("/languages");
@@ -991,6 +1020,11 @@
 
       function bindEvents() {
         sourceText.addEventListener("input", () => {
+          if (sourceFile.files.length) {
+            sourceFile.value = "";
+            fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
+            clearOutputs();
+          }
           lastRequestKey = "";
           sourceCounter.textContent = `${[...sourceText.value].length.toLocaleString()} / ${maxCharacters.toLocaleString()}`;
           clearTimeout(debounceTimer);
@@ -1009,7 +1043,22 @@
 
         targetOne.addEventListener("change", handleTargetChange);
         targetTwo.addEventListener("change", handleTargetChange);
-        translateButton.addEventListener("click", () => translate({ manual: true }));
+        sourceFile.addEventListener("change", () => {
+          clearTimeout(debounceTimer);
+          cancelTranslation();
+          clearOutputs();
+          if (sourceFile.files.length) {
+            sourceText.value = "";
+            sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
+            detectedLanguage.textContent = "文件";
+            fileDetails.textContent = `${sourceFile.files[0].name} · 每種語言獨立計費；PDF、Word、Excel 等每份最低 50,000 字元。`;
+            setStatus("文件已選擇，請按翻譯。", "idle");
+          } else {
+            fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
+            setStatus("準備就緒", "idle");
+          }
+        });
+        translateButton.addEventListener("click", () => sourceFile.files.length ? translateDocument() : translate({ manual: true }));
         clearButton.addEventListener("click", clearAll);
         autoTranslate.addEventListener("change", () => {
           if (autoTranslate.checked && sourceText.value.trim()) {
@@ -1030,9 +1079,98 @@
       function handleTargetChange() {
         lastRequestKey = "";
         updateTargetNotes();
+        if (sourceFile.files.length) {
+          cancelTranslation();
+          clearOutputs();
+          setStatus("已更改目標語言，請按翻譯。", "idle");
+          return;
+        }
         if (autoTranslate.checked && sourceText.value.trim()) {
           clearTimeout(debounceTimer);
           debounceTimer = setTimeout(() => translate(), 250);
+        }
+      }
+
+      async function translateDocument() {
+        const file = sourceFile.files[0];
+        if (!file || file.size > 10 * 1024 * 1024 || !file.size) {
+          setStatus("請選擇不超過 10 MB 的文件。", "error");
+          return;
+        }
+        cancelTranslation();
+        clearOutputs();
+        const sequence = ++requestSequence;
+        activeController = new AbortController();
+        const signal = activeController.signal;
+        const selectedTargets = [targetOne.value, targetTwo.value];
+        translateButton.disabled = true;
+        setStatus("正在檢查文件翻譯語言…", "busy");
+        try {
+          const languages = await fetchJson("/languages?resource=translate_document", { signal });
+          const supported = new Set((languages.languages || []).map((language) => language.code));
+          const targets = [...new Set(selectedTargets)].filter((target) => supported.has(target));
+          const failures = [...new Set(selectedTargets)].filter((target) => !supported.has(target)).map((target) => `${displayTargetName(target)}：DeepL 不支援文件翻譯`);
+          if (!targets.length) throw new Error(failures.join("；"));
+          const token = await getTurnstileToken();
+          const form = new FormData();
+          form.append("file", file);
+          targets.forEach((target) => form.append("targets", target));
+          form.append("turnstileToken", token);
+          setStatus("正在上載文件…", "busy");
+          const uploaded = await fetchJson("/document", { method: "POST", body: form, signal });
+          failures.push(...(uploaded.failures || []).map((failure) => `${displayTargetName(failure.target)}：${failure.message}`));
+          setStatus("文件正在翻譯，請保持此頁開啟…", "busy");
+          await Promise.all((uploaded.jobs || []).map(async (job) => {
+            try {
+              const credentials = JSON.stringify({ documentId: job.documentId, documentKey: job.documentKey });
+              let ready = false;
+              for (let attempt = 0; attempt < 150; attempt += 1) {
+                const status = await fetchJson("/document/status", { method: "POST", body: credentials, signal });
+                if (status.status === "done") { ready = true; break; }
+                if (status.status === "error") throw new Error(status.error_message || "文件翻譯失敗");
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+              }
+              if (!ready) throw new Error("文件翻譯逾時，請重新嘗試");
+              const response = await fetch(`${apiBase}/document/result`, { method: "POST", headers: { "Content-Type": "application/json" }, body: credentials, signal });
+              if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.message || "文件下載失敗");
+              }
+              const blob = await response.blob();
+              if (sequence !== requestSequence) return;
+              const url = URL.createObjectURL(blob);
+              documentUrls.push(url);
+              const text = /\.txt$/i.test(file.name) ? await blob.text() : "";
+              selectedTargets.forEach((target, index) => {
+                if (target !== job.target) return;
+                const link = document.querySelector(index === 0 ? "#download-one" : "#download-two");
+                const output = index === 0 ? outputOne : outputTwo;
+                link.href = url;
+                const dot = file.name.lastIndexOf(".");
+                const extension = file.name.slice(dot).toLowerCase() === ".doc" ? ".docx" : file.name.slice(dot);
+                link.download = `${file.name.slice(0, dot)}-${job.target}${extension}`;
+                link.hidden = false;
+                output.value = text;
+                output.placeholder = text ? "" : "文件已翻譯，可下載查看。";
+              });
+              updateOutputState();
+            } catch (error) {
+              if (error.name === "AbortError") throw error;
+              failures.push(`${displayTargetName(job.target)}：${error.message}`);
+            }
+          }));
+          if (sequence !== requestSequence) return;
+          setStatus(failures.length ? failures.join("；") : "文件翻譯完成", failures.length ? "error" : "success");
+          refreshUsage();
+        } catch (error) {
+          if (error.name !== "AbortError" && sequence === requestSequence) setStatus(error.message || localizeError(error), "error");
+        } finally {
+          if (sequence === requestSequence) {
+            activeController = null;
+            translateButton.disabled = false;
+            resetTurnstile();
+          }
         }
       }
 
@@ -1112,6 +1250,7 @@
         requestSequence += 1;
         activeController?.abort();
         activeController = null;
+        translateButton.disabled = false;
       }
 
       async function refreshUsage() {
@@ -1162,7 +1301,7 @@
           ...init,
           headers: {
             Accept: "application/json",
-            ...(init.body ? { "Content-Type": "application/json" } : {}),
+            ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
             ...(init.headers || {})
           }
         });
@@ -1182,8 +1321,8 @@
       }
 
       function populateLanguageSelects(languages) {
-        const previousOne = targetOne.value || "EN-US";
-        const previousTwo = targetTwo.value || "YUE";
+        const previousOne = targetOne.value || "YUE";
+        const previousTwo = targetTwo.value || "EN-US";
         languageNames = new Map(languages.map((language) => [String(language.code).toUpperCase(), language.name]));
         const options = languages.map((language) => {
           const option = document.createElement("option");
@@ -1195,8 +1334,8 @@
         for (const select of [targetOne, targetTwo]) {
           select.replaceChildren(...options.map((option) => option.cloneNode(true)));
         }
-        targetOne.value = languageNames.has(previousOne) ? previousOne : "EN-US";
-        targetTwo.value = languageNames.has(previousTwo) ? previousTwo : "YUE";
+        targetOne.value = languageNames.has(previousOne) ? previousOne : "YUE";
+        targetTwo.value = languageNames.has(previousTwo) ? previousTwo : "EN-US";
         updateTargetNotes();
       }
 
@@ -1279,6 +1418,8 @@
         clearTimeout(debounceTimer);
         cancelTranslation();
         sourceText.value = "";
+        sourceFile.value = "";
+        fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
         sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString("zh-HK")}`;
         detectedLanguage.textContent = "等待輸入";
         lastRequestKey = "";
@@ -1288,8 +1429,16 @@
       }
 
       function clearOutputs() {
+        documentUrls.forEach((url) => URL.revokeObjectURL(url));
+        documentUrls = [];
+        for (const link of [document.querySelector("#download-one"), document.querySelector("#download-two")]) {
+          link.hidden = true;
+          link.removeAttribute("href");
+        }
         outputOne.value = "";
         outputTwo.value = "";
+        outputOne.placeholder = "第一種語言的譯文會在這裡顯示。";
+        outputTwo.placeholder = "第二種語言的譯文會在這裡顯示。";
         updateOutputState();
       }
 

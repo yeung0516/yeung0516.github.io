@@ -5,7 +5,7 @@ A collection of interactive web applications hosted on GitHub Pages.
 ## Pages
 
 ### 🌐 [LingoShift DeepL Translator](Translate.html)
-Responsive three-pane translator with automatic source-language detection, automatic translation after typing pauses, English (American) and Cantonese defaults, two language dropdowns, copy controls, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
+Responsive translator with automatic source-language detection, Cantonese and English defaults, two language selectors, copy controls, document translation and downloads, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
 
 ### 🚌 [Shuttle Bus Schedule](index.html)
 Real-time shuttle bus timetable dashboard for Villa Concerto ↔ Sunshine City (Ma On Shan) / New Town Plaza (Sha Tin). Features live countdown timers, next-bus tracking, in-transit status, bilingual interface (Chinese/English), day-type auto-detection (weekday/weekend), and font-size accessibility control. Schedule data is loaded from `shuttle_bus_schedule.json`.
@@ -120,7 +120,10 @@ For shared request throttling, create a Cloudflare KV namespace with `npx wrangl
 
 - The browser calls only the Cloudflare Worker. The Worker calls `api-free.deepl.com` using `Authorization: DeepL-Auth-Key ...`.
 - Source language is auto-detected because the proxy intentionally omits `source_lang`.
-- The second default is DeepL `YUE` (廣東話). `ZH-HANT` remains available as 繁體中文（香港）.
+- The first default is DeepL `YUE` (廣東話), followed by `EN-US`. `ZH-HANT` remains available as 繁體中文（香港）.
+- Document uploads use `/document`, `/document/status`, and `/document/result` on the Worker. Deploy the updated Worker with `npm run deploy` from `worker/` before publishing the updated page. Existing `DEEPL_API_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`, and `ALLOWED_ORIGIN` settings remain in use; no new binding is required.
+- Files are sent to DeepL separately for each distinct supported target. The browser checks the document-specific language list, polls each job, retrieves each result once, and holds it in memory for download until the page is cleared or closed. Text files also appear in the output boxes; formatted files retain their formatting and must be opened after download. `.doc` results are returned as `.docx`.
+- Document uploads are limited to 10 MB, with lower DeepL limits for text (1 MB), HTML (5 MB), and SRT (150 KB). DeepL applies a minimum charge of 50,000 characters per document for PDF, Word, Excel and other document-like formats, **for each target language**. Confirm the account's remaining quota before uploading. See [DeepL usage limits](https://developers.deepl.com/docs/resources/usage-limits).
 - Every translation reports DeepL's billed characters, and the quota meter reads `/v2/usage`. The DeepL Free response does not provide a billing-period end timestamp, so the page does not invent a daily reset countdown.
 - The Worker retries only transient 429/5xx responses. It does not retry invalid requests or HTTP 456 quota exhaustion.
 - The public project uses the official read-only DeepL Docs MCP at `https://developers.deepl.com/mcp`, configured in [`.vscode/mcp.json`](.vscode/mcp.json). It is for development only and is not called by the webpage.

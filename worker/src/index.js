@@ -1,6 +1,8 @@
 const DEEPL_FREE_ORIGIN = "https://api-free.deepl.com";
 const MAX_TEXT_LENGTH = 5000;
 const MAX_TARGETS = 2;
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_EXTENSIONS = new Set(["pdf", "doc", "docx", "pptx", "xlsx", "xlsm", "txt", "html", "htm", "xlf", "xliff", "srt", "odt", "rtf"]);
 const RETRY_DELAYS_MS = [300, 900];
 
 export default {
@@ -28,7 +30,7 @@ export default {
           configured: Boolean(env.DEEPL_API_KEY),
           turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
           maxCharacters: MAX_TEXT_LENGTH,
-          defaultTargets: ["EN-US", "YUE"],
+          defaultTargets: ["YUE", "EN-US"],
         }, 200, allowedOrigin);
       }
 
@@ -38,6 +40,14 @@ export default {
 
       if (url.pathname === "/translate" && request.method === "POST") {
         return await translate(request, env, allowedOrigin, context);
+      }
+
+      if (url.pathname === "/document" && request.method === "POST") {
+        return await uploadDocument(request, env, allowedOrigin);
+      }
+
+      if ((url.pathname === "/document/status" || url.pathname === "/document/result") && request.method === "POST") {
+        return await documentRequest(request, env, allowedOrigin, url.pathname.endsWith("/result"));
       }
 
       if (url.pathname === "/languages" && request.method === "GET") {
@@ -148,15 +158,89 @@ async function translate(request, env, origin, context) {
   }, 200, origin);
 }
 
+async function uploadDocument(request, env, origin) {
+  if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("multipart/form-data")) {
+    throw new ApiError(415, "Content-Type must be multipart/form-data.", "invalid_content_type");
+  }
+  const reader = request.body?.getReader();
+  const chunks = [];
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_DOCUMENT_BYTES + 65536) {
+      await reader.cancel();
+      throw new ApiError(413, "Document exceeds the 10 MB limit.", "document_too_large");
+    }
+    chunks.push(value);
+  }
+  let form;
+  try {
+    form = await new Response(new Blob(chunks), { headers: { "Content-Type": request.headers.get("Content-Type") } }).formData();
+  } catch {
+    throw new ApiError(400, "Invalid document upload.", "invalid_document");
+  }
+  const file = form.get("file");
+  const targets = [...new Set(form.getAll("targets"))];
+  const extension = typeof file?.name === "string" ? file.name.split(".").pop().toLowerCase() : "";
+  const fileLimit = extension === "txt" ? 1024 * 1024 : ["html", "htm"].includes(extension) ? 5 * 1024 * 1024 : extension === "srt" ? 150 * 1024 : MAX_DOCUMENT_BYTES;
+  if (!(file instanceof Blob) || !file.size || file.size > fileLimit || !DOCUMENT_EXTENSIONS.has(extension)) {
+    throw new ApiError(400, "Unsupported or oversized document.", "invalid_document");
+  }
+  if (!targets.length || targets.length > MAX_TARGETS || targets.some((target) => typeof target !== "string" || !/^[A-Z]{2,3}(?:-[A-Z]{2,4})?$/.test(target))) {
+    throw new ApiError(400, "Invalid target languages.", "invalid_targets");
+  }
+  await verifyTurnstile(form.get("turnstileToken"), request, env);
+  if (env.RATE_LIMITS) await checkRateLimit(request, env);
+
+  const results = await Promise.allSettled(targets.map(async (target) => {
+    const upload = new FormData();
+    upload.append("file", file, file.name);
+    upload.append("target_lang", target);
+    const result = await deeplRequest(env, "/v2/document", { method: "POST", body: upload }, { retries: false });
+    return { target, documentId: result.data.document_id, documentKey: result.data.document_key };
+  }));
+  return json({
+    jobs: results.filter((result) => result.status === "fulfilled").map((result) => result.value),
+    failures: results.flatMap((result, index) => result.status === "rejected" ? [{ target: targets[index], message: result.reason?.message || "Upload failed.", code: result.reason?.code }] : []),
+  }, 200, origin);
+}
+
+async function documentRequest(request, env, origin, download) {
+  assertContentType(request);
+  const body = await readJson(request);
+  if (typeof body.documentId !== "string" || !/^[A-Za-z0-9-]{1,128}$/.test(body.documentId) || typeof body.documentKey !== "string" || !/^[A-Za-z0-9-]{1,256}$/.test(body.documentKey)) {
+    throw new ApiError(400, "Invalid document credentials.", "invalid_document");
+  }
+  const path = `/v2/document/${body.documentId}${download ? "/result" : ""}`;
+  if (!download) {
+    const result = await deeplRequest(env, path, { method: "POST", body: JSON.stringify({ document_key: body.documentKey }) });
+    return json(result.data, 200, origin);
+  }
+  const response = await fetch(`${DEEPL_FREE_ORIGIN}${path}`, {
+    method: "POST",
+    headers: { Authorization: `DeepL-Auth-Key ${env.DEEPL_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ document_key: body.documentKey }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, data.message || "Document download failed.", `deepl_${response.status}`);
+  }
+  return new Response(response.body, { headers: { ...corsHeaders(origin), "Content-Type": response.headers.get("Content-Type") || "application/octet-stream", "Cache-Control": "no-store" } });
+}
+
 async function languages(request, env, origin) {
   const cache = caches.default;
-  const cacheKey = new Request(`${request.url.split("?", 1)[0]}?resource=translate_text`, request);
+  const resource = new URL(request.url).searchParams.get("resource") === "translate_document" ? "translate_document" : "translate_text";
+  const cacheKey = new Request(`${request.url.split("?", 1)[0]}?resource=${resource}`, request);
   const cached = await cache.match(cacheKey);
   if (cached) {
     return withCors(cached, origin);
   }
 
-  const result = await deeplRequest(env, "/v3/languages?resource=translate_text");
+  const result = await deeplRequest(env, `/v3/languages?resource=${resource}`);
   const languages = (Array.isArray(result.data) ? result.data : [])
     .filter((language) => language.usable_as_target)
     .map((language) => ({
@@ -187,19 +271,20 @@ async function usage(request, env, origin) {
   }, 200, origin);
 }
 
-async function deeplRequest(env, path, init = {}) {
+async function deeplRequest(env, path, init = {}, options = {}) {
   const requestInit = {
     ...init,
     headers: {
       Authorization: `DeepL-Auth-Key ${env.DEEPL_API_KEY}`,
       Accept: "application/json",
-      "Content-Type": "application/json",
+      ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(init.headers || {}),
     },
   };
 
   let response;
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+  const retryCount = options.retries === false ? 0 : RETRY_DELAYS_MS.length;
+  for (let attempt = 0; attempt <= retryCount; attempt += 1) {
     response = await fetch(`${DEEPL_FREE_ORIGIN}${path}`, {
       ...requestInit,
       signal: AbortSignal.timeout(15000),
@@ -208,7 +293,7 @@ async function deeplRequest(env, path, init = {}) {
     if (response.ok || (response.status !== 429 && response.status < 500 && response.status !== 529)) {
       break;
     }
-    if (attempt < RETRY_DELAYS_MS.length) {
+    if (attempt < retryCount) {
       await delay(RETRY_DELAYS_MS[attempt]);
     }
   }
