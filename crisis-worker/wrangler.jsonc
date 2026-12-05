@@ -34,14 +34,14 @@
   "kv_namespaces": [
     {
       "binding": "SNAPSHOT",
-      "id": "00000000000000000000000000000000"
+      "id": "0acc8d88444648b08a06d930ef607603"
     }
   ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "crisis-indicator",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "91804e86-11e5-45e8-b95a-f51640f4cf5c",
       "migrations_dir": "migrations"
     }
   ]
