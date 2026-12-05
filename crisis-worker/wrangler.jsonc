@@ -1,0 +1,56 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "crisis-indicator",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Free accounts allow 5 cron triggers in total across every Worker.
+  // This Worker uses one. The trigger only decides that an hour has passed;
+  // src/refresh.js decides which single upstream source, if any, is actually due.
+  "triggers": {
+    "crons": ["17 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://yeung0516.github.io"
+  },
+  // Placeholder IDs. Replace them after creating the resources:
+  //   npx wrangler kv namespace create SNAPSHOT
+  //   npx wrangler d1 create crisis-indicator
+  // Then apply migrations:
+  //   npx wrangler d1 migrations apply crisis-indicator --remote
+  "kv_namespaces": [
+    {
+      "binding": "SNAPSHOT",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "crisis-indicator",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets. Set them with wrangler. Never put values in this file,
+  // in Crisis.html, or in any example:
+  //   npx wrangler secret put FRED_API_KEY
+  //   npx wrangler secret put FINNHUB_API_KEY
+  //   npx wrangler secret put FMP_API_KEY
+  //   npx wrangler secret put POLYGON_API_KEY
+  //   npx wrangler secret put SERPAPI_API_KEY
+  //   npx wrangler secret put REFRESH_TOKEN
+}

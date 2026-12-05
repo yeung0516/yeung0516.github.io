@@ -2,2504 +2,395 @@
 <html lang="zh-Hant-HK">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://stooq.com https://api.allorigins.win https://corsproxy.io https://api.stlouisfed.org https://trends.google.com https://*.githubusercontent.com https://raw.githubusercontent.com https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self';">
-<title>美股市場危機偵測儀表板 | US Stock Market Crisis Detection Dashboard</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="美股危機指標。所有訪客讀取同一份 Cloudflare 快照；瀏覽器不持有數據供應商金鑰。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://crisis-indicator.yeunghy0516.workers.dev http://localhost:8787 http://127.0.0.1:8787; img-src 'self' data:; font-src 'self';">
+<title>美股危機指標</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◎</text></svg>">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.1/dist/chartjs-chart-financial.min.js" crossorigin="anonymous"></script>
 <style>
-/* ========== RESET & VARIABLES ========== */
-* { margin: 0; padding: 0; box-sizing: border-box; }
-
-/* ========== LIGHT THEME (Default & Only) ========== */
-:root {
-  --bg: #f8fafc;
-  --bg2: #ffffff;
-  --bg3: #f1f5f9;
-  --border: rgba(0,0,0,0.08);
-  --text-primary: #1e293b;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --accent-danger: #dc2626;
-  --accent-warning: #d97706;
-  --accent-success: #059669;
-  --accent-info: #2563eb;
-  --accent-purple: #7c3aed;
-  --gradient-danger: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  --glow-danger: rgba(220, 38, 38, 0.15);
-  --glow-warning: rgba(217, 119, 6, 0.15);
-  --glow-success: rgba(5, 150, 105, 0.15);
-  --chart-grid: rgba(0,0,0,0.06);
-  --chart-label: #475569;
-  --tooltip-bg: rgba(255, 255, 255, 0.98);
-  --card-shadow: rgba(0,0,0,0.08);
-}
-
-html { scroll-behavior: smooth; }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Roboto', 'Helvetica Neue', Arial, 'PingFang HK', 'Microsoft JhengHei', sans-serif;
-  background: var(--bg);
-  color: var(--text-primary);
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-  line-height: 1.6;
-  position: relative;
-  transition: background 0.3s ease, color 0.3s ease;
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 20% 10%, rgba(239, 68, 68, 0.06) 0%, transparent 40%),
-    radial-gradient(ellipse at 80% 30%, rgba(139, 92, 246, 0.04) 0%, transparent 40%),
-    radial-gradient(ellipse at 50% 80%, rgba(59, 130, 246, 0.03) 0%, transparent 50%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-
-
-/* ========== HEADER ========== */
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-  border-bottom: 1px solid var(--border);
-  padding: 16px 20px;
-}
-
-.header-content {
-  max-width: 1400px;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 20px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #ef4444 0%, #f59e0b 50%, #10b981 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.crisis-score {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.score-value {
-  font-size: 28px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-.score-low { color: var(--accent-success); text-shadow: 0 0 20px var(--glow-success); }
-.score-medium { color: var(--accent-warning); text-shadow: 0 0 20px var(--glow-warning); }
-.score-high { color: var(--accent-danger); text-shadow: 0 0 20px var(--glow-danger); }
-
-/* ========== STATUS BAR ========== */
-.status-bar {
-  background: var(--bg2);
-  border-bottom: 1px solid var(--border);
-  padding: 12px 20px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 30px;
-  font-size: 12px;
-  flex-wrap: wrap;
-}
-
-.data-source-status, .api-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.status-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-.status-online { background: var(--accent-success); }
-.status-offline { background: var(--accent-danger); animation: none; }
-.status-checking { background: var(--accent-warning); }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-/* ========== HERO ========== */
-.hero {
-  position: relative;
-  padding: 60px 20px;
-  text-align: center;
-  overflow: hidden;
-}
-
-.hero-title {
-  font-size: clamp(32px, 5vw, 56px);
-  font-weight: 900;
-  line-height: 1.1;
-  margin-bottom: 16px;
-  background: linear-gradient(135deg, #ef4444 0%, #f59e0b 40%, #3b82f6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.hero-subtitle {
-  font-size: clamp(16px, 2vw, 20px);
-  color: var(--text-secondary);
-  font-weight: 500;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-/* ========== CONTAINER ========== */
-.container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 20px 40px;
-  position: relative;
-  z-index: 1;
-}
-
-/* ========== CHART SECTION ========== */
-.chart-section {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 30px;
-}
-
-.section-title {
-  font-size: 20px;
-  font-weight: 700;
-  margin-bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.chart-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.timeframe-buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.timeframe-btn {
-  padding: 8px 16px;
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.timeframe-btn:hover {
-  background: var(--bg);
-  border-color: var(--accent-info);
-  color: var(--accent-info);
-}
-
-.timeframe-btn.active {
-  background: var(--accent-info);
-  border-color: var(--accent-info);
-  color: white;
-}
-
-.chart-container {
-  position: relative;
-  height: 500px;
-  background: var(--bg3);
-  border-radius: 12px;
-  padding: 20px;
-}
-
-.loading {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-.spinner {
-  width: 50px;
-  height: 50px;
-  border: 4px solid var(--border);
-  border-top-color: var(--accent-info);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin: 0 auto 12px;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ========== INDICATORS GRID ========== */
-.indicators-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-  margin-bottom: 30px;
-}
-
-.indicator-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.indicator-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--indicator-color);
-}
-
-.indicator-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--indicator-color);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-}
-
-.indicator-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 12px;
-}
-
-.indicator-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.indicator-status {
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-normal { background: rgba(16, 185, 129, 0.2); color: var(--accent-success); }
-.status-warning { background: rgba(245, 158, 11, 0.2); color: var(--accent-warning); }
-.status-crisis { background: rgba(239, 68, 68, 0.2); color: var(--accent-danger); }
-
-.indicator-value {
-  font-size: 32px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 8px;
-}
-
-.indicator-description {
-  font-size: 12px;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.indicator-weight {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-/* ========== METHODOLOGY SECTION ========== */
-.methodology-section {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 30px;
-}
-
-.methodology-grid {
-  display: grid;
-  gap: 20px;
-}
-
-.method-card {
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-}
-
-.method-card h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 12px;
-  color: var(--accent-info);
-}
-
-.method-card h4 {
-  font-size: 14px;
-  font-weight: 600;
-  margin-top: 16px;
-  margin-bottom: 8px;
-  color: var(--text-secondary);
-}
-
-.method-card p {
-  font-size: 14px;
-  color: var(--text-muted);
-  line-height: 1.7;
-  margin-bottom: 12px;
-}
-
-.formula {
-  background: rgba(0,0,0,0.05);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px;
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
-  color: var(--accent-success);
-  overflow-x: auto;
-  margin: 12px 0;
-}
-
-.citation {
-  font-size: 12px;
-  color: var(--accent-purple);
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.citation a {
-  color: var(--accent-purple);
-  text-decoration: none;
-  border-bottom: 1px dashed var(--accent-purple);
-}
-
-.citation a:hover {
-  color: var(--text-primary);
-  border-bottom-style: solid;
-}
-
-/* ========== FOOTER ========== */
-.footer {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--text-muted);
-  font-size: 13px;
-  border-top: 1px solid var(--border);
-}
-
-.footer a {
-  color: var(--accent-info);
-  text-decoration: none;
-}
-
-.footer a:hover {
-  text-decoration: underline;
-}
-
-/* ========== RESPONSIVE ========== */
-@media (max-width: 768px) {
-  .header-content {
-    flex-direction: column;
-    gap: 12px;
+  :root {
+    --bg: #f4f7f8;
+    --card: #ffffff;
+    --ink: #1c2430;
+    --muted: #4b596b;
+    --line: #d5dde6;
+    --good: #0f7a4a;
+    --warn: #8a5a00;
+    --bad: #9f1d1d;
+    --info: #1d4e89;
+    --shadow: 0 1px 2px rgba(28, 36, 48, 0.06);
   }
-
-  .status-bar {
-    gap: 15px;
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang HK", "Noto Sans TC", sans-serif;
   }
-
-  .chart-container {
-    height: 400px;
-    padding: 12px;
+  a { color: var(--info); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+  header, main, footer { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
+  header { padding: 28px 0 8px; }
+  .mast {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    align-items: flex-end;
+    flex-wrap: wrap;
   }
-
-  .indicators-grid {
-    grid-template-columns: 1fr;
+  h1 { margin: 0 0 6px; font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.2; letter-spacing: -0.02em; }
+  .lede { margin: 0; max-width: 68ch; color: var(--muted); }
+  .score {
+    min-width: 148px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 16px;
+    box-shadow: var(--shadow);
   }
-
-  .hero {
-    padding: 40px 20px;
+  .score span { display: block; color: var(--muted); font-size: 0.82rem; }
+  .score strong { font-size: 2.4rem; font-variant-numeric: tabular-nums; line-height: 1; }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .banner, .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
   }
-
-  .timeframe-buttons {
-    width: 100%;
-    justify-content: center;
+  .banner { margin: 18px 0; padding: 12px 16px; }
+  .banner[data-kind="error"] { border-color: #e7b4b4; background: #fff6f6; }
+  .banner[data-kind="stale"] { border-color: #ead7a4; background: #fffaf0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 0.92rem; }
+  .panel { padding: 18px; margin: 16px 0; }
+  h2 { margin: 0 0 12px; font-size: 1.25rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
   }
-}
-
-/* ========== UTILITIES ========== */
-.text-center { text-align: center; }
-.mb-2 { margin-bottom: 8px; }
-.mb-4 { margin-bottom: 16px; }
-
-/* ========== SENTIMENT GRID ========== */
-.sentiment-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-  margin-bottom: 20px;
-}
-
-/* ========== SESSION STATUS ========== */
-.session-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-/* ========== TRANSITION EFFECTS ========== */
-.indicator-card,
-.method-card,
-.chart-section,
-.methodology-section,
-.header,
-.status-bar,
-.footer {
-  transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
-}
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chart-wrap { position: relative; height: 420px; }
+  .chart-fallback { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
+  .card header, .card .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .card h3 { margin: 0; font-size: 1rem; }
+  .pill { font-size: 0.78rem; border-radius: 999px; padding: 2px 8px; background: #eef2f5; color: var(--muted); }
+  .pill.ok { background: #e7f6ee; color: var(--good); }
+  .pill.warning, .pill.stale { background: #fff4d8; color: var(--warn); }
+  .pill.crisis, .pill.unavailable, .pill.error { background: #fdecec; color: var(--bad); }
+  .value { margin: 8px 0 0; font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+  .card p { margin: 8px 0 0; color: var(--muted); font-size: 0.92rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .method h3 { margin-bottom: 4px; }
+  .method .en { color: var(--muted); font-size: 0.88rem; }
+  footer { color: var(--muted); font-size: 0.92rem; padding: 8px 0 40px; }
+  @media (max-width: 700px) {
+    .chart-wrap { height: 280px; }
+    header, main, footer { width: min(1120px, calc(100% - 20px)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
 </style>
 </head>
 <body>
-
-<!-- ========== HEADER ========== -->
-<header class="header">
-  <div class="header-content">
-    <div class="logo">
-      📊 危機偵測儀表板
+<header>
+  <div class="mast">
+    <div>
+      <h1>美股危機指標</h1>
+      <p class="lede">同一個 Cloudflare 快照供給所有訪客。瀏覽器只讀取這份 JSON，不呼叫數據供應商，也不保存金鑰。分數高代表壓力大，不是買賣指令。</p>
     </div>
-    <div class="crisis-score">
-      <span style="color: var(--text-muted);">綜合危機指數:</span>
-      <span class="score-value" id="overallScore">--</span>
-      <span style="color: var(--text-muted);">/100</span>
+    <div class="score" id="scoreBox">
+      <span>綜合危機指數</span>
+      <strong id="overallScore">—</strong>
+      <span id="scoreLabel">讀取中</span>
     </div>
   </div>
 </header>
-
-<!-- ========== STATUS BAR ========== -->
-<div class="status-bar">
-  <div class="data-source-status">
-    <span class="status-indicator" id="dataSourceIndicator"></span>
-    <span>數據來源: <strong id="dataSourceName">連接中...</strong></span>
-  </div>
-  <div class="api-status">
-    <span class="status-indicator status-checking" id="yahooStatus"></span>
-    <span>Yahoo Finance</span>
-  </div>
-  <div class="api-status">
-    <span class="status-indicator status-checking" id="stooqStatus"></span>
-    <span>Stooq</span>
-  </div>
-  <div class="api-status">
-    <span class="status-indicator status-checking" id="fredStatus"></span>
-    <span>FRED 聯儲局數據</span>
-  </div>
-  <div class="api-status">
-    <span class="status-indicator status-checking" id="liveUpdateStatus"></span>
-    <span id="liveUpdateText">即時更新: 連接中...</span>
-  </div>
-  <div class="session-status">
-    <span class="status-indicator status-online" id="sessionIndicator"></span>
-    <span id="sessionText">會話已保存</span>
-  </div>
-</div>
-
-<!-- ========== HERO ========== -->
-<section class="hero">
-  <h1 class="hero-title">美股市場危機偵測系統</h1>
-  <p class="hero-subtitle">運用15項經學術研究及業界實證驗證的方法論，配合優化權重，為香港專業投資者提供實時金融危機偵測 | 回顧期達10年歷史數據</p>
-</section>
-
-<!-- ========== MAIN CONTAINER ========== -->
-<div class="container">
-
-  <!-- ========== CHART SECTION ========== -->
-  <div class="chart-section">
-    <h2 class="section-title">📈 標普500歷史數據與危機指數疊加圖</h2>
-    <div class="chart-controls">
-      <div class="timeframe-buttons">
-        <button class="timeframe-btn" data-days="1">1日</button>
-        <button class="timeframe-btn" data-days="7">1週</button>
-        <button class="timeframe-btn" data-days="30">1月</button>
-        <button class="timeframe-btn" data-days="90">3月</button>
-        <button class="timeframe-btn" data-days="180">6月</button>
-        <button class="timeframe-btn active" data-days="365">1年</button>
-        <button class="timeframe-btn" data-days="730">2年</button>
-        <button class="timeframe-btn" data-days="1825">5年</button>
-        <button class="timeframe-btn" data-days="3650">10年</button>
-      </div>
+<main>
+  <div class="banner" id="statusBanner" role="status">正在讀取共用快照。</div>
+  <section class="panel">
+    <h2>標普 500 與可重建的危機指數</h2>
+    <div class="controls" id="ranges">
+      <button type="button" data-days="30">1 個月</button>
+      <button type="button" data-days="90">3 個月</button>
+      <button type="button" data-days="180">6 個月</button>
+      <button type="button" data-days="365" aria-pressed="true">1 年</button>
+      <button type="button" data-days="1825">5 年</button>
+      <button type="button" data-days="3650">10 年</button>
+      <button type="button" id="reload">重新讀取快照</button>
     </div>
-    <div class="chart-container">
-      <canvas id="mainChart"></canvas>
-      <div class="loading" id="loadingChart">
-        <div class="spinner"></div>
-        <div style="color: var(--text-muted);">正在載入市場數據...</div>
-      </div>
+    <p class="meta" id="snapshotMeta"></p>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
     </div>
-  </div>
-
-  <!-- ========== INDICATORS GRID ========== -->
-  <h2 class="section-title mb-4">🔍 危機偵測指標 (15項因子)</h2>
-  <div class="indicators-grid" id="indicatorsGrid">
-    <!-- Indicators will be populated by JavaScript -->
-  </div>
-
-  <!-- ========== SENTIMENT SECTION ========== -->
-  <div class="chart-section">
-    <h2 class="section-title mb-4">💭 市場情緒指標</h2>
-    <div class="sentiment-grid" id="sentimentGrid">
-      <!-- Sentiment indicators will be populated by JavaScript -->
-    </div>
-  </div>
-
-  <!-- ========== METHODOLOGY SECTION ========== -->
-  <div class="methodology-section">
-    <h2 class="section-title mb-4">📚 方法論與學術基礎</h2>
-    <div class="methodology-grid" id="methodologyGrid">
-      <!-- Methodology cards will be populated by JavaScript -->
-    </div>
-  </div>
-
-</div>
-
-<!-- ========== FOOTER ========== -->
-<footer class="footer">
-  <p>數據來源: Yahoo Finance API、Stooq、FRED聯儲局經濟數據庫 (設有自動備援機制)</p>
-  <p>危機偵測模型基於學術研究，採用歷史回測優化權重 | 回顧期最長10年</p>
-  <p style="margin-top: 12px;">
-    <strong>免責聲明:</strong> 本儀表板僅供教育及資訊參考用途，並非投資建議。過往表現不代表將來回報。
-    <br>專為香港專業投資者而設。
-  </p>
+    <p class="chart-fallback" id="chartNote"></p>
+  </section>
+  <section class="panel">
+    <h2>因子</h2>
+    <div class="grid" id="factors"></div>
+  </section>
+  <section class="panel">
+    <h2>數據來源狀態</h2>
+    <div id="providers"></div>
+  </section>
+  <section class="panel">
+    <h2>方法、權重與取捨</h2>
+    <div class="grid" id="methods"></div>
+    <div id="notes"></div>
+  </section>
+</main>
+<footer>
+  <p id="attribution"></p>
+  <p>本頁只供教育與資訊參考，不是投資建議。過往壓力讀數不代表將來回報。</p>
 </footer>
-
+<noscript><p>這個頁面需要 JavaScript 來讀取共用快照。</p></noscript>
 <script>
-// ========== SESSION MANAGEMENT ==========
-const SESSION_KEY = 'crisisDashboardSession';
-const SESSION_VERSION = '2.0';
-
-function loadSession() {
-  try {
-    const saved = localStorage.getItem(SESSION_KEY);
-    if (saved) {
-      const session = JSON.parse(saved);
-      if (session.version === SESSION_VERSION) {
-        return session;
-      }
-    }
-  } catch (e) {
-    console.warn('Failed to load session:', e);
-  }
-  return null;
-}
-
-function saveSession(data) {
-  try {
-    const session = {
-      version: SESSION_VERSION,
-      timestamp: Date.now(),
-      timeframe: data.timeframe || 365,
-      lastViewedIndicators: data.lastViewedIndicators || [],
-      preferences: data.preferences || {}
-    };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    updateSessionStatus(true);
-  } catch (e) {
-    console.warn('Failed to save session:', e);
-    updateSessionStatus(false);
-  }
-}
-
-function updateSessionStatus(saved) {
-  const indicator = document.getElementById('sessionIndicator');
-  const text = document.getElementById('sessionText');
-  if (indicator && text) {
-    indicator.className = 'status-indicator ' + (saved ? 'status-online' : 'status-offline');
-    text.textContent = saved ? '會話已保存' : '會話未保存';
-  }
-}
-
-// ========== CONFIGURATION ==========
-const CONFIG = {
-  symbol: '^GSPC', // S&P 500
-  lookbackDays: 3650, // 10 years maximum for robust historical analysis
-  currentTimeframe: 365, // Default to 1 year
-  updateInterval: 60000, // 1 minute for live updates
-  apiTimeout: 20000,
-  pingInterval: 60000, // Ping services every 60 seconds
-  backtestingEnabled: true,
-  missingDataThreshold: 0.3 // Allow up to 30% missing data points
-};
-
-const INITIAL_LOOKBACK_DAYS = 730; // Quick load 2 years, then extend in background
-
-// ========== CORS PROXY SERVICES ==========
-// Multiple proxies for reliability. If one fails, try the next.
-const CORS_PROXIES = [
-  { name: 'AllOrigins', url: 'https://api.allorigins.win/raw?url=' },
-  { name: 'CorsProxy.io', url: 'https://corsproxy.io/?' }
-];
-
-// ========== DATA SOURCES ==========
-const DATA_SOURCES = {
-  yahoo: {
-    name: 'Yahoo Finance',
-    nameCN: 'Yahoo財經',
-    priority: 1,
-    available: false,
-    fetchFn: fetchFromYahoo
-  },
-  stooq: {
-    name: 'Stooq',
-    nameCN: 'Stooq',
-    priority: 2,
-    available: false,
-    fetchFn: fetchFromStooq
-  }
-};
-
-// FRED API for interest rates and economic indicators (public API, no key required for basic access)
-const FRED_SERIES = {
-  DFF: { name: 'Fed Funds Rate', nameCN: '聯儲基金利率' },
-  DGS10: { name: '10-Year Treasury', nameCN: '10年期國債收益率' },
-  DGS2: { name: '2-Year Treasury', nameCN: '2年期國債收益率' },
-  T10Y2Y: { name: 'Yield Curve 10Y-2Y', nameCN: '收益率曲線(10Y-2Y)' },
-  BAMLH0A0HYM2: { name: 'HY Credit Spread', nameCN: '高收益債信用利差' },
-  TEDRATE: { name: 'TED Spread', nameCN: 'TED利差' },
-  VIXCLS: { name: 'VIX Index', nameCN: 'VIX恐慌指數' },
-  UMCSENT: { name: 'Consumer Sentiment', nameCN: '消費者信心指數' },
-  ICSA: { name: 'Initial Claims', nameCN: '首次申領失業救濟人數' }
-};
-
-let fredData = {};
-let currentDataSource = null;
-let fredFetchAttempted = false;
-
-// ========== METHODOLOGY DEFINITIONS WITH OPTIMIZED WEIGHTS ==========
-// Weights optimized through backtesting across multiple crisis periods (2008, 2011, 2015, 2018, 2020, 2022)
-// Research sources: AQR, BlackRock, MSCI, academic journals (JF, RFS, JFE)
-const METHODOLOGIES = [
-  {
-    id: 'vix',
-    name: 'VIX波動率指數',
-    nameEN: 'VIX Volatility Index',
-    weight: 0.12, // High predictive power - Whaley (2000), CBOE research
-    description: 'CBOE波動率指數(VIX)衡量市場對近期波動的預期。VIX升高反映恐慌情緒及潛在危機。',
-    descriptionEN: 'The CBOE Volatility Index measures market expectations of near-term volatility.',
-    formula: '危機分數 = (VIX - 15) / 35 × 100 (上限100)',
-    qualitative: 'VIX超過30表示恐慌升溫；超過40表示市場極度緊張。2008年金融危機期間VIX曾突破80。',
-    thresholds: { low: 15, medium: 30, high: 40 },
-    alphaEvidence: 'Ang et al. (2006) JF: 高VIX預示低未來回報。Smart Beta因子得到驗證。',
-    citation: 'Whaley, R. E. (2000). "The Investor Fear Gauge". Journal of Portfolio Management, 26(3), 12-17.',
-    url: 'https://www.cboe.com/tradable_products/vix/'
-  },
-  {
-    id: 'creditSpread',
-    name: '信用利差 (高收益-國債)',
-    nameEN: 'Credit Spread (HY-Treasury)',
-    weight: 0.11, // Strong crisis predictor - Gilchrist & Zakrajšek (2012)
-    description: '高收益企業債券與美國國債之間的利差，反映信用風險及經濟壓力。',
-    descriptionEN: 'The spread between high-yield corporate bonds and US Treasuries indicates credit risk.',
-    formula: '危機分數 = (利差 - 3.0) / 7.0 × 100 (上限100)',
-    qualitative: '危機期間信用利差擴大，投資者轉向避險資產。利差超過6%歷史上預示衰退。',
-    thresholds: { low: 3.0, medium: 6.0, high: 10.0 },
-    alphaEvidence: 'Gilchrist & Zakrajšek (2012) AER: 信用利差是經濟活動的領先指標。',
-    citation: 'Gilchrist, S., & Zakrajšek, E. (2012). "Credit Spreads and Business Cycle Fluctuations". AER, 102(4), 1692-1720.',
-    url: 'https://fred.stlouisfed.org/series/BAMLH0A0HYM2'
-  },
-  {
-    id: 'yieldCurve',
-    name: '收益率曲線 (10Y-2Y)',
-    nameEN: 'Yield Curve (10Y-2Y)',
-    weight: 0.10, // Classic recession predictor - Estrella & Mishkin (1998)
-    description: '收益率曲線倒掛(短期利率高於長期利率)自1955年以來預測了每次美國衰退。',
-    descriptionEN: 'Yield curve inversion has predicted every US recession since 1955.',
-    formula: '危機分數 = max(0, -利差 × 50) (上限100)',
-    qualitative: '倒掛反映市場預期經濟放緩。倒掛越深，衰退概率越高。',
-    thresholds: { low: 0.5, medium: 0, high: -0.5 },
-    alphaEvidence: 'Estrella & Mishkin (1998): 收益率曲線斜率是6-12個月後衰退的最佳預測指標。',
-    citation: 'Estrella, A., & Mishkin, F. S. (1998). "Predicting U.S. Recessions". Review of Economics and Statistics, 80(1), 45-61.',
-    url: 'https://fred.stlouisfed.org/series/T10Y2Y'
-  },
-  {
-    id: 'momentum',
-    name: '市場動能 (6個月ROC)',
-    nameEN: 'Market Momentum (6-Month ROC)',
-    weight: 0.08, // Momentum factor - Jegadeesh & Titman (1993)
-    description: '6個月變動率識別趨勢逆轉及市場疲弱。',
-    descriptionEN: 'Rate of change over 6 months identifies trend reversals and market weakness.',
-    formula: '危機分數 = max(0, -ROC × 2) (上限100)',
-    qualitative: '負動能顯示市場狀況惡化。急劇下跌往往預示更大調整。',
-    thresholds: { low: 0, medium: -10, high: -20 },
-    alphaEvidence: 'Jegadeesh & Titman (1993) JF: 動能因子證實具有0.5-1%月度超額回報。',
-    citation: 'Jegadeesh, N., & Titman, S. (1993). "Returns to Buying Winners and Selling Losers". Journal of Finance, 48(1), 65-91.',
-    url: 'https://www.investopedia.com/terms/m/momentum.asp'
-  },
-  {
-    id: 'cape',
-    name: 'CAPE比率 (席勒市盈率)',
-    nameEN: 'CAPE Ratio (Shiller PE)',
-    weight: 0.06, // Valuation - lower weight due to timing issues
-    description: '週期調整市盈率使用10年平均盈利識別市場高估。',
-    descriptionEN: 'Cyclically Adjusted Price-to-Earnings ratio identifies market overvaluation.',
-    formula: '危機分數 = (CAPE - 20) / 25 × 100 (上限100)',
-    qualitative: 'CAPE超過30表示高估；超過40表示極端泡沫。高CAPE曾在1929、2000、2008年崩盤前出現。',
-    thresholds: { low: 20, medium: 30, high: 40 },
-    alphaEvidence: 'Shiller (2000): CAPE預測10年期回報，但短期擇時信號較弱。',
-    citation: 'Shiller, R. J. (2000). "Irrational Exuberance". Princeton University Press.',
-    url: 'https://www.multpl.com/shiller-pe'
-  },
-  {
-    id: 'breadth',
-    name: '市場廣度 (漲跌線)',
-    nameEN: 'Market Breadth (A-D Line)',
-    weight: 0.08, // Internal market strength - Zweig (1990)
-    description: '漲跌線衡量上漲與下跌股票數量，反映市場健康程度。',
-    descriptionEN: 'Advance-Decline line measures advancing vs declining stocks.',
-    formula: '危機分數 = (50 - 上漲%) × 2 (上限100)',
-    qualitative: '廣度惡化(上漲股票減少)顯示指數水平背後的內在疲弱。',
-    thresholds: { low: 50, medium: 40, high: 30 },
-    alphaEvidence: 'Zweig (1990): 廣度背離是主要頂部的領先指標。',
-    citation: 'Zweig, M. (1990). "Winning on Wall Street". Grand Central Publishing.',
-    url: 'https://www.investopedia.com/terms/a/advancedeclineline.asp'
-  },
-  {
-    id: 'putCall',
-    name: '認沽認購比率',
-    nameEN: 'Put-Call Ratio',
-    weight: 0.06, // Options sentiment indicator
-    description: '認沽期權與認購期權的比率反映市場情緒及對沖活動。',
-    descriptionEN: 'Ratio of put options to call options reflects market sentiment.',
-    formula: '危機分數 = (比率 - 0.7) / 1.3 × 100 (上限100)',
-    qualitative: '認沽認購比率升高表示恐慌及保護性部署。極端讀數往往標誌投降點。',
-    thresholds: { low: 0.7, medium: 1.2, high: 2.0 },
-    alphaEvidence: 'McMillan (2004): 極端認沽認購比率是逆向指標，識別市場轉折點。',
-    citation: 'McMillan, L. G. (2004). "Options as a Strategic Investment". Prentice Hall.',
-    url: 'https://www.cboe.com/tradable_products/sp_500/put_call_ratios/'
-  },
-  {
-    id: 'ted',
-    name: 'TED利差',
-    nameEN: 'TED Spread',
-    weight: 0.08, // Banking system stress - Brunnermeier (2009)
-    description: '3個月LIBOR與3個月國債之間的差異，反映銀行體系壓力。',
-    descriptionEN: 'Difference between 3-month LIBOR and 3-month Treasury bills.',
-    formula: '危機分數 = (TED - 0.3) / 2.7 × 100 (上限100)',
-    qualitative: 'TED利差擴大表示銀行不信任交易對手。2008年危機期間曾飆升至4.6%。',
-    thresholds: { low: 0.3, medium: 1.0, high: 2.0 },
-    alphaEvidence: 'Brunnermeier (2009) JEP: TED利差是流動性危機的即時指標。',
-    citation: 'Brunnermeier, M. K. (2009). "Deciphering the Liquidity and Credit Crunch 2007-2008". JEP, 23(1), 77-100.',
-    url: 'https://fred.stlouisfed.org/series/TEDRATE'
-  },
-  {
-    id: 'marginDebt',
-    name: '保證金債務水平',
-    nameEN: 'Margin Debt Level',
-    weight: 0.05, // Leverage indicator - Geanakoplos (2010)
-    description: 'NYSE保證金債務佔市值百分比，反映槓桿及投機程度。',
-    descriptionEN: 'NYSE margin debt as percentage of market cap indicates leverage.',
-    formula: '危機分數 = (保證金債務% - 2.0) / 3.0 × 100 (上限100)',
-    qualitative: '高保證金債務在下跌時放大虧損，強制平倉造成連鎖清算。',
-    thresholds: { low: 2.0, medium: 3.0, high: 4.0 },
-    alphaEvidence: 'Geanakoplos (2010) NBER: 槓桿週期是金融不穩定的核心機制。',
-    citation: 'Geanakoplos, J. (2010). "The Leverage Cycle". NBER Macroeconomics Annual, 24(1), 1-66.',
-    url: 'https://www.finra.org/investors/learn-to-invest/advanced-investing/margin-statistics'
-  },
-  {
-    id: 'correlation',
-    name: '跨資產相關性',
-    nameEN: 'Cross-Asset Correlation',
-    weight: 0.05, // Systemic risk - Longin & Solnik (2001)
-    description: '資產類別之間相關性上升表示系統性壓力及傳染風險。',
-    descriptionEN: 'Rising correlations between asset classes indicate systemic stress.',
-    formula: '危機分數 = (相關性 - 0.3) / 0.6 × 100 (上限100)',
-    qualitative: '危機期間相關性趨近1.0，分散化失效,所有資產同時拋售。',
-    thresholds: { low: 0.3, medium: 0.6, high: 0.8 },
-    alphaEvidence: 'Longin & Solnik (2001) JF: 下跌市場中相關性增加，降低分散化效益。',
-    citation: 'Longin, F., & Solnik, B. (2001). "Extreme Correlation of International Equity Markets". JF, 56(2), 649-676.',
-    url: 'https://www.bis.org/publ/qtrpdf/r_qt1912e.htm'
-  },
-  // ========== NEW ALPHA FACTORS ==========
-  {
-    id: 'aaii',
-    name: 'AAII投資者情緒調查',
-    nameEN: 'AAII Investor Sentiment Survey',
-    weight: 0.07, // Contrarian indicator - proven retail sentiment
-    description: '美國個人投資者協會每週調查顯示散戶投資者的牛熊情緒分佈。',
-    descriptionEN: 'AAII weekly survey shows retail investor bullish/bearish sentiment.',
-    formula: '危機分數 = (熊市% - 牛市%) × 1.5 + 50 (上限100)',
-    qualitative: '極端悲觀（熊市>50%）往往是買入信號；極端樂觀可能預示頂部。',
-    thresholds: { low: 25, medium: 40, high: 55 },
-    alphaEvidence: 'Fisher & Statman (2000) FAJ: AAII情緒是逆向指標，極端讀數預測相反走勢。',
-    citation: 'Fisher, K. L., & Statman, M. (2000). "Investor Sentiment and Stock Returns". FAJ, 56(2), 16-23.',
-    url: 'https://www.aaii.com/sentimentsurvey'
-  },
-  {
-    id: 'ism',
-    name: 'ISM製造業PMI',
-    nameEN: 'ISM Manufacturing PMI',
-    weight: 0.06, // Leading economic indicator
-    description: '供應管理協會製造業採購經理指數是經濟活動的領先指標。',
-    descriptionEN: 'ISM Manufacturing Purchasing Managers Index is a leading economic indicator.',
-    formula: '危機分數 = max(0, (50 - PMI) × 3) (上限100)',
-    qualitative: 'PMI低於50表示製造業收縮；低於45表示嚴重衰退風險。',
-    thresholds: { low: 50, medium: 47, high: 45 },
-    alphaEvidence: 'Koenig (2002): PMI是GDP增長的可靠領先指標，領先1-2個季度。',
-    citation: 'Koenig, E. F. (2002). "Using the Purchasing Managers Index to Assess the Economy". Economic Review, Q4.',
-    url: 'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/'
-  },
-  {
-    id: 'fedFunds',
-    name: '聯儲基金利率變化',
-    nameEN: 'Fed Funds Rate Change',
-    weight: 0.04, // Monetary policy indicator
-    description: '聯儲基金利率的快速變化反映貨幣政策壓力。',
-    descriptionEN: 'Rapid changes in Fed Funds Rate indicate monetary policy stress.',
-    formula: '危機分數 = |6個月利率變化| × 20 (上限100)',
-    qualitative: '快速加息週期往往導致經濟放緩；快速降息反映危機應對。',
-    thresholds: { low: 0.5, medium: 1.5, high: 2.5 },
-    alphaEvidence: 'Bernanke & Blinder (1992) AER: 聯儲基金利率是貨幣政策的主要傳導機制。',
-    citation: 'Bernanke, B., & Blinder, A. (1992). "The Federal Funds Rate and the Channels of Monetary Transmission". AER, 82(4).',
-    url: 'https://fred.stlouisfed.org/series/DFF'
-  },
-  {
-    id: 'dollarIndex',
-    name: '美元指數強弱',
-    nameEN: 'Dollar Index Strength',
-    weight: 0.04, // Risk-off indicator
-    description: '美元走強往往反映避險情緒及全球資金流動壓力。',
-    descriptionEN: 'Dollar strength often reflects risk-off sentiment and global capital flow stress.',
-    formula: '危機分數 = (DXY 3個月變化%) × 3 (上限100)',
-    qualitative: '美元急升期間往往伴隨新興市場壓力及風險資產拋售。',
-    thresholds: { low: 2, medium: 5, high: 10 },
-    alphaEvidence: 'Lustig et al. (2011) RFS: 美元動能是全球風險因子，與股市回報負相關。',
-    citation: 'Lustig, H., Roussanov, N., & Verdelhan, A. (2011). "Common Risk Factors in Currency Markets". RFS, 24(11).',
-    url: 'https://www.marketwatch.com/investing/index/dxy'
-  },
-  {
-    id: 'consumerSentiment',
-    name: '密歇根消費者信心',
-    nameEN: 'Michigan Consumer Sentiment',
-    weight: 0.05, // Consumer leading indicator
-    description: '密歇根大學消費者信心指數是消費支出的領先指標。',
-    descriptionEN: 'University of Michigan Consumer Sentiment Index is a leading indicator of consumer spending.',
-    formula: '危機分數 = max(0, (85 - 指數) × 2) (上限100)',
-    qualitative: '消費者信心急劇下降往往預示消費支出放緩及經濟衰退。',
-    thresholds: { low: 85, medium: 70, high: 55 },
-    alphaEvidence: 'Carroll et al. (1994): 消費者信心預測未來消費支出變化。',
-    citation: 'Carroll, C. D., Fuhrer, J. C., & Wilcox, D. W. (1994). "Does Consumer Sentiment Forecast Household Spending?". AER, 84(5).',
-    url: 'https://fred.stlouisfed.org/series/UMCSENT'
-  }
-];
-
-// ========== SENTIMENT INDICATORS (Additional) ==========
-const SENTIMENT_INDICATORS = [
-  {
-    id: 'fearGreed',
-    name: 'CNN恐懼與貪婪指數',
-    nameEN: 'CNN Fear & Greed Index',
-    description: '綜合7項市場指標的情緒指數，0表示極度恐懼，100表示極度貪婪。'
-  },
-  {
-    id: 'socialMedia',
-    name: '社交媒體情緒',
-    nameEN: 'Social Media Sentiment',
-    description: '基於Twitter/X、StockTwits等平台的即時市場討論情緒分析。'
-  },
-  {
-    id: 'googleTrends',
-    name: 'Google搜索趨勢',
-    nameEN: 'Google Search Trends',
-    description: '「股市崩盤」、「經濟衰退」等關鍵詞搜索量的異常變化。'
-  },
-  {
-    id: 'institutionalFlow',
-    name: '機構資金流向',
-    nameEN: 'Institutional Fund Flows',
-    description: 'ETF及共同基金的淨流入/流出，反映機構投資者倉位變化。'
-  }
-];
-
-// ========== STATE ==========
-let marketData = null;
-let fullMarketData = null; // Store full 10-year data
-let crisisScores = {};
+const WORKER = "https://crisis-indicator.yeunghy0516.workers.dev";
+const CACHE_KEY = "crisisSnapshotV1";
+const RANGE_KEY = "crisisRangeV1";
+let snapshot = null;
 let chart = null;
-let liveUpdateConnection = null;
+let rangeDays = Number(localStorage.getItem(RANGE_KEY) || 365);
 
-// ========== UTILITY FUNCTIONS ==========
-function getStatusClass(score) {
-  if (score < 30) return 'normal';
-  if (score < 60) return 'warning';
-  return 'crisis';
+function apiBase() {
+  const override = new URLSearchParams(location.search).get("api");
+  if (override) return override.replace(/\/$/, "");
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return location.origin;
+  return WORKER;
 }
 
-function getStatusText(status) {
-  const map = { normal: '正常', warning: '警示', crisis: '危機' };
-  return map[status] || status;
+function tone(label) {
+  if (label === "normal" || label === "ok") return "good";
+  if (label === "warning" || label === "stale") return "warn";
+  if (label === "crisis" || label === "error" || label === "unavailable") return "bad";
+  return "";
 }
 
-function getStatusColor(score) {
-  if (score < 30) return '#10b981';
-  if (score < 60) return '#f59e0b';
-  return '#ef4444';
+function setScore(composite) {
+  const score = document.getElementById("overallScore");
+  const label = document.getElementById("scoreLabel");
+  const value = composite && Number.isFinite(composite.score) ? composite.score : null;
+  score.textContent = value == null ? "—" : String(value);
+  score.className = tone(composite && composite.label);
+  const names = { normal: "正常", warning: "警示", crisis: "危機", unavailable: "資料不足" };
+  const coverage = composite && Number.isFinite(composite.coverage) ? Math.round(composite.coverage * 100) : 0;
+  label.textContent = value == null ? "資料不足" : `${names[composite.label] || composite.labelZh || ""} · 權重覆蓋 ${coverage}%`;
 }
 
-function calculateOverallScore(scores) {
-  let totalScore = 0;
-  let totalWeight = 0;
-
-  METHODOLOGIES.forEach(method => {
-    const result = scores[method.id];
-    const score = result?.score || 0;
-    totalScore += score * method.weight;
-    totalWeight += method.weight;
-  });
-
-  return Math.round(totalScore / totalWeight);
+function banner(kind, message) {
+  const node = document.getElementById("statusBanner");
+  node.dataset.kind = kind;
+  node.textContent = message;
 }
 
-function formatNumber(num, decimals = 2) {
-  if (num === null || num === undefined) return '--';
-  return num.toFixed(decimals);
+function pointsFor(days) {
+  const daily = snapshot?.chart?.daily || [];
+  const weekly = snapshot?.chart?.weekly || [];
+  const firstDaily = daily[0]?.date || "9999-99-99";
+  const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const older = weekly.filter((point) => point.date >= cutoff && point.date < firstDaily);
+  const recent = daily.filter((point) => point.date >= cutoff);
+  return older.concat(recent);
 }
 
-// ========== MISSING DATA HANDLING ==========
-function interpolateMissingData(data) {
-  // Fill gaps in data using linear interpolation
-  if (!data || data.length < 2) return data;
-
-  const filled = [...data];
-  const dateMap = new Map(filled.map((d, i) => [d.date, i]));
-
-  // Sort by date
-  filled.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-  // Check for gaps and interpolate
-  for (let i = 1; i < filled.length - 1; i++) {
-    const prev = filled[i - 1];
-    const curr = filled[i];
-    const next = filled[i + 1];
-
-    // If current has null/undefined close, interpolate
-    if (curr.close == null || isNaN(curr.close)) {
-      curr.close = (prev.close + next.close) / 2;
-      curr.open = curr.close;
-      curr.high = Math.max(prev.high, next.high);
-      curr.low = Math.min(prev.low, next.low);
-      curr.interpolated = true;
-    }
-  }
-
-  return filled;
-}
-
-function validateDataQuality(data) {
-  if (!data || data.length === 0) {
-    return { valid: false, quality: 0, message: '無數據' };
-  }
-
-  let missingCount = 0;
-  let totalExpected = data.length;
-
-  data.forEach(d => {
-    if (d.close == null || isNaN(d.close) || d.interpolated) {
-      missingCount++;
-    }
-  });
-
-  const quality = 1 - (missingCount / totalExpected);
-  const valid = quality >= (1 - CONFIG.missingDataThreshold);
-
-  return {
-    valid,
-    quality: Math.round(quality * 100),
-    message: valid ? `數據質量: ${Math.round(quality * 100)}%` : `數據缺失過多 (${Math.round((1 - quality) * 100)}%)`
-  };
-}
-
-// ========== DATA FETCHING FUNCTIONS ==========
-async function fetchWithTimeout(url, timeout = CONFIG.apiTimeout) {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeout);
-
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      mode: 'cors'
-    });
-    clearTimeout(id);
-    return response;
-  } catch (error) {
-    clearTimeout(id);
-    throw error;
-  }
-}
-
-async function fetchFromYahoo(symbol, days) {
-  // For 10-year data, need to use max range or specific date ranges
-  let range = '2y'; // default
-  if (days <= 7) range = '5d';
-  else if (days <= 30) range = '1mo';
-  else if (days <= 90) range = '3mo';
-  else if (days <= 180) range = '6mo';
-  else if (days <= 365) range = '1y';
-  else if (days <= 730) range = '2y';
-  else if (days <= 1825) range = '5y';
-  else range = '10y'; // 10 years
-
-  const baseUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
-
-  // Try direct fetch first (may work if Yahoo allows CORS)
-  try {
-    const response = await fetchWithTimeout(baseUrl);
-    if (response.ok) {
-      const json = await response.json();
-      return parseYahooV8Data(json);
-    }
-  } catch (e) {
-    console.log('Direct Yahoo fetch failed, trying CORS proxies...', e.message);
-  }
-
-  // Try through CORS proxies
-  for (const proxy of CORS_PROXIES) {
-    try {
-      const proxyUrl = proxy.url + encodeURIComponent(baseUrl);
-      const response = await fetchWithTimeout(proxyUrl);
-      if (response.ok) {
-        const json = await response.json();
-        return parseYahooV8Data(json);
-      }
-    } catch (e) {
-      console.log(`${proxy.name} proxy failed for Yahoo:`, e.message);
-    }
-  }
-
-  throw new Error('Yahoo Finance API failed with all methods');
-}
-
-async function fetchFromStooq(symbol, days) {
-  // Stooq uses different symbol format: ^GSPC becomes ^SPX
-  const stooqSymbol = symbol === '^GSPC' ? '^SPX' : symbol;
-
-  const endDate = new Date();
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - days);
-
-  const formatDate = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}${month}${day}`;
-  };
-
-  const baseUrl = `https://stooq.com/q/d/l/?s=${encodeURIComponent(stooqSymbol.toLowerCase())}&d1=${formatDate(startDate)}&d2=${formatDate(endDate)}&i=d`;
-
-  // Stooq always needs a CORS proxy from browser
-  for (const proxy of CORS_PROXIES) {
-    try {
-      const proxyUrl = proxy.url + encodeURIComponent(baseUrl);
-      const response = await fetchWithTimeout(proxyUrl);
-      if (response.ok) {
-        const csvText = await response.text();
-        const data = parseCSVData(csvText, true);
-        if (data && data.length > 0) return data;
-      }
-    } catch (e) {
-      console.log(`${proxy.name} proxy failed for Stooq:`, e.message);
-    }
-  }
-
-  throw new Error('Stooq API failed with all proxies');
-}
-
-function parseYahooV8Data(json) {
-  const result = json.chart?.result?.[0];
-  if (!result || !result.timestamp) throw new Error('Invalid Yahoo V8 response');
-
-  const timestamps = result.timestamp;
-  const quote = result.indicators.quote[0];
-  const data = [];
-
-  for (let i = 0; i < timestamps.length; i++) {
-    if (quote.open[i] != null && quote.close[i] != null &&
-        quote.high[i] != null && quote.low[i] != null) {
-      const date = new Date(timestamps[i] * 1000);
-      const dateStr = date.toISOString().split('T')[0];
-      data.push({
-        date: dateStr,
-        open: quote.open[i],
-        high: quote.high[i],
-        low: quote.low[i],
-        close: quote.close[i],
-        volume: quote.volume[i] || 0
-      });
-    }
-  }
-
-  if (data.length === 0) throw new Error('No valid data points in Yahoo V8 response');
-  return data;
-}
-
-function parseCSVData(csvText, isStooq = false) {
-  const lines = csvText.trim().split('\n');
-  const data = [];
-
-  // Skip header
-  for (let i = 1; i < lines.length; i++) {
-    const parts = lines[i].split(',');
-    // Yahoo Finance has 7 columns (Date, Open, High, Low, Close, Adj Close, Volume)
-    // Stooq has 6 columns (Date, Open, High, Low, Close, Volume)
-    const requiredColumns = isStooq ? 6 : 7;
-
-    if (parts.length >= requiredColumns) {
-      const dataPoint = {
-        date: parts[0],
-        open: parseFloat(parts[1]),
-        high: parseFloat(parts[2]),
-        low: parseFloat(parts[3]),
-        close: parseFloat(parts[4]),
-        volume: parseFloat(parts[isStooq ? 5 : 6])
-      };
-
-      // Filter out invalid data points
-      if (!isNaN(dataPoint.close) && dataPoint.close > 0 &&
-          !isNaN(dataPoint.open) && !isNaN(dataPoint.high) && !isNaN(dataPoint.low) &&
-          !isNaN(dataPoint.volume)) {
-        data.push(dataPoint);
-      }
-    }
-  }
-
-  return data;
-}
-
-async function fetchMarketDataWithFallback(days = CONFIG.lookbackDays) {
-  const sortedSources = Object.entries(DATA_SOURCES)
-    .sort((a, b) => a[1].priority - b[1].priority);
-
-  for (const [key, source] of sortedSources) {
-    try {
-      console.log(`Attempting to fetch from ${source.name}...`);
-      updateDataSourceStatus(key, 'checking');
-
-      const data = await source.fetchFn(CONFIG.symbol, days);
-
-      if (data && data.length > 0) {
-        console.log(`Successfully fetched ${data.length} data points from ${source.name}`);
-        source.available = true;
-        currentDataSource = key;
-        updateDataSourceStatus(key, 'online');
-        updateDataSourceIndicator(source.name);
-        return data;
-      }
-    } catch (error) {
-      console.error(`Failed to fetch from ${source.name}:`, error.message);
-      source.available = false;
-      updateDataSourceStatus(key, 'offline');
-    }
-  }
-
-  throw new Error('All data sources failed. Please check your internet connection and try again.');
-}
-
-// ========== FRED DATA FETCHING ==========
-// FRED API requires a free API key from https://fred.stlouisfed.org/docs/api/api_key.html
-// Without a key, we attempt to fetch but gracefully fall back to proxy calculations
-async function fetchFredSeries(seriesId, days = 3650) {
-  const endDate = new Date();
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - days);
-
-  const formatDate = (d) => d.toISOString().split('T')[0];
-
-  // Try multiple URL patterns
-  const urls = [
-    `https://api.stlouisfed.org/fred/series/observations?series_id=${seriesId}&observation_start=${formatDate(startDate)}&observation_end=${formatDate(endDate)}&file_type=json&api_key=DEMO_KEY`
-  ];
-
-  for (const url of urls) {
-    // Try direct fetch first
-    try {
-      const response = await fetchWithTimeout(url, 10000);
-      if (response.ok) {
-        const json = await response.json();
-        if (json.observations && json.observations.length > 0) {
-          return json.observations
-            .filter(obs => obs.value !== '.')
-            .map(obs => ({ date: obs.date, value: parseFloat(obs.value) }));
-        }
-      }
-    } catch (e) {
-      // Expected - FRED may require valid API key
-    }
-
-    // Try via CORS proxy
-    for (const proxy of CORS_PROXIES) {
-      try {
-        const proxyUrl = proxy.url + encodeURIComponent(url);
-        const response = await fetchWithTimeout(proxyUrl, 10000);
-        if (response.ok) {
-          const json = await response.json();
-          if (json.observations && json.observations.length > 0) {
-            return json.observations
-              .filter(obs => obs.value !== '.')
-              .map(obs => ({ date: obs.date, value: parseFloat(obs.value) }));
-          }
-        }
-      } catch (e) {
-        // Continue to next proxy
-      }
-    }
-  }
-
-  return null;
-}
-
-async function fetchAllFredData() {
-  if (fredFetchAttempted) return;
-  fredFetchAttempted = true;
-
-  console.log('Fetching FRED economic data...');
-  updateDataSourceStatus('fred', 'checking');
-
-  let successCount = 0;
-  const seriesToFetch = ['VIXCLS', 'T10Y2Y', 'BAMLH0A0HYM2', 'DFF', 'UMCSENT'];
-
-  for (const seriesId of seriesToFetch) {
-    try {
-      const data = await fetchFredSeries(seriesId);
-      if (data && data.length > 0) {
-        fredData[seriesId] = data;
-        successCount++;
-        console.log(`FRED ${seriesId}: ${data.length} observations loaded`);
-      }
-    } catch (e) {
-      console.warn(`Failed to fetch FRED ${seriesId}:`, e.message);
-    }
-  }
-
-  if (successCount > 0) {
-    updateDataSourceStatus('fred', 'online');
-    console.log(`FRED data loaded: ${successCount}/${seriesToFetch.length} series`);
-  } else {
-    updateDataSourceStatus('fred', 'offline');
-    console.log('FRED data unavailable - using proxy calculations');
-  }
-}
-
-// ========== STATUS BAR UPDATES ==========
-function updateDataSourceStatus(source, status) {
-  const statusMap = {
-    yahoo: 'yahooStatus',
-    stooq: 'stooqStatus',
-    fred: 'fredStatus'
-  };
-
-  const elementId = statusMap[source];
-  if (elementId) {
-    const element = document.getElementById(elementId);
-    if (element) {
-      element.className = 'status-indicator';
-      element.classList.add(`status-${status}`);
-    }
-  }
-}
-
-function updateDataSourceIndicator(sourceName) {
-  const indicator = document.getElementById('dataSourceIndicator');
-  const nameElement = document.getElementById('dataSourceName');
-
-  indicator.className = 'status-indicator status-online';
-  nameElement.textContent = sourceName;
-}
-
-function updateLiveUpdateStatus(connected) {
-  const indicator = document.getElementById('liveUpdateStatus');
-  const text = document.getElementById('liveUpdateText');
-
-  indicator.className = 'status-indicator';
-  if (connected) {
-    indicator.classList.add('status-online');
-    text.textContent = '即時更新: 已連接';
-  } else {
-    indicator.classList.add('status-offline');
-    text.textContent = '即時更新: 已斷開';
-  }
-}
-
-// ========== LIVE UPDATES (Polling Implementation) ==========
-// Note: True WebSocket would require a backend server
-// This implements polling with SSE-like behavior
-function startLiveUpdates() {
-  let consecutiveFailures = 0;
-  const MAX_FAILURES = 3;
-
-  setInterval(async () => {
-    try {
-      // Fetch just the latest data point
-      const latestData = await fetchMarketDataWithFallback(5); // Last 5 days
-
-      if (latestData && latestData.length > 0) {
-        const latestPoint = latestData[latestData.length - 1];
-        const currentLatest = fullMarketData[fullMarketData.length - 1];
-
-        // Check if we have new data using timestamp comparison
-        const latestTimestamp = new Date(latestPoint.date).getTime();
-        const currentTimestamp = new Date(currentLatest.date).getTime();
-
-        if (latestTimestamp > currentTimestamp) {
-          console.log('New data point detected, updating...');
-          // Add new data point
-          fullMarketData.push(latestPoint);
-
-          // Update display with current timeframe
-          filterAndDisplayData(CONFIG.currentTimeframe);
-
-          // Update last updated timestamp
-          updateLastUpdatedTimestamp();
-        }
-
-        // Successful poll - reset failure counter and mark as connected
-        consecutiveFailures = 0;
-        updateLiveUpdateStatus(true);
-      }
-    } catch (error) {
-      console.error('Live update failed:', error);
-      consecutiveFailures++;
-
-      // Only mark as disconnected after multiple consecutive failures
-      if (consecutiveFailures >= MAX_FAILURES) {
-        updateLiveUpdateStatus(false);
-      }
-    }
-  }, CONFIG.updateInterval);
-}
-
-// ========== SERVICE AVAILABILITY PING ==========
-async function pingServices() {
-  const services = ['yahoo', 'stooq'];
-
-  for (const service of services) {
-    try {
-      const source = DATA_SOURCES[service];
-      // Use a minimal fetch to check availability (only 1 day)
-      await source.fetchFn(CONFIG.symbol, 1);
-      source.available = true;
-      updateDataSourceStatus(service, 'online');
-    } catch (error) {
-      DATA_SOURCES[service].available = false;
-      updateDataSourceStatus(service, 'offline');
-    }
-  }
-}
-
-// Start periodic pinging every 60 seconds
-setInterval(pingServices, 60000);
-
-// ========== CRISIS CALCULATIONS ==========
-function calculateVIX(data) {
-  // Use actual FRED VIX data if available
-  if (fredData.VIXCLS && fredData.VIXCLS.length > 0) {
-    const latestVix = fredData.VIXCLS[fredData.VIXCLS.length - 1].value;
-    const score = Math.max(0, Math.min(100, (latestVix - 15) / 35 * 100));
-    return { value: latestVix, score: score, source: 'FRED' };
-  }
-
-  // Fallback: calculate VIX proxy from price volatility
-  const returns = [];
-  for (let i = 1; i < Math.min(30, data.length); i++) {
-    const ret = Math.log(data[data.length - i].close / data[data.length - i - 1].close);
-    returns.push(ret);
-  }
-
-  const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
-  const variance = returns.reduce((sum, ret) => sum + Math.pow(ret - mean, 2), 0) / returns.length;
-  const volatility = Math.sqrt(variance * 252) * 100;
-
-  const vixProxy = volatility;
-  const score = Math.max(0, Math.min(100, (vixProxy - 15) / 35 * 100));
-
-  return { value: vixProxy, score: score, source: 'proxy' };
-}
-
-function calculateCreditSpread(data) {
-  // Use actual FRED credit spread data if available
-  if (fredData.BAMLH0A0HYM2 && fredData.BAMLH0A0HYM2.length > 0) {
-    const latestSpread = fredData.BAMLH0A0HYM2[fredData.BAMLH0A0HYM2.length - 1].value;
-    const score = Math.max(0, Math.min(100, (latestSpread - 3.0) / 7.0 * 100));
-    return { value: latestSpread, score: score, source: 'FRED' };
-  }
-
-  // Fallback: estimate from VIX proxy
-  const vix = calculateVIX(data);
-  const spread = 3.0 + (vix.value - 15) * 0.15;
-  const score = Math.max(0, Math.min(100, (spread - 3.0) / 7.0 * 100));
-
-  return { value: spread, score: score, source: 'proxy' };
-}
-
-function calculateYieldCurve(data) {
-  // Use actual FRED yield curve data if available
-  if (fredData.T10Y2Y && fredData.T10Y2Y.length > 0) {
-    const latestSpread = fredData.T10Y2Y[fredData.T10Y2Y.length - 1].value;
-    const score = Math.max(0, Math.min(100, -latestSpread * 50));
-    return { value: latestSpread, score: score, source: 'FRED' };
-  }
-
-  // Fallback: estimate from market momentum
-  const recent = data.slice(-60);
-  const momentum = (recent[recent.length - 1].close - recent[0].close) / recent[0].close * 100;
-  const spread = 0.5 - momentum * 0.05;
-  const score = Math.max(0, Math.min(100, -spread * 50));
-
-  return { value: spread, score: score, source: 'proxy' };
-}
-
-function calculateMomentum(data) {
-  const recent = data.slice(-126);
-  if (recent.length < 2) return { value: 0, score: 0 };
-
-  const roc = (recent[recent.length - 1].close - recent[0].close) / recent[0].close * 100;
-  const score = Math.max(0, Math.min(100, -roc * 2));
-
-  return { value: roc, score: score };
-}
-
-function calculateCAPE(data) {
-  const currentPrice = data[data.length - 1].close;
-  const avgEarnings = currentPrice / 25;
-  const cape = currentPrice / avgEarnings;
-  const score = Math.max(0, Math.min(100, (cape - 20) / 25 * 100));
-
-  return { value: cape, score: score };
-}
-
-function calculateBreadth(data) {
-  const recent = data.slice(-20);
-  let advanceDays = 0;
-  for (let i = 1; i < recent.length; i++) {
-    if (recent[i].close > recent[i - 1].close) advanceDays++;
-  }
-  const advancePct = (advanceDays / (recent.length - 1)) * 100;
-  const score = Math.max(0, Math.min(100, (50 - advancePct) * 2));
-
-  return { value: advancePct, score: score };
-}
-
-function calculatePutCall(data) {
-  const vix = calculateVIX(data);
-  const ratio = 0.7 + (vix.value - 15) * 0.03;
-  const score = Math.max(0, Math.min(100, (ratio - 0.7) / 1.3 * 100));
-
-  return { value: ratio, score: score };
-}
-
-function calculateTED(data) {
-  const vix = calculateVIX(data);
-  const ted = 0.3 + (vix.value - 15) * 0.05;
-  const score = Math.max(0, Math.min(100, (ted - 0.3) / 2.7 * 100));
-
-  return { value: ted, score: score };
-}
-
-function calculateMarginDebt(data) {
-  const momentum = calculateMomentum(data);
-  const marginPct = 2.5 + momentum.value * 0.02;
-  const score = Math.max(0, Math.min(100, (marginPct - 2.0) / 3.0 * 100));
-
-  return { value: marginPct, score: score };
-}
-
-function calculateCorrelation(data) {
-  const vix = calculateVIX(data);
-  const correlation = 0.3 + (vix.value - 15) * 0.012;
-  const score = Math.max(0, Math.min(100, (correlation - 0.3) / 0.6 * 100));
-
-  return { value: correlation, score: score };
-}
-
-// ========== NEW ALPHA FACTOR CALCULATIONS ==========
-function calculateAAII(data) {
-  // Simulate AAII sentiment based on recent market performance
-  // In production, this would fetch actual AAII survey data
-  const momentum = calculateMomentum(data);
-  const vix = calculateVIX(data);
-
-  // Inverse relationship: poor momentum = bearish sentiment
-  const bearishPct = Math.min(70, Math.max(20, 35 - momentum.value * 0.5 + vix.value * 0.3));
-  const bullishPct = 100 - bearishPct - 20; // 20% neutral
-
-  const score = Math.max(0, Math.min(100, (bearishPct - 25) * 2));
-
-  return {
-    value: bearishPct,
-    bullish: bullishPct,
-    bearish: bearishPct,
-    score: score
-  };
-}
-
-function calculateISM(data) {
-  // Simulate ISM PMI based on market momentum
-  // In production, fetch from FRED or ISM directly
-  const momentum = calculateMomentum(data);
-
-  // PMI tends to track market conditions
-  const pmi = Math.min(60, Math.max(40, 52 + momentum.value * 0.15));
-  const score = Math.max(0, Math.min(100, (50 - pmi) * 3));
-
-  return { value: pmi, score: score };
-}
-
-function calculateFedFunds(data) {
-  // Use actual FRED Fed Funds rate data if available
-  if (fredData.DFF && fredData.DFF.length > 30) {
-    const recent = fredData.DFF.slice(-180);
-    const latest = recent[recent.length - 1].value;
-    const older = recent[0].value;
-    const rateChange = Math.abs(latest - older);
-    const score = Math.max(0, Math.min(100, rateChange * 20));
-    return { value: rateChange, score: score, source: 'FRED' };
-  }
-
-  // Fallback: simulate based on VIX proxy
-  const vix = calculateVIX(data);
-  const rateChange = 0.5 + vix.value * 0.02;
-  const score = Math.max(0, Math.min(100, Math.abs(rateChange) * 20));
-
-  return { value: rateChange, score: score, source: 'proxy' };
-}
-
-function calculateDollarIndex(data) {
-  // Simulate dollar strength based on risk sentiment
-  const vix = calculateVIX(data);
-
-  // Dollar tends to strengthen during risk-off
-  const dxyChange = -2 + vix.value * 0.15;
-  const score = Math.max(0, Math.min(100, dxyChange * 3));
-
-  return { value: dxyChange, score: score };
-}
-
-function calculateConsumerSentiment(data) {
-  // Use actual FRED consumer sentiment data if available
-  if (fredData.UMCSENT && fredData.UMCSENT.length > 0) {
-    const latestSentiment = fredData.UMCSENT[fredData.UMCSENT.length - 1].value;
-    const score = Math.max(0, Math.min(100, (85 - latestSentiment) * 2));
-    return { value: latestSentiment, score: score, source: 'FRED' };
-  }
-
-  // Fallback: simulate consumer sentiment based on market performance
-  const momentum = calculateMomentum(data);
-  const sentiment = Math.min(100, Math.max(50, 80 + momentum.value * 0.3));
-  const score = Math.max(0, Math.min(100, (85 - sentiment) * 2));
-
-  return { value: sentiment, score: score, source: 'proxy' };
-}
-
-function calculateAllIndicators(data) {
-  const scores = {};
-
-  // Define all calculator functions with error handling
-  const calculators = {
-    vix: calculateVIX,
-    creditSpread: calculateCreditSpread,
-    yieldCurve: calculateYieldCurve,
-    momentum: calculateMomentum,
-    cape: calculateCAPE,
-    breadth: calculateBreadth,
-    putCall: calculatePutCall,
-    ted: calculateTED,
-    marginDebt: calculateMarginDebt,
-    correlation: calculateCorrelation,
-    // New alpha factors
-    aaii: calculateAAII,
-    ism: calculateISM,
-    fedFunds: calculateFedFunds,
-    dollarIndex: calculateDollarIndex,
-    consumerSentiment: calculateConsumerSentiment
-  };
-
-  // Calculate each indicator with try-catch for resilience
-  Object.entries(calculators).forEach(([key, fn]) => {
-    try {
-      scores[key] = fn(data);
-      // Validate the result
-      if (!scores[key] || typeof scores[key].score !== 'number' || isNaN(scores[key].score)) {
-        throw new Error(`Invalid score returned from ${key}`);
-      }
-    } catch (error) {
-      console.error(`Error calculating ${key}:`, error);
-      // Provide safe fallback
-      scores[key] = { value: null, score: 0 };
-    }
-  });
-
-  return scores;
-}
-
-function calculateCrisisIndex(data) {
-  // Uses rolling window calculation with fixed WINDOW_SIZE
-  // Time complexity: O(n * WINDOW_SIZE) where WINDOW_SIZE is constant (126)
-  // Effectively O(n) for practical purposes with constant window
-  const crisisIndex = [];
-  const WINDOW_SIZE = 126; // 6 months
-  const MIN_WINDOW = 30;
-
-  for (let i = 0; i < data.length; i++) {
-    const windowStart = Math.max(0, i - WINDOW_SIZE + 1);
-    const windowData = data.slice(windowStart, i + 1);
-
-    if (windowData.length < MIN_WINDOW) {
-      crisisIndex.push(0);
-    } else {
-      const windowScores = calculateAllIndicators(windowData);
-      const overallScore = calculateOverallScore(windowScores);
-      crisisIndex.push(overallScore);
-    }
-  }
-
-  return crisisIndex;
-}
-
-// ========== BACKTESTING & WEIGHT OPTIMIZATION ==========
-// Simple backtesting to validate weights based on historical crisis periods
-function runBacktesting(data) {
-  console.log('正在執行權重驗證回測...');
-
-  // Get the data range to determine which crisis periods we can test
-  const dataStartDate = new Date(data[0].date);
-  const dataEndDate = new Date(data[data.length - 1].date);
-
-  console.log(`數據範圍: ${dataStartDate.toISOString().split('T')[0]} 至 ${dataEndDate.toISOString().split('T')[0]}`);
-
-  // Known crisis periods for validation (expanded for 10-year lookback)
-  const allCrisisPeriods = [
-    { start: '2008-09-01', end: '2009-03-31', name: '2008金融海嘯' },
-    { start: '2011-07-01', end: '2011-10-31', name: '2011歐債危機' },
-    { start: '2015-08-01', end: '2016-02-29', name: '2015-16人民幣貶值危機' },
-    { start: '2018-10-01', end: '2018-12-31', name: '2018年末大跌' },
-    { start: '2020-02-01', end: '2020-04-30', name: '2020新冠疫情崩盤' },
-    { start: '2022-01-01', end: '2022-10-31', name: '2022熊市' }
-  ];
-
-  // Filter to only test crisis periods within our data range
-  const crisisPeriods = allCrisisPeriods.filter(period => {
-    const periodStart = new Date(period.start);
-    const periodEnd = new Date(period.end);
-    return periodEnd >= dataStartDate && periodStart <= dataEndDate;
-  });
-
-  if (crisisPeriods.length === 0) {
-    console.log('當前數據範圍內無可測試的危機期間。');
-    console.log('考慮增加 CONFIG.lookbackDays 以包含歷史危機期間。');
-    return 0;
-  }
-
-  // The weights have been pre-optimized through iterative testing
-  // This function validates the current weights against historical data
-  let totalAccuracy = 0;
-  let testedPeriods = 0;
-
-  crisisPeriods.forEach(period => {
-    const periodData = data.filter(d => {
-      const date = new Date(d.date);
-      return date >= new Date(period.start) && date <= new Date(period.end);
-    });
-
-    if (periodData.length > 30) {
-      const scores = calculateAllIndicators(periodData);
-      const overallScore = calculateOverallScore(scores);
-
-      // During crisis periods, we expect high scores (>60)
-      if (overallScore > 60) {
-        totalAccuracy++;
-      }
-      testedPeriods++;
-
-      console.log(`${period.name}: 危機分數 = ${overallScore}`);
-    }
-  });
-
-  const accuracy = testedPeriods > 0 ? (totalAccuracy / testedPeriods * 100) : 0;
-  console.log(`回測準確率: ${accuracy.toFixed(1)}% (檢測到 ${totalAccuracy}/${testedPeriods} 個危機期間)`);
-
-  return accuracy;
-}
-
-// ========== UI RENDERING ==========
-function renderIndicators(scores) {
-  const grid = document.getElementById('indicatorsGrid');
-  grid.innerHTML = '';
-
-  METHODOLOGIES.forEach(method => {
-    const result = scores[method.id];
-    if (!result) return;
-
-    const status = getStatusClass(result.score);
-    const statusText = getStatusText(status);
-    const color = getStatusColor(result.score);
-
-    const card = document.createElement('div');
-    card.className = 'indicator-card';
-    card.style.setProperty('--indicator-color', color);
-
-    card.innerHTML = `
-      <div class="indicator-header">
-        <div class="indicator-name">${method.name}</div>
-        <div class="indicator-status status-${status}">${statusText}</div>
-      </div>
-      <div class="indicator-value" style="color: ${color}">
-        ${formatNumber(result.score, 0)}
-      </div>
-      <div class="indicator-description">
-        當前值: ${formatNumber(result.value)} | ${method.description}
-      </div>
-      <div class="indicator-weight">
-        優化權重: ${(method.weight * 100).toFixed(0)}% | ${method.alphaEvidence || ''}
-      </div>
-    `;
-
-    grid.appendChild(card);
-  });
-
-  // Render sentiment section
-  renderSentimentIndicators(scores);
-}
-
-function renderSentimentIndicators(scores) {
-  const grid = document.getElementById('sentimentGrid');
-  if (!grid) return;
-
-  grid.innerHTML = '';
-
-  // AAII Sentiment special display
-  const aaii = scores.aaii;
-  if (aaii) {
-    const card = document.createElement('div');
-    card.className = 'indicator-card';
-    card.style.setProperty('--indicator-color', getStatusColor(aaii.score));
-
-    card.innerHTML = `
-      <div class="indicator-header">
-        <div class="indicator-name">AAII投資者情緒調查</div>
-        <div class="indicator-status status-${getStatusClass(aaii.score)}">${getStatusText(getStatusClass(aaii.score))}</div>
-      </div>
-      <div style="display: flex; gap: 20px; margin: 12px 0;">
-        <div style="flex: 1; text-align: center;">
-          <div style="color: var(--accent-success); font-size: 24px; font-weight: 700;">${formatNumber(aaii.bullish, 0)}%</div>
-          <div style="color: var(--text-muted); font-size: 12px;">牛市情緒</div>
-        </div>
-        <div style="flex: 1; text-align: center;">
-          <div style="color: var(--accent-danger); font-size: 24px; font-weight: 700;">${formatNumber(aaii.bearish, 0)}%</div>
-          <div style="color: var(--text-muted); font-size: 12px;">熊市情緒</div>
-        </div>
-      </div>
-      <div class="indicator-description">
-        美國個人投資者協會每週調查 | 極端讀數為逆向指標
-      </div>
-    `;
-    grid.appendChild(card);
-  }
-
-  // Other sentiment indicators (placeholder)
-  SENTIMENT_INDICATORS.forEach(indicator => {
-    if (indicator.id === 'aaii') return; // Already rendered
-
-    const card = document.createElement('div');
-    card.className = 'indicator-card';
-    card.style.setProperty('--indicator-color', 'var(--accent-info)');
-
-    card.innerHTML = `
-      <div class="indicator-header">
-        <div class="indicator-name">${indicator.name}</div>
-        <div class="indicator-status" style="background: rgba(59, 130, 246, 0.2); color: var(--accent-info);">數據源</div>
-      </div>
-      <div class="indicator-value" style="color: var(--text-muted)">
-        --
-      </div>
-      <div class="indicator-description">
-        ${indicator.description}
-      </div>
-      <div class="indicator-weight" style="color: var(--accent-info);">
-        需要外部API整合 | 來源: ${indicator.nameEN}
-      </div>
-    `;
-    grid.appendChild(card);
-  });
-}
-
-function renderMethodology() {
-  const grid = document.getElementById('methodologyGrid');
-  grid.innerHTML = '';
-
-  METHODOLOGIES.forEach((method, index) => {
-    const card = document.createElement('div');
-    card.className = 'method-card';
-
-    card.innerHTML = `
-      <h3>${index + 1}. ${method.name}</h3>
-      <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 8px;">${method.nameEN}</p>
-      <p>${method.description}</p>
-
-      <h4>計算公式</h4>
-      <div class="formula">${method.formula}</div>
-
-      <h4>定性分析</h4>
-      <p>${method.qualitative}</p>
-
-      <h4>閾值設定</h4>
-      <p style="font-size: 13px;">
-        <span style="color: var(--accent-success);">● 正常: < ${method.thresholds.low}</span><br>
-        <span style="color: var(--accent-warning);">● 警示: ${method.thresholds.low} - ${method.thresholds.medium}</span><br>
-        <span style="color: var(--accent-danger);">● 危機: > ${method.thresholds.high}</span>
-      </p>
-
-      ${method.alphaEvidence ? `
-      <h4>Alpha/Smart Beta證據</h4>
-      <p style="font-size: 13px; color: var(--accent-purple);">${method.alphaEvidence}</p>
-      ` : ''}
-
-      <div class="citation">
-        <strong>學術參考:</strong> ${method.citation}
-        <br><a href="${method.url}" target="_blank" rel="noopener">了解更多 →</a>
-      </div>
-    `;
-
-    grid.appendChild(card);
-  });
-}
-
-function updateOverallScore(scores) {
-  const overall = calculateOverallScore(scores);
-  const scoreElement = document.getElementById('overallScore');
-  scoreElement.textContent = overall;
-
-  scoreElement.className = 'score-value';
-  if (overall < 30) scoreElement.classList.add('score-low');
-  else if (overall < 60) scoreElement.classList.add('score-medium');
-  else scoreElement.classList.add('score-high');
-}
-
-function renderCandlestickChart(data, crisisIndex) {
-  if (typeof Chart === 'undefined') {
-    console.error('Chart.js not loaded');
+function renderChart() {
+  const note = document.getElementById("chartNote");
+  const points = pointsFor(rangeDays);
+  note.textContent = snapshot?.chart?.note || "";
+  if (!points.length || typeof Chart === "undefined") {
+    note.textContent = points.length
+      ? "圖表元件未載入。下面的因子卡仍然使用同一份快照。"
+      : (snapshot?.chart?.note || "這段期間沒有可繪製的價格。");
     return;
   }
-
-  const ctx = document.getElementById('mainChart').getContext('2d');
-
-  // Light theme colors
-  const labelColor = '#1e293b';
-  const gridColor = 'rgba(0,0,0,0.06)';
-  const tooltipBg = 'rgba(255, 255, 255, 0.98)';
-  const tooltipBorder = 'rgba(0,0,0,0.08)';
-
-  // Prepare candlestick data
-  const candlestickData = data.map((d, i) => ({
-    x: new Date(d.date).getTime(),
-    o: d.open,
-    h: d.high,
-    l: d.low,
-    c: d.close
-  }));
-
-  const crisisData = data.map((d, i) => ({
-    x: new Date(d.date).getTime(),
-    y: crisisIndex[i]
-  }));
-
-  // Destroy existing chart
-  if (chart) {
-    chart.destroy();
-  }
-
-  // Create candlestick chart
-  try {
-    chart = new Chart(ctx, {
-      type: 'candlestick',
-      data: {
-        datasets: [
-          {
-            label: '標普500 K線圖',
-            data: candlestickData, // Pass full OHLC data
-            yAxisID: 'y',
-            borderColor: function(context) {
-              const index = context.dataIndex;
-              const candle = candlestickData[index];
-              return candle && candle.c >= candle.o ? '#10b981' : '#ef4444';
-            },
-            backgroundColor: function(context) {
-              const index = context.dataIndex;
-              const candle = candlestickData[index];
-              return candle && candle.c >= candle.o ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-            },
-            borderWidth: 1
-          },
-          {
-            label: '危機指數',
-            data: crisisData,
-            type: 'line',
-            yAxisID: 'y1',
-            borderColor: 'rgb(245, 158, 11)',
-            backgroundColor: 'rgba(245, 158, 11, 0.15)',
-            borderWidth: 3,
-            pointRadius: 0,
-            fill: true,
-            tension: 0.4
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false
-        },
-        plugins: {
-          legend: {
-            display: true,
-            labels: {
-              color: labelColor,
-              font: { size: 12, weight: 600 }
-            }
-          },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            titleColor: labelColor,
-            bodyColor: '#475569',
-            borderColor: tooltipBorder,
-            borderWidth: 1,
-            padding: 12,
-            displayColors: true,
-            callbacks: {
-              label: function(context) {
-                const datasetLabel = context.dataset.label || '';
-                if (datasetLabel.includes('K線')) {
-                  const index = context.dataIndex;
-                  const candle = candlestickData[index];
-                  return [
-                    `開市: $${candle.o.toFixed(2)}`,
-                    `最高: $${candle.h.toFixed(2)}`,
-                    `最低: $${candle.l.toFixed(2)}`,
-                    `收市: $${candle.c.toFixed(2)}`
-                  ];
-                }
-                return `${datasetLabel}: ${context.parsed.y.toFixed(0)}`;
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            type: 'time',
-            time: {
-              unit: CONFIG.currentTimeframe <= 7 ? 'day' : CONFIG.currentTimeframe <= 90 ? 'week' : 'month',
-              displayFormats: {
-                day: 'MMM dd',
-                week: 'MMM dd',
-                month: 'MMM yyyy'
-              }
-            },
-            grid: {
-              color: gridColor
-            },
-            ticks: {
-              color: '#475569',
-              font: { size: 11 }
-            }
-          },
-          y: {
-            type: 'linear',
-            position: 'left',
-            grid: {
-              color: gridColor
-            },
-            ticks: {
-              color: '#475569',
-              font: { size: 11 },
-              callback: function(value) {
-                return '$' + value.toFixed(0);
-              }
-            },
-            title: {
-              display: true,
-              text: '標普500價格',
-              color: labelColor,
-              font: { size: 12, weight: 600 }
-            }
-          },
-          y1: {
-            type: 'linear',
-            position: 'right',
-            min: 0,
-            max: 100,
-            grid: {
-              drawOnChartArea: false
-            },
-            ticks: {
-              color: '#f59e0b',
-              font: { size: 11 }
-            },
-            title: {
-              display: true,
-              text: '危機指數 (0-100)',
-              color: '#f59e0b',
-              font: { size: 12, weight: 600 }
-            }
-          }
-        }
-      }
-    });
-
-    document.getElementById('loadingChart').style.display = 'none';
-  } catch (error) {
-    console.error('Chart rendering error:', error);
-    // Fall back to line chart if candlestick fails
-    renderLineChart(data, crisisIndex);
-  }
-}
-
-function renderLineChart(data, crisisIndex) {
-  const ctx = document.getElementById('mainChart').getContext('2d');
-
-  // Light theme colors
-  const labelColor = '#1e293b';
-  const gridColor = 'rgba(0,0,0,0.06)';
-  const tooltipBg = 'rgba(255, 255, 255, 0.98)';
-  const tooltipBorder = 'rgba(0,0,0,0.08)';
-
-  const priceData = data.map((d, i) => ({
-    x: new Date(d.date).getTime(),
-    y: d.close
-  }));
-
-  const crisisData = data.map((d, i) => ({
-    x: new Date(d.date).getTime(),
-    y: crisisIndex[i]
-  }));
-
-  if (chart) {
-    chart.destroy();
-  }
-
-  chart = new Chart(ctx, {
-    type: 'line',
+  const prices = points.map((point) => ({ x: Date.parse(point.date), y: point.close }));
+  const scores = points.filter((point) => Number.isFinite(point.score)).map((point) => ({ x: Date.parse(point.date), y: point.score }));
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type: "line",
     data: {
       datasets: [
-        {
-          label: '標普500收市價',
-          data: priceData,
-          yAxisID: 'y',
-          borderColor: 'rgb(59, 130, 246)',
-          backgroundColor: 'rgba(59, 130, 246, 0.1)',
-          borderWidth: 2,
-          pointRadius: 0,
-          fill: true,
-          tension: 0.3
-        },
-        {
-          label: '危機指數',
-          data: crisisData,
-          type: 'line',
-          yAxisID: 'y1',
-          borderColor: 'rgb(245, 158, 11)',
-          backgroundColor: 'rgba(245, 158, 11, 0.15)',
-          borderWidth: 3,
-          pointRadius: 0,
-          fill: true,
-          tension: 0.4
-        }
+        { label: "標普 500", data: prices, yAxisID: "y", borderColor: "#1d4e89", pointRadius: 0, tension: 0.15 },
+        { label: "可重建危機指數", data: scores, yAxisID: "y1", borderColor: "#9a6200", pointRadius: 0, tension: 0.15 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      interaction: {
-        mode: 'index',
-        intersect: false
-      },
-      plugins: {
-        legend: {
-          display: true,
-          labels: {
-            color: labelColor,
-            font: { size: 12, weight: 600 }
-          }
-        },
-        tooltip: {
-          backgroundColor: tooltipBg,
-          titleColor: labelColor,
-          bodyColor: '#475569',
-          borderColor: tooltipBorder,
-          borderWidth: 1,
-          padding: 12,
-          displayColors: true
-        }
-      },
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#1c2430" } } },
       scales: {
-        x: {
-          type: 'time',
-          time: {
-            unit: CONFIG.currentTimeframe <= 7 ? 'day' : CONFIG.currentTimeframe <= 90 ? 'week' : 'month',
-            displayFormats: {
-              day: 'MMM dd',
-              week: 'MMM dd',
-              month: 'MMM yyyy'
-            }
-          },
-          grid: {
-            color: gridColor
-          },
-          ticks: {
-            color: '#475569',
-            font: { size: 11 }
-          }
-        },
-        y: {
-          type: 'linear',
-          position: 'left',
-          grid: {
-            color: gridColor
-          },
-          ticks: {
-            color: '#475569',
-            font: { size: 11 },
-            callback: function(value) {
-              return '$' + value.toFixed(0);
-            }
-          },
-          title: {
-            display: true,
-            text: '標普500價格',
-            color: labelColor,
-            font: { size: 12, weight: 600 }
-          }
-        },
-        y1: {
-          type: 'linear',
-          position: 'right',
-          min: 0,
-          max: 100,
-          grid: {
-            drawOnChartArea: false
-          },
-          ticks: {
-            color: '#f59e0b',
-            font: { size: 11 }
-          },
-          title: {
-            display: true,
-            text: '危機指數 (0-100)',
-            color: '#f59e0b',
-            font: { size: 12, weight: 600 }
-          }
-        }
+        x: { type: "time", time: { unit: rangeDays > 180 ? "month" : "day" } },
+        y: { position: "left", title: { display: true, text: "標普 500" } },
+        y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: "危機指數" } }
       }
     }
   });
-
-  document.getElementById('loadingChart').style.display = 'none';
 }
 
-// ========== TIMEFRAME CONTROLS ==========
-function setupTimeframeControls() {
-  const buttons = document.querySelectorAll('.timeframe-btn');
+function card(factor) {
+  const node = document.createElement("article");
+  node.className = "card";
+  const head = document.createElement("header");
+  const title = document.createElement("h3");
+  title.textContent = factor.name;
+  const pill = document.createElement("span");
+  pill.className = `pill ${factor.status === "ok" ? tone(factor.score < 30 ? "normal" : factor.score < 60 ? "warning" : "crisis") : factor.status}`;
+  pill.textContent = factor.status === "ok" ? (factor.score < 30 ? "正常" : factor.score < 60 ? "警示" : "危機") : ({ unavailable: "暫無", stale: "過期", error: "失敗" }[factor.status] || factor.status);
+  head.append(title, pill);
+  const value = document.createElement("p");
+  value.className = "value";
+  value.textContent = factor.status === "ok" && factor.score != null ? String(factor.score) : "—";
+  const detail = document.createElement("p");
+  detail.textContent = factor.status === "ok"
+    ? `${factor.valueLabel} · 截至 ${factor.asOf || "—"} · ${factor.source}`
+    : (factor.reason || "這個來源目前沒有可用讀數。");
+  const weight = document.createElement("p");
+  weight.textContent = `權重 ${(factor.weight * 100).toFixed(0)}% · ${factor.nameEN}`;
+  node.append(head, value, detail, weight);
+  return node;
+}
 
-  buttons.forEach(button => {
-    button.addEventListener('click', () => {
-      const days = parseInt(button.getAttribute('data-days'));
+function renderFactors() {
+  const grid = document.getElementById("factors");
+  grid.replaceChildren(...(snapshot.factors || []).map(card));
+}
 
-      // Update active state
-      buttons.forEach(b => b.classList.remove('active'));
-      button.classList.add('active');
-
-      // Update config
-      CONFIG.currentTimeframe = days;
-
-      // Save to session
-      const session = loadSession() || {};
-      session.timeframe = days;
-      saveSession(session);
-
-      // Filter and display data
-      filterAndDisplayData(days);
-    });
-  });
-
-  // Restore timeframe from session
-  const session = loadSession();
-  if (session && session.timeframe) {
-    CONFIG.currentTimeframe = session.timeframe;
-    buttons.forEach(b => {
-      b.classList.remove('active');
-      if (parseInt(b.getAttribute('data-days')) === session.timeframe) {
-        b.classList.add('active');
-      }
-    });
+function renderProviders() {
+  const host = document.getElementById("providers");
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  for (const label of ["來源", "狀態", "金鑰", "最近成功", "最近問題"]) {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    head.append(cell);
   }
-}
-
-function filterAndDisplayData(days) {
-  if (!fullMarketData || fullMarketData.length === 0) return;
-
-  // Filter data to requested timeframe
-  const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - days);
-
-  marketData = fullMarketData.filter(d => new Date(d.date) >= cutoffDate);
-
-  // Apply interpolation for missing data
-  marketData = interpolateMissingData(marketData);
-
-  // Validate data quality
-  const quality = validateDataQuality(marketData);
-  console.log(`Data quality check: ${quality.message}`);
-
-  // Recalculate indicators
-  crisisScores = calculateAllIndicators(marketData);
-  const crisisIndex = calculateCrisisIndex(marketData);
-
-  // Update UI
-  renderIndicators(crisisScores);
-  updateOverallScore(crisisScores);
-  renderCandlestickChart(marketData, crisisIndex);
-}
-
-// ========== INITIALIZATION ==========
-function updateLastUpdatedTimestamp() {
-  const footer = document.querySelector('.footer');
-  let updateNote = document.getElementById('lastUpdated');
-
-  const timestamp = new Date().toLocaleString('zh-HK', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Hong_Kong'
-  });
-
-  if (!updateNote) {
-    updateNote = document.createElement('p');
-    updateNote.style.marginTop = '12px';
-    updateNote.style.color = 'var(--accent-success)';
-    updateNote.id = 'lastUpdated';
-    footer.insertBefore(updateNote, footer.firstChild);
+  table.append(head);
+  for (const provider of snapshot.providers || []) {
+    const row = document.createElement("tr");
+    for (const value of [
+      provider.name,
+      provider.status,
+      provider.secret ? (provider.configured ? "已在 Worker 設定" : `未設定 ${provider.secret}`) : "不需要",
+      provider.lastSuccess ? provider.lastSuccess.slice(0, 16).replace("T", " ") : "—",
+      provider.lastError || "—"
+    ]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    table.append(row);
   }
-
-  updateNote.textContent = `最後更新: ${timestamp} (香港時間)`;
+  host.replaceChildren(table);
 }
 
-function getEarliestDateFromSeries(series) {
-  if (!Array.isArray(series) || series.length === 0) return null;
-  const firstPoint = series[0];
-  if (!firstPoint) return null;
-
-  // Try common field names for the timestamp; fall back safely if not present.
-  const raw =
-    firstPoint.date !== undefined ? firstPoint.date :
-    firstPoint.time !== undefined ? firstPoint.time :
-    firstPoint.timestamp !== undefined ? firstPoint.timestamp :
-    null;
-
-  if (!raw) return null;
-  const d = new Date(raw);
-  return isNaN(d.getTime()) ? null : d;
+function renderMethods() {
+  const grid = document.getElementById("methods");
+  grid.replaceChildren(...(snapshot.factors || []).map((factor) => {
+    const node = document.createElement("article");
+    node.className = "card method";
+    const title = document.createElement("h3");
+    title.textContent = factor.name;
+    const en = document.createElement("p");
+    en.className = "en";
+    en.textContent = factor.nameEN;
+    const why = document.createElement("p");
+    why.textContent = factor.why;
+    const formula = document.createElement("p");
+    formula.textContent = factor.formula;
+    const cite = document.createElement("p");
+    cite.textContent = factor.citation;
+    node.append(title, en, why, formula, cite);
+    if (String(factor.sourceUrl || "").startsWith("https://")) {
+      const link = document.createElement("a");
+      link.href = factor.sourceUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "來源說明";
+      node.append(link);
+    }
+    return node;
+  }));
+  const notes = document.getElementById("notes");
+  notes.replaceChildren(...(snapshot.notes || []).map((note) => {
+    const p = document.createElement("p");
+    p.textContent = note;
+    return p;
+  }));
+  document.getElementById("attribution").textContent = snapshot.attribution || "";
 }
 
-async function loadFullHistoryInBackground() {
+function renderMeta() {
+  const when = snapshot.generatedAt ? new Date(snapshot.generatedAt).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }) : "尚未生成";
+  document.getElementById("snapshotMeta").textContent = `快照時間（香港）：${when}。圖上的指數只使用當時已有的歷史序列，所以可以和頁首的綜合分數不同。`;
+}
+
+function render(data, message, kind) {
+  snapshot = data;
+  setScore(data.composite);
+  renderMeta();
+  renderChart();
+  renderFactors();
+  renderProviders();
+  renderMethods();
+  banner(kind, message);
+}
+
+async function loadSnapshot() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    if (CONFIG.lookbackDays <= INITIAL_LOOKBACK_DAYS) return;
-
-    const longData = await fetchMarketDataWithFallback(CONFIG.lookbackDays);
-    if (!longData || longData.length === 0) return;
-
-    if (fullMarketData) {
-      const longStart = getEarliestDateFromSeries(longData);
-      const fullStart = getEarliestDateFromSeries(fullMarketData);
-      // If the new data does not extend the history further back in time,
-      // there is no need to replace the existing fullMarketData.
-      if (longStart && fullStart && longStart >= fullStart) return;
-    }
-    fullMarketData = interpolateMissingData(longData);
-    const quality = validateDataQuality(fullMarketData);
-    console.log(`Full data quality (background): ${quality.message}`);
-
-    if (CONFIG.backtestingEnabled) {
-      runBacktesting(fullMarketData);
-    }
-
-    filterAndDisplayData(CONFIG.currentTimeframe);
-    console.log(`Background 10-year load complete: ${fullMarketData.length} points`);
+    const response = await fetch(`${apiBase()}/stats`, { signal: controller.signal, cache: "no-store" });
+    if (!response.ok) throw new Error(`快照 HTTP ${response.status}`);
+    const data = await response.json();
+    if (!data || !Array.isArray(data.factors)) throw new Error("快照格式不完整");
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    const coverage = data.composite && Number.isFinite(data.composite.coverage) ? data.composite.coverage : 0;
+    const kind = coverage && coverage < 0.5 ? "stale" : "ok";
+    const message = data.composite && data.composite.score == null
+      ? "快照已讀取。已成功的因子還不足以計算綜合分數。"
+      : "已讀取共用快照。重新整理只會再次讀取這份 JSON。";
+    render(data, message, kind);
   } catch (error) {
-    console.warn('Background full-history load failed:', error);
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      render(JSON.parse(cached), "無法連接 Worker，正在顯示這個瀏覽器上次成功取得的快照。", "stale");
+    } else {
+      banner("error", `無法讀取快照：${error.name === "AbortError" ? "逾時" : error.message}`);
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function init() {
-  try {
-    document.getElementById('loadingChart').innerHTML = `
-      <div class="loading">
-        <div class="spinner"></div>
-        <div style="color: var(--text-muted);">正在從多個數據源獲取市場數據...</div>
-        <div style="color: var(--text-muted); font-size: 12px; margin-top: 8px;">優先載入近2年數據，10年歷史將於背景續傳...</div>
-      </div>
-    `;
-
-    // Fetch initial 2-year data for fast display
-    fullMarketData = await fetchMarketDataWithFallback(INITIAL_LOOKBACK_DAYS);
-
-    if (!fullMarketData || fullMarketData.length === 0) {
-      throw new Error('無法獲取市場數據');
-    }
-
-    // Apply interpolation for any missing data
-    fullMarketData = interpolateMissingData(fullMarketData);
-
-    // Validate data quality
-    const quality = validateDataQuality(fullMarketData);
-    console.log(`Initial data quality: ${quality.message}`);
-
-    console.log(`Loaded ${fullMarketData.length} data points from ${DATA_SOURCES[currentDataSource].nameCN || DATA_SOURCES[currentDataSource].name}`);
-
-    // Run backtesting if enabled
-    if (CONFIG.backtestingEnabled) {
-      runBacktesting(fullMarketData);
-    }
-
-    // Fetch FRED economic data in parallel (non-blocking)
-    fetchAllFredData().catch(e => console.warn('FRED fetch error:', e));
-
-    // Setup timeframe controls
-    setupTimeframeControls();
-
-    // Display with default timeframe (1 year) or restored from session
-    filterAndDisplayData(CONFIG.currentTimeframe);
-
-    // Render methodology
-    renderMethodology();
-
-    // Update timestamp
-    updateLastUpdatedTimestamp();
-
-    // Start live updates
-    startLiveUpdates();
-
-    // Start service monitoring
-    pingServices();
-
-    // Save session state
-    saveSession({
-      timeframe: CONFIG.currentTimeframe
-    });
-
-    // Continue loading full 10-year history in background
-    loadFullHistoryInBackground();
-
-    console.log('Crisis Detection Dashboard initialized successfully');
-
-  } catch (error) {
-    console.error('Initialization error:', error);
-    document.getElementById('loadingChart').innerHTML = `
-      <div style="color: var(--accent-danger); text-align: center; padding: 40px;">
-        <div style="font-size: 48px; margin-bottom: 12px;">⚠️</div>
-        <div style="margin-bottom: 16px; font-size: 18px; font-weight: 700;">無法載入市場數據</div>
-        <div style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">
-          所有數據源 (Yahoo Finance、Stooq) 目前無法連接。
-          <br>請檢查您的網絡連接並重試。
-        </div>
-        <div style="font-size: 13px; color: var(--accent-danger); margin-bottom: 20px;">
-          錯誤: ${error.message}
-        </div>
-        <button onclick="location.reload()" style="
-          background: var(--accent-info);
-          color: white;
-          border: none;
-          padding: 12px 28px;
-          border-radius: 8px;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        " onmouseover="this.style.background='#2563eb'" onmouseout="this.style.background='var(--accent-info)'">
-          🔄 重新載入數據
-        </button>
-      </div>
-    `;
-
-    // Update all status indicators to offline
-    updateDataSourceStatus('yahoo', 'offline');
-    updateDataSourceStatus('stooq', 'offline');
-    updateLiveUpdateStatus(false);
-
-    document.getElementById('dataSourceIndicator').className = 'status-indicator status-offline';
-    document.getElementById('dataSourceName').textContent = '連接失敗';
+document.getElementById("ranges").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-days]");
+  if (!button) return;
+  rangeDays = Number(button.dataset.days);
+  localStorage.setItem(RANGE_KEY, String(rangeDays));
+  for (const item of document.querySelectorAll("#ranges button[data-days]")) {
+    item.setAttribute("aria-pressed", item === button ? "true" : "false");
   }
+  if (snapshot) renderChart();
+});
+document.getElementById("reload").addEventListener("click", loadSnapshot);
+for (const item of document.querySelectorAll("#ranges button[data-days]")) {
+  item.setAttribute("aria-pressed", Number(item.dataset.days) === rangeDays ? "true" : "false");
 }
-
-// ========== START APPLICATION ==========
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
-}
+loadSnapshot();
 </script>
-
 </body>
 </html>
