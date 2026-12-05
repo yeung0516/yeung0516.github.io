@@ -170,6 +170,43 @@ test("translates both targets with DeepL and preserves source auto-detection", a
   }
 });
 
+test("translates source lines as aligned bilingual segments in one request per language", async () => {
+  const calls = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    return deepLResponse({ translations: body.text.map((line) => ({ text: `${body.target_lang}:${line}`, detected_source_language: "EN" })) });
+  };
+  const response = await worker.fetch(request("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "First line\nSecond line", targets: ["YUE", "EN-US"] }),
+  }), environment(), {});
+  const data = await response.json();
+  assert.deepEqual(calls[0].text, ["First line", "Second line"]);
+  assert.equal(calls[0].context, "First line\nSecond line");
+  assert.deepEqual(data.translations[0].segments, ["YUE:First line", "YUE:Second line"]);
+  assert.equal(data.translations[1].text, "EN-US:First line\nEN-US:Second line");
+  assert.equal(calls.length, 2);
+});
+
+test("keeps multi-line translations within DeepL's 50-text request limit", async () => {
+  let submitted;
+  globalThis.fetch = async (_url, init) => {
+    submitted = JSON.parse(init.body).text;
+    return deepLResponse({ translations: submitted.map((text) => ({ text })) });
+  };
+  const text = Array.from({ length: 60 }, (_, index) => `Line ${index + 1}`).join("\n");
+  const response = await worker.fetch(request("/translate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, targets: ["EN-US"] }),
+  }), environment(), {});
+  const result = await response.json();
+  assert.equal(submitted.length, 50);
+  assert.equal(submitted[49], Array.from({ length: 11 }, (_, index) => `Line ${index + 50}`).join("\n"));
+  assert.equal(result.translations[0].segments.length, 50);
+});
+
 test("returns DeepL quota exhaustion without retrying", async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => {

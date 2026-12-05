@@ -101,12 +101,16 @@ async function translate(request, env, origin, context) {
     await checkRateLimit(request, env);
   }
 
+  const lines = text.split(/\r?\n+/).map((line) => line.trim()).filter(Boolean);
+  const segments = lines.length > 50 ? [...lines.slice(0, 49), lines.slice(49).join("\n")] : lines;
+
   const results = await Promise.allSettled(
     targets.map((targetLang) => deeplRequest(env, "/v2/translate", {
       method: "POST",
       body: JSON.stringify({
-        text: [text],
+        text: segments,
         target_lang: targetLang,
+        ...(segments.length > 1 ? { context: text } : {}),
         show_billed_characters: true,
         preserve_formatting: true,
         model_type: "prefer_quality_optimized",
@@ -125,17 +129,18 @@ async function translate(request, env, origin, context) {
       return;
     }
 
-    const item = result.value.data.translations?.[0];
-    if (!item) {
+    const items = result.value.data.translations;
+    if (!Array.isArray(items) || items.length !== segments.length || items.some((item) => typeof item.text !== "string")) {
       failures.push({ target: targets[index], message: "DeepL returned no translation." });
       return;
     }
 
-    detectedSourceLanguage ||= item.detected_source_language || "";
+    detectedSourceLanguage ||= items[0].detected_source_language || "";
     translations.push({
       target: targets[index],
-      text: item.text,
-      billedCharacters: item.billed_characters ?? [...text].length,
+      text: items.map((item) => item.text).join("\n"),
+      segments: items.map((item) => item.text),
+      billedCharacters: items.reduce((total, item, itemIndex) => total + (item.billed_characters ?? [...segments[itemIndex]].length), 0),
       traceId: result.value.traceId,
     });
   });

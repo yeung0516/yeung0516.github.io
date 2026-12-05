@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:8787; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://cdn.jsdelivr.net; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:8787; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob:; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#f6f3ea">
   <meta name="description" content="使用 DeepL 自動偵測語言，並將文字即時翻譯成英文、繁體中文或廣東話。">
   <title>語言快譯｜DeepL 翻譯工具</title>
@@ -771,6 +771,55 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    main { width: min(1050px, calc(100% - 32px)); padding: 18px 0 12px; }
+    .header-inner { width: min(1050px, calc(100% - 32px)); min-height: 64px; }
+    .brand-copy span, .quota-reset { display: none; }
+    .brand-copy strong { white-space: nowrap; }
+    .quota-widget { width: min(310px, 45vw); }
+    .translator-grid { display: block; }
+    .source-pane, .translation-pane { min-height: 0; }
+    .pane-header { min-height: 48px; padding: 10px 16px; }
+    .pane-footer { width: 100%; margin: 0; padding: 10px 16px; }
+    .source-pane .text-area-wrap { min-height: 150px; }
+    .source-pane textarea, .translation-pane.source-pane textarea { min-height: 150px; padding: 16px 18px 36px; }
+    .photo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(150px, 0.8fr); gap: 8px; padding: 14px 16px; background: var(--green-soft); }
+    .photo-button { min-height: 54px; border-color: var(--ink); font-size: 15px; }
+    .photo-button:first-child { color: white; background: var(--ink); }
+    .photo-button:hover:first-child { color: white; background: var(--green); }
+    .photo-button svg { width: 20px; height: 20px; flex: none; }
+    .photo-actions select { width: 100%; max-width: none; }
+    .photo-preview { max-height: 240px; padding: 12px 16px 0; background: var(--paper-strong); }
+    .photo-preview[hidden] { display: none; }
+    .photo-preview img { display: block; max-width: 100%; max-height: 228px; margin: auto; object-fit: contain; }
+    .camera-view { padding: 12px 16px; background: var(--ink); text-align: center; }
+    .camera-view[hidden] { display: none; }
+    .camera-view video { display: block; width: 100%; max-height: 360px; object-fit: contain; }
+    .camera-controls { display: flex; justify-content: center; gap: 8px; padding-top: 10px; }
+    .target-row { padding: 10px 16px; }
+    .subtitle-pane { border-left: 0; }
+    .subtitle-pane textarea { min-height: 220px; padding: 18px; line-height: 1.65; }
+    .result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .file-details { padding: 0 16px 10px; }
+    .file-details:empty { display: none; }
+    .status-bar { margin-top: 6px; }
+    .site-footer { width: min(1050px, calc(100% - 32px)); padding-bottom: 16px; }
+    @media (max-width: 720px) {
+      .header-inner { flex-direction: row; align-items: center; gap: 10px; padding: 10px 0; }
+      .brand-mark { width: 34px; height: 34px; font-size: 20px; }
+      .brand-copy strong { font-size: 20px; }
+      .quota-widget { width: min(215px, 55%); padding: 7px; }
+      .quota-value { max-width: 100%; font-size: 10px; }
+      main { padding-top: 12px; }
+      .photo-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .photo-actions select { grid-column: 1 / -1; }
+      .pane-header { min-height: 48px; flex-direction: row; align-items: center; }
+      .pane-footer { flex-direction: row; align-items: center; flex-wrap: wrap; }
+      .pane-footer .button-row, .pane-footer > .button { width: auto; }
+      .pane-footer .button { flex: none; white-space: nowrap; }
+      .subtitle-pane textarea { min-height: 200px; }
+      .status-bar { flex-direction: row; align-items: center; }
+    }
   </style>
 </head>
 <body>
@@ -799,35 +848,52 @@
   </header>
 
   <main id="translator-main" tabindex="-1">
-    <div class="workspace-heading">
-      <h1>輸入一次，雙語呈現。</h1>
-      <div class="service-chip" title="翻譯服務狀態">
-        <span class="service-dot" id="service-dot"></span>
-        <span id="service-label">正在連接 DeepL</span>
-      </div>
-    </div>
+    <div class="visually-hidden" aria-live="polite"><span id="service-dot"></span><span id="service-label">正在連接 DeepL</span></div>
 
     <section class="translator-grid" aria-label="翻譯工作區">
       <article class="translation-pane source-pane">
         <header class="pane-header">
           <div>
-            <span class="pane-kicker">原文</span>
-            <span class="pane-title">自動偵測語言</span>
+            <span class="pane-title">原文</span>
           </div>
           <span class="detected-language" id="detected-language">等待輸入</span>
         </header>
+        <div class="photo-actions">
+          <button class="button photo-button" id="open-camera" type="button"><i data-lucide="camera" aria-hidden="true"></i>拍照</button>
+          <input class="visually-hidden" id="camera-photo" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+          <label class="button photo-button" for="library-photo"><i data-lucide="image" aria-hidden="true"></i>選擇相片</label>
+          <input class="visually-hidden" id="library-photo" type="file" accept="image/*">
+          <label class="visually-hidden" for="ocr-language">相片文字語言</label>
+          <select id="ocr-language" aria-label="相片文字語言">
+            <option value="eng+chi_tra">英文及繁體中文</option>
+            <option value="eng">英文</option>
+            <option value="chi_sim+eng">簡體中文及英文</option>
+            <option value="jpn+eng">日文及英文</option>
+            <option value="kor+eng">韓文及英文</option>
+            <option value="fra+eng">法文及英文</option>
+            <option value="spa+eng">西班牙文及英文</option>
+          </select>
+        </div>
+        <div class="camera-view" id="camera-view" hidden>
+          <video id="camera-video" autoplay muted playsinline aria-label="相機預覽"></video>
+          <div class="camera-controls">
+            <button class="button" id="capture-photo" type="button"><i data-lucide="camera" aria-hidden="true"></i>拍攝</button>
+            <button class="button" id="close-camera" type="button">關閉</button>
+          </div>
+        </div>
+        <div class="photo-preview" id="photo-preview" hidden><img id="photo-image" alt="已選相片"></div>
         <div class="text-area-wrap">
-          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="輸入需要翻譯的文字" placeholder="在此輸入或貼上一段文字…"></textarea>
+          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="輸入需要翻譯的文字" placeholder="輸入文字，或拍照識別文字"></textarea>
           <span class="text-counter" id="source-counter">0 / 5,000</span>
         </div>
         <footer class="pane-footer">
-          <label class="output-note">上載文件 <input class="file-input" id="source-file" type="file" accept=".pdf,.doc,.docx,.pptx,.xlsx,.xlsm,.txt,.html,.htm,.xlf,.xliff,.srt,.odt,.rtf"></label>
+          <label class="button" for="source-file">文件</label><input class="visually-hidden" id="source-file" type="file" accept=".pdf,.doc,.docx,.pptx,.xlsx,.xlsm,.txt,.html,.htm,.xlf,.xliff,.srt,.odt,.rtf">
           <div class="button-row">
             <button class="button button-icon" id="clear-button" type="button" aria-label="清除原文" title="清除原文">&times;</button>
             <button class="button button-primary" id="translate-button" type="button">翻譯</button>
           </div>
         </footer>
-        <div class="file-details" id="file-details">PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。</div>
+        <div class="file-details" id="file-details"></div>
       </article>
 
       <div class="target-row" aria-label="目標語言">
@@ -835,37 +901,19 @@
         <label><span class="visually-hidden">選擇第二種目標語言</span><select id="target-two" aria-label="選擇第二種目標語言"></select></label>
       </div>
 
-      <article class="translation-pane output-first">
+      <article class="translation-pane subtitle-pane">
         <header class="pane-header">
-          <div>
-            <span class="pane-kicker">譯文一</span>
-            <span class="pane-title">第一語言</span>
-          </div>
+          <span class="pane-title">雙語譯文</span>
         </header>
         <div class="text-area-wrap">
-          <textarea id="output-one" readonly aria-label="第一種語言的翻譯結果" placeholder="第一種語言的譯文會在這裡顯示。"></textarea>
+          <textarea id="output-text" readonly aria-label="雙語翻譯結果" placeholder="譯文"></textarea>
         </div>
         <footer class="pane-footer">
-          <span class="output-note" id="note-one">廣東話</span>
-          <a class="download-link" id="download-one" hidden>下載文件</a>
-          <button class="button" id="copy-one" type="button" disabled>複製</button>
-        </footer>
-      </article>
-
-      <article class="translation-pane">
-        <header class="pane-header">
-          <div>
-            <span class="pane-kicker">譯文二</span>
-            <span class="pane-title">第二語言</span>
+          <div class="result-actions">
+            <a class="download-link" id="download-one" hidden><span id="note-one">廣東話</span> 下載</a>
+            <a class="download-link" id="download-two" hidden><span id="note-two">美式英文</span> 下載</a>
           </div>
-        </header>
-        <div class="text-area-wrap">
-          <textarea id="output-two" readonly aria-label="第二種語言的翻譯結果" placeholder="第二種語言的譯文會在這裡顯示。"></textarea>
-        </div>
-        <footer class="pane-footer">
-          <span class="output-note" id="note-two">美式英文</span>
-          <a class="download-link" id="download-two" hidden>下載文件</a>
-          <button class="button" id="copy-two" type="button" disabled>複製</button>
+          <button class="button" id="copy-output" type="button" disabled>複製</button>
         </footer>
       </article>
     </section>
@@ -883,10 +931,10 @@
     <div class="turnstile-host" id="turnstile-host" aria-label="真人驗證"></div>
   </main>
 
-  <footer>
-    <span>文字會經由設定的翻譯服務傳送至 DeepL 處理。</span>
+  <footer class="site-footer">
     <a href="https://www.deepl.com/privacy" target="_blank" rel="noreferrer">DeepL 私隱政策</a>
   </footer>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" onload="lucide.createIcons()"></script>
 
   <script>
     (() => {
@@ -928,8 +976,13 @@
       const sourceText = document.querySelector("#source-text");
       const sourceFile = document.querySelector("#source-file");
       const fileDetails = document.querySelector("#file-details");
-      const outputOne = document.querySelector("#output-one");
-      const outputTwo = document.querySelector("#output-two");
+      const outputText = document.querySelector("#output-text");
+      const photoInputs = [document.querySelector("#camera-photo"), document.querySelector("#library-photo")];
+      const photoPreview = document.querySelector("#photo-preview");
+      const photoImage = document.querySelector("#photo-image");
+      const ocrLanguage = document.querySelector("#ocr-language");
+      const cameraView = document.querySelector("#camera-view");
+      const cameraVideo = document.querySelector("#camera-video");
       const targetOne = document.querySelector("#target-one");
       const targetTwo = document.querySelector("#target-two");
       const translateButton = document.querySelector("#translate-button");
@@ -959,6 +1012,14 @@
       let maxCharacters = 5000;
       let quotaEndTime = null;
       let documentUrls = [];
+      let translatedSegments = [[], []];
+      let selectedPhoto = null;
+      let photoUrl = "";
+      let photoSequence = 0;
+      let applyingPhotoText = false;
+      let ocrScriptPromise = null;
+      let cameraStream = null;
+      let cameraSequence = 0;
 
       populateLanguageSelects(FALLBACK_LANGUAGES.map(([code, name]) => ({ code, name })));
       bindEvents();
@@ -1020,9 +1081,12 @@
 
       function bindEvents() {
         sourceText.addEventListener("input", () => {
+          if (!applyingPhotoText) photoSequence += 1;
+          cancelTranslation();
+          clearOutputs();
           if (sourceFile.files.length) {
             sourceFile.value = "";
-            fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
+            fileDetails.textContent = "";
             clearOutputs();
           }
           lastRequestKey = "";
@@ -1038,23 +1102,39 @@
           if (autoTranslate.checked) {
             setStatus("等待你暫停輸入…", "idle");
             debounceTimer = setTimeout(() => translate(), 900);
+          } else {
+            setStatus("準備就緒", "idle");
           }
         });
 
         targetOne.addEventListener("change", handleTargetChange);
         targetTwo.addEventListener("change", handleTargetChange);
+        document.querySelector("#open-camera").addEventListener("click", openCamera);
+        document.querySelector("#close-camera").addEventListener("click", () => { stopCamera(); setStatus("準備就緒", "idle"); });
+        document.querySelector("#capture-photo").addEventListener("click", capturePhoto);
+        photoInputs.forEach((input) => input.addEventListener("change", () => {
+          const file = input.files[0];
+          input.value = "";
+          if (file) selectPhoto(file);
+        }));
+        ocrLanguage.addEventListener("change", () => {
+          if (selectedPhoto) recognizePhoto();
+        });
         sourceFile.addEventListener("change", () => {
+          if (!sourceFile.files.length) return;
           clearTimeout(debounceTimer);
+          stopCamera();
+          clearPhoto();
           cancelTranslation();
           clearOutputs();
           if (sourceFile.files.length) {
             sourceText.value = "";
             sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
             detectedLanguage.textContent = "文件";
-            fileDetails.textContent = `${sourceFile.files[0].name} · 每種語言獨立計費；PDF、Word、Excel 等每份最低 50,000 字元。`;
+            fileDetails.textContent = `${sourceFile.files[0].name} · PDF、Word、Excel 等每種語言最低 50,000 字元。`;
             setStatus("文件已選擇，請按翻譯。", "idle");
           } else {
-            fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
+            fileDetails.textContent = "";
             setStatus("準備就緒", "idle");
           }
         });
@@ -1065,8 +1145,10 @@
             debounceTimer = setTimeout(() => translate(), 250);
           }
         });
-        document.querySelector("#copy-one").addEventListener("click", () => copyOutput(outputOne));
-        document.querySelector("#copy-two").addEventListener("click", () => copyOutput(outputTwo));
+        document.querySelector("#copy-output").addEventListener("click", () => copyOutput(outputText));
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) stopCamera();
+        });
 
         sourceText.addEventListener("keydown", (event) => {
           if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -1076,18 +1158,175 @@
         });
       }
 
+      async function openCamera() {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          photoInputs[0].click();
+          return;
+        }
+        stopCamera();
+        const sequence = ++cameraSequence;
+        setStatus("正在開啟相機…", "busy");
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+          if (sequence !== cameraSequence) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          cameraStream = stream;
+          cameraVideo.srcObject = stream;
+          cameraView.hidden = false;
+          await cameraVideo.play();
+          if (sequence !== cameraSequence) return;
+          setStatus("相機已開啟", "idle");
+        } catch {
+          if (sequence === cameraSequence) {
+            stopCamera();
+            setStatus("無法開啟相機，請允許相機權限或選擇相片。", "error");
+          }
+        }
+      }
+
+      function stopCamera() {
+        cameraSequence += 1;
+        cameraStream?.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+        cameraVideo.srcObject = null;
+        cameraView.hidden = true;
+      }
+
+      function capturePhoto() {
+        if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+          setStatus("相機尚未準備好。", "error");
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = cameraVideo.videoWidth;
+        canvas.height = cameraVideo.videoHeight;
+        canvas.getContext("2d").drawImage(cameraVideo, 0, 0);
+        const sequence = cameraSequence;
+        canvas.toBlob((blob) => {
+          if (sequence !== cameraSequence) return;
+          if (!blob) {
+            setStatus("無法拍攝相片。", "error");
+            return;
+          }
+          stopCamera();
+          selectPhoto(new File([blob], "camera.jpg", { type: "image/jpeg" }));
+        }, "image/jpeg", 0.95);
+      }
+
+      function clearPhoto() {
+        photoSequence += 1;
+        selectedPhoto = null;
+        if (photoUrl) URL.revokeObjectURL(photoUrl);
+        photoUrl = "";
+        photoPreview.hidden = true;
+        photoImage.removeAttribute("src");
+      }
+
+      function selectPhoto(file) {
+        stopCamera();
+        clearTimeout(debounceTimer);
+        cancelTranslation();
+        clearPhoto();
+        clearOutputs();
+        sourceFile.value = "";
+        fileDetails.textContent = "";
+        sourceText.value = "";
+        sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString()}`;
+        if (!file.type.startsWith("image/") || !file.size || file.size > 20 * 1024 * 1024) {
+          setStatus("請選擇不超過 20 MB 的相片。", "error");
+          return;
+        }
+        selectedPhoto = file;
+        photoUrl = URL.createObjectURL(file);
+        photoImage.src = photoUrl;
+        photoPreview.hidden = false;
+        recognizePhoto();
+      }
+
+      function loadOcr() {
+        if (window.Tesseract) return Promise.resolve();
+        if (!ocrScriptPromise) {
+          ocrScriptPromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("無法載入圖片文字識別服務。"));
+            document.head.append(script);
+          }).catch((error) => { ocrScriptPromise = null; throw error; });
+        }
+        return ocrScriptPromise;
+      }
+
+      async function recognizePhoto() {
+        const file = selectedPhoto;
+        if (!file) return;
+        clearTimeout(debounceTimer);
+        cancelTranslation();
+        clearOutputs();
+        const sequence = ++photoSequence;
+        translateButton.disabled = true;
+        setStatus("正在識別相片文字…", "busy");
+        let worker;
+        try {
+          const image = new Image();
+          image.src = photoUrl;
+          await image.decode().catch(() => { throw new Error("無法讀取相片，請嘗試 JPG 或 PNG。") });
+          if (sequence !== photoSequence) return;
+          const scale = Math.min(1, 3000 / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          await loadOcr();
+          if (sequence !== photoSequence) return;
+          worker = await Tesseract.createWorker(ocrLanguage.value, 1, {
+            logger: (progress) => {
+              if (sequence === photoSequence && progress.status === "recognizing text") {
+                setStatus(`正在識別相片文字 ${Math.round(progress.progress * 100)}%`, "busy");
+              }
+            }
+          });
+          if (sequence !== photoSequence) return;
+          const result = await worker.recognize(canvas);
+          if (sequence !== photoSequence) return;
+          const text = result.data.text.trim();
+          if (!text) throw new Error("找不到文字，請嘗試另一張相片或識別語言。");
+          applyingPhotoText = true;
+          sourceText.value = text;
+          sourceText.dispatchEvent(new Event("input", { bubbles: true }));
+          applyingPhotoText = false;
+          detectedLanguage.textContent = "相片文字";
+          if ([...text].length > maxCharacters) {
+            clearTimeout(debounceTimer);
+            setStatus(`相片文字超過 ${maxCharacters.toLocaleString()} 字元，請刪減後翻譯。`, "error");
+          } else if (!autoTranslate.checked) {
+            setStatus("已識別相片文字", "success");
+          }
+        } catch (error) {
+          if (sequence === photoSequence) setStatus(error.message || "無法識別相片，請嘗試 JPG 或 PNG。", "error");
+        } finally {
+          if (worker) await worker.terminate();
+          if (sequence === photoSequence && !activeController) translateButton.disabled = false;
+        }
+      }
+
       function handleTargetChange() {
         lastRequestKey = "";
         updateTargetNotes();
+        clearTimeout(debounceTimer);
+        cancelTranslation();
+        clearOutputs();
         if (sourceFile.files.length) {
-          cancelTranslation();
-          clearOutputs();
           setStatus("已更改目標語言，請按翻譯。", "idle");
           return;
         }
         if (autoTranslate.checked && sourceText.value.trim()) {
           clearTimeout(debounceTimer);
           debounceTimer = setTimeout(() => translate(), 250);
+        } else {
+          setStatus("準備就緒", "idle");
         }
       }
 
@@ -1145,15 +1384,15 @@
               selectedTargets.forEach((target, index) => {
                 if (target !== job.target) return;
                 const link = document.querySelector(index === 0 ? "#download-one" : "#download-two");
-                const output = index === 0 ? outputOne : outputTwo;
                 link.href = url;
                 const dot = file.name.lastIndexOf(".");
                 const extension = file.name.slice(dot).toLowerCase() === ".doc" ? ".docx" : file.name.slice(dot);
                 link.download = `${file.name.slice(0, dot)}-${job.target}${extension}`;
                 link.hidden = false;
-                output.value = text;
-                output.placeholder = text ? "" : "文件已翻譯，可下載查看。";
+                translatedSegments[index] = text ? text.split(/\r?\n+/).filter(Boolean) : [];
               });
+              renderOutput();
+              if (!outputText.value) outputText.placeholder = "文件已翻譯，可下載查看。";
               updateOutputState();
             } catch (error) {
               if (error.name === "AbortError") throw error;
@@ -1201,16 +1440,16 @@
         cancelTranslation();
         const sequence = ++requestSequence;
         activeController = new AbortController();
+        const signal = activeController.signal;
         translateButton.disabled = true;
         setStatus("正在使用 DeepL 翻譯…", "busy");
-        outputOne.placeholder = "正在翻譯…";
-        outputTwo.placeholder = "正在翻譯…";
+        outputText.placeholder = "正在翻譯…";
 
         try {
           const turnstileToken = await getTurnstileToken();
           const data = await fetchJson("/translate", {
             method: "POST",
-            signal: activeController.signal,
+            signal,
             body: JSON.stringify({ text, targets, turnstileToken })
           });
           if (sequence !== requestSequence) {
@@ -1219,8 +1458,11 @@
 
           lastRequestKey = requestKey;
           const translations = Array.isArray(data.translations) ? data.translations : [];
-          outputOne.value = translations.find((item) => item.target === targetOne.value)?.text || "";
-          outputTwo.value = translations.find((item) => item.target === targetTwo.value)?.text || "";
+          translatedSegments = [targetOne.value, targetTwo.value].map((target) => {
+            const translation = translations.find((item) => item.target === target);
+            return translation?.segments || (translation?.text ? [translation.text] : []);
+          });
+          renderOutput();
           detectedLanguage.textContent = displaySourceLanguage(data.detectedSourceLanguage);
           updateOutputState();
 
@@ -1231,15 +1473,14 @@
           }
           refreshUsage();
         } catch (error) {
-          if (error.name === "AbortError") {
+          if (error.name === "AbortError" || sequence !== requestSequence) {
             return;
           }
           setStatus(localizeError(error), "error");
         } finally {
           if (sequence === requestSequence) {
             translateButton.disabled = false;
-            outputOne.placeholder = "第一種語言的譯文會在這裡顯示。";
-            outputTwo.placeholder = "第二種語言的譯文會在這裡顯示。";
+            outputText.placeholder = "譯文";
             activeController = null;
             resetTurnstile();
           }
@@ -1250,6 +1491,11 @@
         requestSequence += 1;
         activeController?.abort();
         activeController = null;
+        if (turnstilePromise) {
+          turnstilePromise.reject(new DOMException("Aborted", "AbortError"));
+          turnstilePromise = null;
+          resetTurnstile();
+        }
         translateButton.disabled = false;
       }
 
@@ -1396,8 +1642,13 @@
       }
 
       function updateOutputState() {
-        document.querySelector("#copy-one").disabled = !outputOne.value;
-        document.querySelector("#copy-two").disabled = !outputTwo.value;
+        document.querySelector("#copy-output").disabled = !outputText.value;
+      }
+
+      function renderOutput() {
+        const count = Math.max(...translatedSegments.map((segments) => segments.length));
+        outputText.value = Array.from({ length: count }, (_, index) => translatedSegments.map((segments) => segments[index] || "").filter(Boolean).join("\n")).join("\n\n");
+        updateOutputState();
       }
 
       async function copyOutput(output) {
@@ -1417,9 +1668,11 @@
       function clearAll() {
         clearTimeout(debounceTimer);
         cancelTranslation();
+        stopCamera();
+        clearPhoto();
         sourceText.value = "";
         sourceFile.value = "";
-        fileDetails.textContent = "PDF、Word、Excel 等，最大 10 MB。文件按每種目標語言分別計費；PDF、Word、Excel 等每份最低收費 50,000 字元。";
+        fileDetails.textContent = "";
         sourceCounter.textContent = `0 / ${maxCharacters.toLocaleString("zh-HK")}`;
         detectedLanguage.textContent = "等待輸入";
         lastRequestKey = "";
@@ -1435,10 +1688,9 @@
           link.hidden = true;
           link.removeAttribute("href");
         }
-        outputOne.value = "";
-        outputTwo.value = "";
-        outputOne.placeholder = "第一種語言的譯文會在這裡顯示。";
-        outputTwo.placeholder = "第二種語言的譯文會在這裡顯示。";
+        translatedSegments = [[], []];
+        outputText.value = "";
+        outputText.placeholder = "譯文";
         updateOutputState();
       }
 
