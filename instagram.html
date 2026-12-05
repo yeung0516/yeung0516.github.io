@@ -1002,13 +1002,13 @@ ol.posts { list-style: none; padding: 0; }
     mainEl.removeAttribute('aria-busy');
   }
 
-  function failureMessage(error) {
+  function failureMessage(error, timedOut) {
+    if (timedOut || (error && error.name === 'TimeoutError')) {
+      return 'The stats feed took too long to respond. Refresh to try again.';
+    }
     var onSite = location.origin === 'https://yeung0516.github.io';
     if (!onSite) {
       return 'Live numbers load on the published page. The feed only accepts browser requests from https://yeung0516.github.io, so open https://yeung0516.github.io/instagram.html to see them.';
-    }
-    if (error && error.name === 'TimeoutError') {
-      return 'The stats feed took too long to respond. Refresh to try again.';
     }
     if (error && typeof error.message === 'string' && error.message.indexOf('The stats feed') === 0) {
       return error.message;
@@ -1022,9 +1022,17 @@ ol.posts { list-style: none; padding: 0; }
     showLoading();
     var controller = new AbortController();
     load.controller = controller;
+    var timedOut = false;
+    var timerId = null;
     var signal = controller.signal;
     if (typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function') {
       signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+    } else {
+      timerId = setTimeout(function () {
+        timedOut = true;
+        var reason = typeof DOMException === 'function' ? new DOMException('Timeout', 'TimeoutError') : undefined;
+        controller.abort(reason);
+      }, 20000);
     }
     try {
       var response = await fetch(STATS_URL, {
@@ -1041,6 +1049,7 @@ ol.posts { list-style: none; padding: 0; }
       try {
         data = await response.json();
       } catch (parseError) {
+        if (!parseError || parseError.name !== 'SyntaxError') throw parseError;
         throw new Error('The stats feed was not valid JSON.');
       }
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -1054,9 +1063,10 @@ ol.posts { list-style: none; padding: 0; }
       mainEl.removeAttribute('aria-busy');
     } catch (error) {
       if (serial !== requestSerial) return;
-      if (error && error.name === 'AbortError') return;
-      showError(failureMessage(error));
+      if (error && error.name === 'AbortError' && !timedOut) return;
+      showError(failureMessage(error, timedOut));
     } finally {
+      if (timerId !== null) clearTimeout(timerId);
       if (serial === requestSerial) refreshBtn.disabled = false;
     }
   }
