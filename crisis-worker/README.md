@@ -1,0 +1,98 @@
+# Crisis indicator Worker
+
+GitHub Pages serves [`Crisis.html`](../Crisis.html). This Worker is the only component that fetches upstream data. Every visitor reads the same JSON snapshot from KV.
+
+Public read URL, until a custom hostname is attached:
+
+`https://crisis-indicator.yeunghy0516.workers.dev/stats`
+
+The page also accepts `?api=` for a same-machine test, and uses its own origin when opened on `localhost` or `127.0.0.1`.
+
+## What runs where
+
+- Cron `17 * * * *` (one of the five cron triggers allowed on the free account) wakes the Worker hourly.
+- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every hourly slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly.
+- Cron and manual refresh share one short D1 lease, so they cannot overwrite each other's cursor or spend the same budget slot twice.
+- A manual refresh is `POST /admin/refresh` with `Authorization: Bearer $REFRESH_TOKEN`. It is not linked from the page. It runs one task and still obeys the shared budgets.
+- `GET /admin/usage` with the same token returns recent budget counters. It is not public.
+- `GET /stats` and `GET /health` allow only `https://yeung0516.github.io`.
+
+Free-plan ceilings this design stays inside: 100,000 Worker requests/day, 10 ms CPU per invocation, 50 subrequests, 1,000 KV writes/day, 100,000 KV reads/day, and one cron trigger. Upstream work is not done while answering a page view, because a large parse plus a page view would share that 10 ms.
+
+## Secrets
+
+Create these with Wrangler from this directory. Do not put the values in git, HTML, or an example file.
+
+```bash
+npx wrangler secret put FRED_API_KEY
+npx wrangler secret put FINNHUB_API_KEY
+npx wrangler secret put FMP_API_KEY
+npx wrangler secret put POLYGON_API_KEY
+npx wrangler secret put SERPAPI_API_KEY
+npx wrangler secret put REFRESH_TOKEN
+```
+
+`POLYGON_API_KEY` is the Massive key from the former Polygon account. The funding request goes to `api.massive.com`.
+
+Until a secret is present, that provider is skipped and its factors stay unavailable. Yahoo, CNN, StockTwits, and the Shiller page attempt do not need a key. Reddit is requested, but datacenter addresses often receive HTTP 403; the factor then uses whichever social source succeeded.
+
+## Bindings
+
+`wrangler.jsonc` points at the existing `SNAPSHOT` KV namespace and `crisis-indicator` D1 database.
+
+```bash
+npx wrangler kv namespace create SNAPSHOT
+npx wrangler d1 create crisis-indicator
+```
+
+Replace `SNAPSHOT.id` and `DB.database_id`, then apply the schema:
+
+```bash
+npx wrangler d1 migrations apply crisis-indicator --remote
+npx wrangler deploy
+```
+
+## Budgets
+
+Counters live in D1. A call that would reach the cap is not sent. The caps are shared by the cron and the manual refresh, not by visitors.
+
+| Provider | Published free tier | Cap enforced here |
+| --- | --- | --- |
+| FRED | 120 requests/minute | 20/minute and 80/day |
+| Finnhub | 60 requests/minute | 20/minute and 80/day |
+| FMP | 250 calls/day | 10/minute and 200/day |
+| Massive / Polygon | 5 requests/minute on an unsubscribed asset class | 4/minute and 40/day |
+| SerpAPI | 100/month in the task brief; the pricing page has also listed 250 | 40/month, and at most one search a week |
+| CNN, StockTwits, Reddit, Yahoo, Multpl | No documented free key; polite caps | See `src/budget.js` |
+
+SerpAPI is one Google Trends timeseries for `stock market crash`, `recession`, and `bank run`. pytrends is not used.
+
+## Source audit
+
+| Previous path | Result |
+| --- | --- |
+| Browser → Yahoo `^GSPC`, via direct CORS or AllOrigins / corsproxy.io | Moved server-side. Spark `range=1y` for `^GSPC`, `^VIX`, and `TLT` answered HTTP 200. The public proxies are no longer used. |
+| Browser → Stooq | Stooq returned a JavaScript challenge. It is not called. |
+| Browser → FRED with `api_key=DEMO_KEY` | `DEMO_KEY` is rejected. The Worker uses `FRED_API_KEY` against `api.stlouisfed.org`. |
+| `data/stocks.json` hourly Action | That file is the SeekingAlpha portfolio, not this page. The Action is unchanged. |
+| Simulated CAPE (`price / 25`), breadth, put/call, TED, margin, AAII, ISM, dollar | Removed. A factor stays blank until a real series arrives. |
+| CBOE put/call CSV | The public file ends on 2019-10-04. The raw ratio is taken from CNN's put/call component instead. |
+| TEDRATE | Discontinued with LIBOR in 2022. Replaced by Massive `/fed/v1/funding-conditions` (SOFR, OBFR, EFFR), which is included on every Massive plan, plus FRED `STLFSI4`. |
+| FINRA margin page | Bot wall. Replaced by FRED `BOGZ1FL663067003Q` (broker margin receivables). |
+| ISM PMI | No redistributable free series. Replaced by FRED `ICSA` initial claims. |
+| AAII `.xls` | The file still downloads, but it is a 1.3 MB spreadsheet and does not fit the free CPU budget. CNN Fear & Greed is the sentiment series. |
+| CNN Fear & Greed | `graphdata` returns HTTP 200 when the request sends a browser `User-Agent` plus the CNN referrer. A bare agent `User-Agent` receives HTTP 418. |
+| StockTwits `SPY.json` | HTTP 200, with user-labeled Bullish / Bearish. Unlabeled messages are excluded. Fewer than five labels produces no score. |
+| Reddit `.json` | HTTP 403 from this network. The Worker still requests `r/stocks/hot.json` and ignores the failure. |
+| FMP 13F and Finnhub fund ownership | Not on the free plans, so they are not requested. Free substitutes: FRED Z.1 mutual-fund and ETF equity transactions, FMP latest open-market insider trades, and Finnhub insider sentiment for SPY. |
+| Shiller CAPE | Multpl and the Yale spreadsheet did not answer from this network (TLS failure). The Worker tries Multpl weekly and leaves CAPE blank when the page has no current value. |
+| SerpAPI / Finnhub / FMP / Massive | Not called until the matching secret exists. |
+
+FRED attribution, which the page prints: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
+
+## Local check
+
+```bash
+npm install
+npm test
+```
