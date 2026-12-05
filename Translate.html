@@ -789,6 +789,7 @@
     .photo-button:hover:first-child { color: white; background: var(--green); }
     .photo-button svg { width: 20px; height: 20px; flex: none; }
     .photo-actions select { width: 100%; max-width: none; }
+    .photo-actions .extract-button { grid-column: 1 / -1; }
     .photo-preview { max-height: 240px; padding: 12px 16px 0; background: var(--paper-strong); }
     .photo-preview[hidden] { display: none; }
     .photo-preview img { display: block; max-width: 100%; max-height: 228px; margin: auto; object-fit: contain; }
@@ -799,6 +800,8 @@
     .target-row { padding: 10px 16px; }
     .subtitle-pane { border-left: 0; }
     .subtitle-pane textarea { min-height: 220px; padding: 18px; line-height: 1.65; }
+    .result-image { display: block; width: 100%; height: auto; }
+    .result-image[hidden] { display: none; }
     .result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .file-details { padding: 0 16px 10px; }
     .file-details:empty { display: none; }
@@ -872,7 +875,9 @@
             <option value="kor+eng">韓文及英文</option>
             <option value="fra+eng">法文及英文</option>
             <option value="spa+eng">西班牙文及英文</option>
+            <option value="rus+eng">俄文及英文</option>
           </select>
+          <button class="button extract-button" id="extract-photo" type="button" disabled>識別相片文字</button>
         </div>
         <div class="camera-view" id="camera-view" hidden>
           <video id="camera-video" autoplay muted playsinline aria-label="相機預覽"></video>
@@ -906,6 +911,7 @@
           <span class="pane-title">雙語譯文</span>
         </header>
         <div class="text-area-wrap">
+          <img class="result-image" id="output-image" alt="翻譯後的相片" hidden>
           <textarea id="output-text" readonly aria-label="雙語翻譯結果" placeholder="譯文"></textarea>
         </div>
         <footer class="pane-footer">
@@ -977,10 +983,12 @@
       const sourceFile = document.querySelector("#source-file");
       const fileDetails = document.querySelector("#file-details");
       const outputText = document.querySelector("#output-text");
+      const outputImage = document.querySelector("#output-image");
       const photoInputs = [document.querySelector("#camera-photo"), document.querySelector("#library-photo")];
       const photoPreview = document.querySelector("#photo-preview");
       const photoImage = document.querySelector("#photo-image");
       const ocrLanguage = document.querySelector("#ocr-language");
+      const extractPhoto = document.querySelector("#extract-photo");
       const cameraView = document.querySelector("#camera-view");
       const cameraVideo = document.querySelector("#camera-video");
       const targetOne = document.querySelector("#target-one");
@@ -1014,6 +1022,7 @@
       let documentUrls = [];
       let translatedSegments = [[], []];
       let selectedPhoto = null;
+      let photoTranslation = false;
       let photoUrl = "";
       let photoSequence = 0;
       let applyingPhotoText = false;
@@ -1081,7 +1090,11 @@
 
       function bindEvents() {
         sourceText.addEventListener("input", () => {
-          if (!applyingPhotoText) photoSequence += 1;
+          if (!applyingPhotoText) {
+            photoSequence += 1;
+            photoTranslation = false;
+            fileDetails.textContent = "";
+          }
           cancelTranslation();
           clearOutputs();
           if (sourceFile.files.length) {
@@ -1118,7 +1131,12 @@
           if (file) selectPhoto(file);
         }));
         ocrLanguage.addEventListener("change", () => {
-          if (selectedPhoto) recognizePhoto();
+          if (selectedPhoto && !photoTranslation) recognizePhoto();
+        });
+        extractPhoto.addEventListener("click", () => {
+          photoTranslation = false;
+          fileDetails.textContent = "";
+          recognizePhoto();
         });
         sourceFile.addEventListener("change", () => {
           if (!sourceFile.files.length) return;
@@ -1138,7 +1156,7 @@
             setStatus("準備就緒", "idle");
           }
         });
-        translateButton.addEventListener("click", () => sourceFile.files.length ? translateDocument() : translate({ manual: true }));
+        translateButton.addEventListener("click", () => selectedPhoto && photoTranslation ? translateDocument(selectedPhoto, true) : sourceFile.files.length ? translateDocument(sourceFile.files[0]) : translate({ manual: true }));
         clearButton.addEventListener("click", clearAll);
         autoTranslate.addEventListener("change", () => {
           if (autoTranslate.checked && sourceText.value.trim()) {
@@ -1218,6 +1236,8 @@
       function clearPhoto() {
         photoSequence += 1;
         selectedPhoto = null;
+        photoTranslation = false;
+        extractPhoto.disabled = true;
         if (photoUrl) URL.revokeObjectURL(photoUrl);
         photoUrl = "";
         photoPreview.hidden = true;
@@ -1239,10 +1259,38 @@
           return;
         }
         selectedPhoto = file;
+        photoTranslation = true;
+        extractPhoto.disabled = false;
         photoUrl = URL.createObjectURL(file);
         photoImage.src = photoUrl;
         photoPreview.hidden = false;
-        recognizePhoto();
+        detectedLanguage.textContent = "相片";
+        fileDetails.textContent = "相片翻譯使用第一種目標語言；每張最低計算 50,000 字元。";
+        setStatus("相片已選擇，請按翻譯。", "idle");
+      }
+
+      async function preparePhoto(file) {
+        if (["image/png", "image/jpeg"].includes(file.type) && file.size <= 3 * 1024 * 1024) {
+          const extension = file.type === "image/png" ? "png" : "jpg";
+          return new File([file], `photo.${extension}`, { type: file.type });
+        }
+        const image = new Image();
+        image.src = photoUrl;
+        await image.decode().catch(() => { throw new Error("無法讀取相片，請嘗試 JPG 或 PNG。") });
+        let scale = Math.min(1, 3000 / Math.max(image.naturalWidth, image.naturalHeight));
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          context.fillStyle = "white";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+          if (blob && blob.size <= 3 * 1024 * 1024) return new File([blob], "photo.jpg", { type: "image/jpeg" });
+          scale *= 0.75;
+        }
+        throw new Error("相片過大，請選擇較小的相片。");
       }
 
       function loadOcr() {
@@ -1318,6 +1366,10 @@
         clearTimeout(debounceTimer);
         cancelTranslation();
         clearOutputs();
+        if (selectedPhoto && photoTranslation) {
+          setStatus("相片已選擇，請按翻譯。", "idle");
+          return;
+        }
         if (sourceFile.files.length) {
           setStatus("已更改目標語言，請按翻譯。", "idle");
           return;
@@ -1330,9 +1382,8 @@
         }
       }
 
-      async function translateDocument() {
-        const file = sourceFile.files[0];
-        if (!file || file.size > 10 * 1024 * 1024 || !file.size) {
+      async function translateDocument(source, isPhoto = false) {
+        if (!source || source.size > (isPhoto ? 20 : 10) * 1024 * 1024 || !source.size) {
           setStatus("請選擇不超過 10 MB 的文件。", "error");
           return;
         }
@@ -1341,10 +1392,12 @@
         const sequence = ++requestSequence;
         activeController = new AbortController();
         const signal = activeController.signal;
-        const selectedTargets = [targetOne.value, targetTwo.value];
+        const selectedTargets = isPhoto ? [targetOne.value] : [targetOne.value, targetTwo.value];
         translateButton.disabled = true;
         setStatus("正在檢查文件翻譯語言…", "busy");
         try {
+          const file = isPhoto ? await preparePhoto(source) : source;
+          if (sequence !== requestSequence) return;
           const languages = await fetchJson("/languages?resource=translate_document", { signal });
           const supported = new Set((languages.languages || []).map((language) => language.code));
           const targets = [...new Set(selectedTargets)].filter((target) => supported.has(target));
@@ -1378,7 +1431,8 @@
               }
               const blob = await response.blob();
               if (sequence !== requestSequence) return;
-              const url = URL.createObjectURL(blob);
+              const resultBlob = isPhoto ? new Blob([blob], { type: file.type }) : blob;
+              const url = URL.createObjectURL(resultBlob);
               documentUrls.push(url);
               const text = /\.txt$/i.test(file.name) ? await blob.text() : "";
               selectedTargets.forEach((target, index) => {
@@ -1392,7 +1446,13 @@
                 translatedSegments[index] = text ? text.split(/\r?\n+/).filter(Boolean) : [];
               });
               renderOutput();
-              if (!outputText.value) outputText.placeholder = "文件已翻譯，可下載查看。";
+              if (isPhoto) {
+                outputImage.src = url;
+                await outputImage.decode();
+                if (sequence !== requestSequence) return;
+                outputImage.hidden = false;
+                outputText.hidden = true;
+              } else if (!outputText.value) outputText.placeholder = "文件已翻譯，可下載查看。";
               updateOutputState();
             } catch (error) {
               if (error.name === "AbortError") throw error;
@@ -1400,7 +1460,7 @@
             }
           }));
           if (sequence !== requestSequence) return;
-          setStatus(failures.length ? failures.join("；") : "文件翻譯完成", failures.length ? "error" : "success");
+          setStatus(failures.length ? failures.join("；") : isPhoto ? "相片翻譯完成" : "文件翻譯完成", failures.length ? "error" : "success");
           refreshUsage();
         } catch (error) {
           if (error.name !== "AbortError" && sequence === requestSequence) setStatus(error.message || localizeError(error), "error");
@@ -1689,6 +1749,9 @@
           link.removeAttribute("href");
         }
         translatedSegments = [[], []];
+        outputImage.hidden = true;
+        outputImage.removeAttribute("src");
+        outputText.hidden = false;
         outputText.value = "";
         outputText.placeholder = "譯文";
         updateOutputState();

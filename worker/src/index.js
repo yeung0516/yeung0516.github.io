@@ -2,7 +2,7 @@ const DEEPL_FREE_ORIGIN = "https://api-free.deepl.com";
 const MAX_TEXT_LENGTH = 5000;
 const MAX_TARGETS = 2;
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_EXTENSIONS = new Set(["pdf", "doc", "docx", "pptx", "xlsx", "xlsm", "txt", "html", "htm", "xlf", "xliff", "srt", "odt", "rtf"]);
+const DOCUMENT_EXTENSIONS = new Set(["pdf", "doc", "docx", "pptx", "xlsx", "xlsm", "txt", "html", "htm", "xlf", "xliff", "srt", "odt", "rtf", "png", "jpg", "jpeg"]);
 const RETRY_DELAYS_MS = [300, 900];
 
 export default {
@@ -189,7 +189,7 @@ async function uploadDocument(request, env, origin) {
   const file = form.get("file");
   const targets = [...new Set(form.getAll("targets"))];
   const extension = typeof file?.name === "string" ? file.name.split(".").pop().toLowerCase() : "";
-  const fileLimit = extension === "txt" ? 1024 * 1024 : ["html", "htm"].includes(extension) ? 5 * 1024 * 1024 : extension === "srt" ? 150 * 1024 : MAX_DOCUMENT_BYTES;
+  const fileLimit = extension === "txt" ? 1024 * 1024 : ["html", "htm"].includes(extension) ? 5 * 1024 * 1024 : extension === "srt" ? 150 * 1024 : ["png", "jpg", "jpeg"].includes(extension) ? 3 * 1024 * 1024 : MAX_DOCUMENT_BYTES;
   if (!(file instanceof Blob) || !file.size || file.size > fileLimit || !DOCUMENT_EXTENSIONS.has(extension)) {
     throw new ApiError(400, "Unsupported or oversized document.", "invalid_document");
   }

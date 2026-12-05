@@ -5,7 +5,7 @@ A collection of interactive web applications hosted on GitHub Pages.
 ## Pages
 
 ### 🌐 [LingoShift DeepL Translator](Translate.html)
-Responsive photo-first translator with camera capture, photo-library selection, on-device OCR, a combined Cantonese/English subtitle-style result, document downloads, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
+Responsive photo-first translator with camera capture, photo-library selection, translated image previews, optional on-device OCR, a combined Cantonese/English subtitle-style text result, document downloads, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
 
 ### 🚌 [Shuttle Bus Schedule](index.html)
 Real-time shuttle bus timetable dashboard for Villa Concerto ↔ Sunshine City (Ma On Shan) / New Town Plaza (Sha Tin). Features live countdown timers, next-bus tracking, in-transit status, bilingual interface (Chinese/English), day-type auto-detection (weekday/weekend), and font-size accessibility control. Schedule data is loaded from `shuttle_bus_schedule.json`.
@@ -120,7 +120,8 @@ For shared request throttling, create a Cloudflare KV namespace with `npx wrangl
 
 - The browser calls only the Cloudflare Worker. The Worker calls `api-free.deepl.com` using `Authorization: DeepL-Auth-Key ...`.
 - Source language is auto-detected because the proxy intentionally omits `source_lang`.
-- Photos are processed locally with Tesseract.js; its code and selected language models are downloaded from a CDN. Only the recognized, editable text is sent to DeepL. The camera requires HTTPS and browser permission; iPhone camera-roll selection is also supported. OCR quality depends on the image and selected recognition language.
+- Photo translation sends the image to DeepL as a document using the first selected target language and displays the returned image. Each translated image is billed at a minimum of 50,000 characters; uploads over DeepL's 3 MB limit are converted and compressed in the browser. The camera requires HTTPS and permission.
+- Optional photo text recognition uses Tesseract.js locally; its code and selected language models are downloaded from a CDN. Only the recognized text is sent to DeepL in text mode. OCR quality depends on the image and selected recognition language.
 - Text is translated in up to 50 source-line segments per request and shown as paired language lines. The updated Worker must be deployed before publishing the page so it returns aligned segments.
 - The first default is DeepL `YUE` (廣東話), followed by `EN-US`. `ZH-HANT` remains available as 繁體中文（香港）.
 - Document uploads use `/document`, `/document/status`, and `/document/result` on the Worker. Deploy the updated Worker with `npm run deploy` from `worker/` before publishing the updated page. Existing `DEEPL_API_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`, and `ALLOWED_ORIGIN` settings remain in use; no new binding is required.

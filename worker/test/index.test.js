@@ -348,6 +348,27 @@ test("enforces format-specific limits before calling DeepL", async () => {
   assert.equal(fetchCount, 0);
 });
 
+test("accepts PNG image uploads and rejects images above DeepL's 3 MB limit", async () => {
+  let fetchCount = 0;
+  globalThis.fetch = async (_url, init) => {
+    fetchCount += 1;
+    assert.equal(init.body.get("file").name, "photo.png");
+    assert.equal(init.body.get("target_lang"), "YUE");
+    return deepLResponse({ document_id: "PHOTO123", document_key: "KEY123" });
+  };
+  const valid = new FormData();
+  valid.append("file", new Blob(["image"], { type: "image/png" }), "photo.png");
+  valid.append("targets", "YUE");
+  const result = await worker.fetch(request("/document", { method: "POST", body: valid }), environment(), {});
+  assert.equal((await result.json()).jobs[0].target, "YUE");
+  const oversized = new FormData();
+  oversized.append("file", new Blob([new Uint8Array(3 * 1024 * 1024 + 1)], { type: "image/png" }), "photo.png");
+  oversized.append("targets", "YUE");
+  const rejected = await worker.fetch(request("/document", { method: "POST", body: oversized }), environment(), {});
+  assert.equal((await rejected.json()).code, "invalid_document");
+  assert.equal(fetchCount, 1);
+});
+
 test("does not retry a document upload after an upstream failure", async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => { fetchCount += 1; return deepLResponse({ message: "Unavailable" }, { status: 503 }); };
