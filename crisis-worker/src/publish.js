@@ -1,7 +1,7 @@
 import {
   FACTOR_META,
   alignForward,
-  chooseLongest,
+  mergeSeries,
   composite,
   correlation,
   freshestPoint,
@@ -30,7 +30,7 @@ import {
   scoreMarginGrowth,
 } from "./scoring.js";
 import { averageScores } from "./sentiment.js";
-import { readDoc, readLatest, readMeta } from "./store.js";
+import { readDoc, readDocs, readLatest, readMeta } from "./store.js";
 
 const NOTES = [
   "綜合分數只計算目前有讀數的因子，並按它們的權重重新正規化。缺失不是 0 分。",
@@ -268,41 +268,55 @@ function ok(value, asOf, source, valueLabel, score, details = {}) {
   };
 }
 
-export function socialReading(social) {
-  if (!social) return null;
-  const parts = [];
-  if (Number.isFinite(social.stocktwitsScore)) parts.push({ name: "StockTwits", score: social.stocktwitsScore });
-  if (Number.isFinite(social.redditScore)) parts.push({ name: "Reddit", score: social.redditScore });
-  if (Number.isFinite(social.newsScore)) parts.push({ name: "Finnhub headlines", score: social.newsScore });
-  const score = averageScores(parts.map((part) => part.score));
-  if (score == null) return null;
-  const asOf = [social.stocktwitsAsOf, social.redditAsOf, social.newsAsOf].filter(Boolean).sort().at(-1) || null;
-  return ok(score, asOf, parts.map((part) => part.name).join(" + "), `${Math.round(score)} 熊市占比`, score, social);
+function includeComponent(score, asOf, nowIso, maxAgeDays) {
+  if (!Number.isFinite(score)) return false;
+  if (!nowIso) return true;
+  if (!asOf) return false;
+  return ageDays(asOf, nowIso) <= maxAgeDays;
 }
 
-export function flowReading(flows, series) {
+export function socialReading(social, nowIso = null) {
+  if (!social) return null;
   const parts = [];
-  const mutual = flowStress(series.BOGZ1FA653064100Q);
-  const etf = flowStress(series.BOGZ1FU533064105Q);
-  const margin = historicalPercentile(series.BOGZ1FL663067003Q);
-  if (mutual != null) parts.push({ name: "FRED mutual-fund equity flows", score: mutual });
-  if (etf != null) parts.push({ name: "FRED ETF equity flows", score: etf });
-  if (Number.isFinite(flows?.insiderScore)) parts.push({ name: "FMP insider trades", score: flows.insiderScore });
-  if (Number.isFinite(flows?.finnhubScore)) parts.push({ name: "Finnhub insider MSPR", score: flows.finnhubScore });
-  const marginYoy = yoyPercent(series.BOGZ1FL663067003Q);
-  const marginScore = marginYoy == null ? null : scoreMarginGrowth(marginYoy);
-  if (marginScore != null) parts.push({ name: "FRED margin-loan growth", score: marginScore });
-  const fundScores = [mutual, etf].filter((score) => score != null);
-  const positioning = [flows?.insiderScore, flows?.finnhubScore, marginScore].filter((score) => Number.isFinite(score));
+  const consider = (name, score, asOf) => {
+    if (!includeComponent(score, asOf, nowIso, 3)) return;
+    parts.push({ name, score, asOf });
+  };
+  consider("StockTwits", social.stocktwitsScore, social.stocktwitsAsOf);
+  consider("Reddit", social.redditScore, social.redditAsOf);
+  consider("Finnhub headlines", social.newsScore, social.newsAsOf);
+  const score = averageScores(parts.map((part) => part.score));
+  if (score == null) return null;
+  const asOf = parts.map((part) => part.asOf).filter(Boolean).sort().at(-1) || null;
+  return ok(score, asOf, parts.map((part) => part.name).join(" + "), `${Math.round(score)} 熊市占比`, score, { parts });
+}
+
+export function flowReading(flows, series, nowIso = null) {
+  const parts = [];
+  const consider = (name, score, asOf, maxAgeDays, group) => {
+    if (!includeComponent(score, asOf, nowIso, maxAgeDays)) return;
+    parts.push({ name, score, asOf, group });
+  };
+  const mutualPoints = series?.BOGZ1FA653064100Q;
+  const etfPoints = series?.BOGZ1FU533064105Q;
+  const marginPoints = series?.BOGZ1FL663067003Q;
+  const marginYoy = yoyPercent(marginPoints);
+  consider("FRED mutual-fund equity flows", flowStress(mutualPoints), lastPoint(mutualPoints)?.[0], 200, "fund");
+  consider("FRED ETF equity flows", flowStress(etfPoints), lastPoint(etfPoints)?.[0], 200, "fund");
+  consider("FMP insider trades", flows?.insiderScore, flows?.insiderAsOf, 14, "position");
+  consider("Finnhub insider MSPR", flows?.finnhubScore, flows?.finnhubAsOf, 45, "position");
+  consider("FRED margin-loan growth", marginYoy == null ? null : scoreMarginGrowth(marginYoy), lastPoint(marginPoints)?.[0], 200, "position");
+  const fundScores = parts.filter((part) => part.group === "fund").map((part) => part.score);
+  const positionScores = parts.filter((part) => part.group === "position").map((part) => part.score);
   const scores = [];
   if (fundScores.length) scores.push(fundScores.reduce((sum, score) => sum + score, 0) / fundScores.length);
-  if (positioning.length) scores.push(positioning.reduce((sum, score) => sum + score, 0) / positioning.length);
+  if (positionScores.length) scores.push(positionScores.reduce((sum, score) => sum + score, 0) / positionScores.length);
   const score = averageScores(scores);
   if (score == null) return null;
-  const asOf = [lastPoint(series.BOGZ1FA653064100Q)?.[0], lastPoint(series.BOGZ1FU533064105Q)?.[0], flows?.asOf].filter(Boolean).sort().at(-1);
+  const asOf = parts.map((part) => part.asOf).filter(Boolean).sort().at(-1) || null;
   return ok(score, asOf, parts.map((part) => part.name).join("; "), `${Math.round(score)}`, score, {
     parts,
-    marginPercentile: margin,
+    marginPercentile: historicalPercentile(marginPoints),
     marginYoy,
     marginSource: "FRED BOGZ1FL663067003Q",
   });
@@ -332,8 +346,8 @@ export function deriveLatest(stored, nowIso) {
   const context = {
     ...stored,
     series,
-    socialReading: socialReading(stored.social),
-    flowReading: flowReading(stored.flows, series),
+    socialReading: socialReading(stored.social, nowIso),
+    flowReading: flowReading(stored.flows, series, nowIso),
     trendsReading: trendsReading(stored.trends),
   };
   const factors = {};
@@ -462,10 +476,9 @@ export async function loadStored(db) {
     "sources",
     "chart",
   ];
-  const entries = await Promise.all(ids.map(async (id) => [id, await readDoc(db, id)]));
-  const docs = Object.fromEntries(entries);
+  const docs = await readDocs(db, ids);
   const series = {};
-  for (const [id, value] of entries) {
+  for (const [id, value] of Object.entries(docs)) {
     if (id.startsWith("series:")) series[id.slice(7)] = value || [];
   }
   return {
@@ -485,7 +498,7 @@ export async function loadStored(db) {
 }
 
 export function chartInputs(stored) {
-  const vix = chooseLongest([stored.series.VIXCLS, stored.series.VIX_YAHOO, stored.series.VIX_CNN]);
+  const vix = mergeSeries([stored.series.VIXCLS, stored.series.VIX_YAHOO, stored.series.VIX_CNN]);
   return {
     bars: stored.bars,
     tlt: stored.tlt,

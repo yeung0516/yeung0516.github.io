@@ -26,10 +26,8 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://yeung0516.github.io"
   },
-  // Placeholder IDs. Replace them after creating the resources:
-  //   npx wrangler kv namespace create SNAPSHOT
-  //   npx wrangler d1 create crisis-indicator
-  // Then apply migrations:
+  // SNAPSHOT KV namespace and the crisis-indicator D1 database.
+  // Apply a new migration with:
   //   npx wrangler d1 migrations apply crisis-indicator --remote
   "kv_namespaces": [
     {

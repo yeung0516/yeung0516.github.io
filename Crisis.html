@@ -161,9 +161,27 @@
 const WORKER = "https://crisis-indicator.yeunghy0516.workers.dev";
 const CACHE_KEY = "crisisSnapshotV1";
 const RANGE_KEY = "crisisRangeV1";
+const SNAPSHOT_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 let snapshot = null;
 let chart = null;
-let rangeDays = Number(localStorage.getItem(RANGE_KEY) || 365);
+let rangeDays = 365;
+
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch (error) { return null; }
+}
+
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch (error) { /* quota or private mode */ }
+}
+
+function storageJson(key) {
+  const raw = storageGet(key);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (error) { return null; }
+}
+
+const savedRange = Number(storageGet(RANGE_KEY));
+if (savedRange > 0) rangeDays = savedRange;
 
 function apiBase() {
   const override = new URLSearchParams(location.search).get("api");
@@ -206,11 +224,19 @@ function pointsFor(days) {
   return older.concat(recent);
 }
 
+function clearChart() {
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+}
+
 function renderChart() {
   const note = document.getElementById("chartNote");
   const points = pointsFor(rangeDays);
   note.textContent = snapshot?.chart?.note || "";
   if (!points.length || typeof Chart === "undefined") {
+    clearChart();
     note.textContent = points.length
       ? "圖表元件未載入。下面的因子卡仍然使用同一份快照。"
       : (snapshot?.chart?.note || "這段期間沒有可繪製的價格。");
@@ -218,7 +244,8 @@ function renderChart() {
   }
   const prices = points.map((point) => ({ x: Date.parse(point.date), y: point.close }));
   const scores = points.filter((point) => Number.isFinite(point.score)).map((point) => ({ x: Date.parse(point.date), y: point.score }));
-  if (chart) chart.destroy();
+  clearChart();
+  try {
   chart = new Chart(document.getElementById("chart"), {
     type: "line",
     data: {
@@ -239,6 +266,10 @@ function renderChart() {
       }
     }
   });
+  } catch (error) {
+    clearChart();
+    note.textContent = "圖表無法繪製。因子卡仍然使用同一份快照。";
+  }
 }
 
 function card(factor) {
@@ -338,11 +369,35 @@ function renderMeta() {
   document.getElementById("snapshotMeta").textContent = `快照時間（香港）：${when}。圖上的指數只使用當時已有的歷史序列，所以可以和頁首的綜合分數不同。`;
 }
 
+function snapshotAgeMs(data) {
+  const time = Date.parse(data?.generatedAt || "");
+  return Number.isFinite(time) ? Date.now() - time : Infinity;
+}
+
+function presentSnapshot(data) {
+  if (snapshotAgeMs(data) <= SNAPSHOT_MAX_AGE_MS) return { data, overdue: false };
+  return {
+    overdue: true,
+    data: {
+      ...data,
+      composite: { score: null, label: "unavailable", coverage: 0, labelZh: "快照已過期" },
+      factors: (data.factors || []).map((factor) => factor.status === "ok" ? {
+        ...factor,
+        status: "stale",
+        reason: "共用快照已超過 36 小時未更新，這項讀數暫停計入目前壓力。",
+      } : factor),
+    },
+  };
+}
+
 function render(data, message, kind) {
   snapshot = data;
   setScore(data.composite);
   renderMeta();
-  renderChart();
+  try { renderChart(); } catch (error) {
+    clearChart();
+    document.getElementById("chartNote").textContent = "圖表無法繪製。因子卡仍然使用同一份快照。";
+  }
   renderFactors();
   renderProviders();
   renderMethods();
@@ -357,17 +412,25 @@ async function loadSnapshot() {
     if (!response.ok) throw new Error(`快照 HTTP ${response.status}`);
     const data = await response.json();
     if (!data || !Array.isArray(data.factors)) throw new Error("快照格式不完整");
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    storageSet(CACHE_KEY, JSON.stringify(data));
+    const view = presentSnapshot(data);
+    if (view.overdue) {
+      render(view.data, "共用快照已超過 36 小時未更新，舊分數不再顯示為目前壓力。", "error");
+      return;
+    }
     const coverage = data.composite && Number.isFinite(data.composite.coverage) ? data.composite.coverage : 0;
     const kind = coverage && coverage < 0.5 ? "stale" : "ok";
     const message = data.composite && data.composite.score == null
       ? "快照已讀取。已成功的因子還不足以計算綜合分數。"
       : "已讀取共用快照。重新整理只會再次讀取這份 JSON。";
-    render(data, message, kind);
+    render(view.data, message, kind);
   } catch (error) {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      render(JSON.parse(cached), "無法連接 Worker，正在顯示這個瀏覽器上次成功取得的快照。", "stale");
+    const cached = storageJson(CACHE_KEY);
+    if (cached && Array.isArray(cached.factors)) {
+      const view = presentSnapshot(cached);
+      render(view.data, view.overdue
+        ? "無法連接 Worker，瀏覽器裡的快照也已超過 36 小時。"
+        : "無法連接 Worker，正在顯示這個瀏覽器上次成功取得的快照。", view.overdue ? "error" : "stale");
     } else {
       banner("error", `無法讀取快照：${error.name === "AbortError" ? "逾時" : error.message}`);
     }
@@ -380,11 +443,15 @@ document.getElementById("ranges").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-days]");
   if (!button) return;
   rangeDays = Number(button.dataset.days);
-  localStorage.setItem(RANGE_KEY, String(rangeDays));
+  storageSet(RANGE_KEY, String(rangeDays));
   for (const item of document.querySelectorAll("#ranges button[data-days]")) {
     item.setAttribute("aria-pressed", item === button ? "true" : "false");
   }
-  if (snapshot) renderChart();
+  if (snapshot) {
+    try { renderChart(); } catch (error) {
+      clearChart();
+    }
+  }
 });
 document.getElementById("reload").addEventListener("click", loadSnapshot);
 for (const item of document.querySelectorAll("#ranges button[data-days]")) {

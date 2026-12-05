@@ -11,8 +11,9 @@ The page also accepts `?api=` for a same-machine test, and uses its own origin w
 ## What runs where
 
 - Cron `17 * * * *` (one of the five cron triggers allowed on the free account) wakes the Worker hourly.
-- Each wake performs at most one upstream task, then republishes the snapshot. Tasks wait for their own interval: market prices and sector breadth every 6 hours, CNN every 12 hours, FRED series every 12 hours, social reads every 6 hours, Massive funding daily, FMP and Finnhub every 12 hours, SerpAPI and Shiller weekly.
-- A manual refresh is `POST /admin/refresh` with `Authorization: Bearer $REFRESH_TOKEN`. It is not linked from the page. It still obeys the shared budgets.
+- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every hourly slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly.
+- Cron and manual refresh share one short D1 lease, so they cannot overwrite each other's cursor or spend the same budget slot twice.
+- A manual refresh is `POST /admin/refresh` with `Authorization: Bearer $REFRESH_TOKEN`. It is not linked from the page. It runs one task and still obeys the shared budgets.
 - `GET /admin/usage` with the same token returns recent budget counters. It is not public.
 - `GET /stats` and `GET /health` allow only `https://yeung0516.github.io`.
 
@@ -37,7 +38,7 @@ Until a secret is present, that provider is skipped and its factors stay unavail
 
 ## Bindings
 
-`wrangler.jsonc` contains placeholder IDs so the repository can be reviewed before the namespaces exist.
+`wrangler.jsonc` points at the existing `SNAPSHOT` KV namespace and `crisis-indicator` D1 database.
 
 ```bash
 npx wrangler kv namespace create SNAPSHOT

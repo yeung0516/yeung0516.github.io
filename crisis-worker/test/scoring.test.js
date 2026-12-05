@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   FACTOR_META,
   WEIGHTS,
+  mergeSeries,
   composite,
   flowStress,
   historicalPercentile,
@@ -23,7 +24,7 @@ import {
   scoreYieldCurve,
   weightSum,
 } from "../src/scoring.js";
-import { buildChart, deriveLatest, flowReading } from "../src/publish.js";
+import { buildChart, deriveLatest, flowReading, socialReading } from "../src/publish.js";
 
 test("weights are unique, positive, and sum to 1", () => {
   assert.equal(weightSum(), 1);
@@ -128,9 +129,44 @@ test("current readings use the freshest VIX and exclude a fake CAPE", () => {
 });
 
 test("fund-flow score can stand on insider selling when FRED flows are absent", () => {
-  const reading = flowReading({ insiderScore: 80, asOf: "2026-12-04" }, {});
+  const reading = flowReading({ insiderScore: 80, insiderAsOf: "2026-12-04" }, {}, "2026-12-05T00:00:00.000Z");
   assert.equal(reading.score, 80);
+  assert.equal(reading.asOf, "2026-12-04");
   assert.match(reading.source, /FMP insider/);
+});
+
+test("expired social and flow components are left out before averaging", () => {
+  const social = socialReading({
+    stocktwitsScore: 10,
+    stocktwitsAsOf: "2026-12-05",
+    redditScore: 90,
+    redditAsOf: "2026-11-01",
+  }, "2026-12-05T00:00:00.000Z");
+  assert.equal(social.score, 10);
+  assert.equal(social.asOf, "2026-12-05");
+
+  const margin = [
+    ["2024-09-01", 80],
+    ["2025-03-01", 90],
+    ["2025-09-01", 100],
+    ["2026-03-01", 120],
+    ["2026-09-01", 180],
+  ];
+  const flows = flowReading({
+    insiderScore: 90,
+    insiderAsOf: "2026-01-01",
+  }, { BOGZ1FL663067003Q: margin }, "2026-12-05T00:00:00.000Z");
+  assert.equal(flows.asOf, margin.at(-1)[0]);
+  assert.equal(flows.details.parts.some((part) => part.name.includes("insider")), false);
+});
+
+test("VIX history keeps a newer fallback after a longer FRED series", () => {
+  const merged = mergeSeries([
+    [["2026-12-01", 18], ["2026-12-02", 19]],
+    [["2026-12-02", 30], ["2026-12-04", 28]],
+    [["2026-12-03", 40]],
+  ]);
+  assert.deepEqual(merged.map((point) => point[1]), [18, 19, 40, 28]);
 });
 
 function iso(index) {

@@ -30,7 +30,7 @@ import {
   yahooHistoryUrl,
   yahooSparkUrl,
 } from "./sources.js";
-import { readDoc, readMeta, saveLatest, saveMeta, writeDoc, mergeBars, mergePoints } from "./store.js";
+import { acquireLease, readDoc, readMeta, releaseLease, saveLatest, saveMeta, writeDoc, mergeBars, mergePoints } from "./store.js";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -58,24 +58,27 @@ function noteMissing(meta, name, secret, now) {
 }
 
 function listDue(meta, env, now, force) {
-  const plans = [];
+  const peers = [];
   const consider = (plan) => {
     if (plan.secret && !env[plan.secret]) {
       noteMissing(meta, plan.name, plan.secret, now);
       return;
     }
     if (!due(meta, plan.name, now, force)) return;
-    plans.push(plan);
+    peers.push(plan);
   };
 
   consider({ name: "yahoo-market", provider: "yahoo" });
+  if (!meta.history?.done && due(meta, "yahoo-history", now, force)) {
+    peers.push({ name: "yahoo-history", provider: "yahoo" });
+  }
   consider({ name: "yahoo-breadth", provider: "yahoo" });
   consider({ name: "cnn", provider: "cnn" });
   consider({ name: "stocktwits", provider: "stocktwits" });
   consider({ name: "reddit", provider: "reddit" });
   if (env.FRED_API_KEY) {
     const series = nextFred(meta, now, force);
-    if (series) plans.push({ name: "fred", provider: "fred", series });
+    if (series) peers.push({ name: "fred", provider: "fred", series });
   } else {
     noteMissing(meta, "fred", "FRED_API_KEY", now);
   }
@@ -84,9 +87,16 @@ function listDue(meta, env, now, force) {
   consider({ name: "finnhub", provider: "finnhub", secret: "FINNHUB_API_KEY" });
   consider({ name: "serpapi", provider: "serpapi", secret: "SERPAPI_API_KEY" });
   consider({ name: "shiller", provider: "shiller" });
+
+  const plans = [];
+  // A price fetch only becomes a chart on the following wake. Rebuilding
+  // before the next upstream call keeps FRED from leaving that chart empty.
   if (meta.dirtyChart) plans.push({ name: "rebuild-chart" });
-  if (!meta.history?.done && due(meta, "yahoo-history", now, force)) {
-    plans.push({ name: "yahoo-history", provider: "yahoo" });
+  if (peers.length) {
+    const start = (meta.fairCursor || 0) % peers.length;
+    for (let index = 0; index < peers.length; index += 1) {
+      plans.push(peers[(start + index) % peers.length]);
+    }
   }
   return plans;
 }
@@ -117,6 +127,16 @@ async function getJson(fetchImpl, url, label, headers) {
 
 export async function runOne(env, { force = false, now = new Date(), fetchImpl = globalThis.fetch } = {}) {
   const nowIso = now.toISOString();
+  const lease = await acquireLease(env.DB, nowIso);
+  if (!lease) return { task: "busy", status: "skipped" };
+  try {
+    return await runOneLocked(env, { force, now, nowIso, fetchImpl });
+  } finally {
+    await releaseLease(env.DB, lease, new Date().toISOString());
+  }
+}
+
+async function runOneLocked(env, { force, now, nowIso, fetchImpl }) {
   const meta = await readMeta(env.DB);
   const plans = listDue(meta, env, now, force);
   let outcome = { task: "idle", status: "idle", changed: false };
@@ -141,6 +161,7 @@ export async function runOne(env, { force = false, now = new Date(), fetchImpl =
       });
       outcome = { task: plan.name, status: "error", changed: false, error: redactSecrets(error.message) };
     }
+    if (outcome.task !== "rebuild-chart") meta.fairCursor = (meta.fairCursor || 0) + 1;
     break;
   }
 
@@ -160,14 +181,10 @@ export async function runOne(env, { force = false, now = new Date(), fetchImpl =
 }
 
 export async function runRefresh(env, options = {}) {
-  const maxSteps = options.maxSteps ?? 1;
-  const steps = [];
-  for (let step = 0; step < maxSteps; step += 1) {
-    const outcome = await runOne(env, { ...options, force: step === 0 && Boolean(options.force) });
-    steps.push(outcome);
-    if (outcome.task === "idle") break;
-  }
-  return steps;
+  // One task per invocation. A four-step refresh reloads every D1 document
+  // often enough to pass the free-plan cap of 50 queries.
+  const outcome = await runOne(env, { ...options, force: Boolean(options.force) });
+  return [outcome];
 }
 
 async function execute(plan, ctx) {
@@ -271,8 +288,9 @@ async function taskStocktwits(plan, ctx) {
   social.bull = counts.bull;
   social.bear = counts.bear;
   social.unlabeled = counts.unlabeled;
-  social.stocktwitsScore = scoreStocktwits(counts);
-  social.stocktwitsAsOf = ctx.nowIso.slice(0, 10);
+  const scored = scoreStocktwits(counts);
+  social.stocktwitsScore = scored;
+  if (scored != null) social.stocktwitsAsOf = ctx.nowIso.slice(0, 10);
   await writeDoc(ctx.env.DB, "social", social, ctx.nowIso);
   mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 6 * HOUR });
   return { status: "ok", changed: true };
@@ -293,7 +311,7 @@ async function taskReddit(plan, ctx) {
   const social = (await readDoc(ctx.env.DB, "social")) || {};
   social.redditScore = scored?.score ?? null;
   social.redditPosts = posts.length;
-  social.redditAsOf = ctx.nowIso.slice(0, 10);
+  if (scored?.score != null) social.redditAsOf = ctx.nowIso.slice(0, 10);
   social.redditError = scored ? null : "Too few lexicon hits to score.";
   await writeDoc(ctx.env.DB, "social", social, ctx.nowIso);
   mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 6 * HOUR });
@@ -319,7 +337,7 @@ async function taskFred(plan, ctx) {
   if (["VIXCLS", "BAMLH0A0HYM2", "T10Y2Y"].includes(series.id)) ctx.meta.dirtyChart = true;
   const cursor = FRED_SERIES.findIndex((item) => item.id === series.id);
   ctx.meta.fredCursor = (cursor + 1) % FRED_SERIES.length;
-  mark(ctx.meta, `fred:${series.id}`, ctx.now, { ok: true, delay: 12 * HOUR });
+  mark(ctx.meta, `fred:${series.id}`, ctx.now, { ok: true, delay: 2 * DAY });
   mark(ctx.meta, "fred", ctx.now, { ok: true, delay: 0 });
   return { status: "ok", changed: true, detail: series.id };
 }
@@ -353,57 +371,65 @@ async function taskFmp(plan, ctx) {
   const trades = parseInsiderTrades(insider);
   if (trades.buys + trades.sells >= 5) {
     flows.insiderScore = clampScore((trades.sells / (trades.buys + trades.sells)) * 100);
+    flows.insiderAsOf = ctx.nowIso.slice(0, 10);
   } else {
     flows.insiderScore = null;
   }
   flows.insiderBuys = trades.buys;
   flows.insiderSells = trades.sells;
-  flows.asOf = ctx.nowIso.slice(0, 10);
   await writeDoc(ctx.env.DB, "flows", flows, ctx.nowIso);
 
   const sources = (await readDoc(ctx.env.DB, "sources")) || {};
-  await maybeFmpSeries(ctx, "ICSA", "initialClaims", "claimsSource", "FMP initialClaims", sources);
-  await maybeFmpSeries(ctx, "UMCSENT", "consumerSentiment", "consumerSource", "FMP consumerSentiment", sources);
-  await maybeFmpCurve(ctx, sources);
+  await refreshOneFmpFallback(ctx, sources);
   await writeDoc(ctx.env.DB, "sources", sources, ctx.nowIso);
   mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 12 * HOUR });
   return { status: "ok", changed: true };
 }
 
-async function maybeFmpSeries(ctx, seriesId, indicator, noteKey, label, sources) {
-  const existing = await readDoc(ctx.env.DB, `series:${seriesId}`);
-  if (existing?.length) return;
-  const gate = await tryConsume(ctx.env.DB, "fmp", ctx.now);
-  if (!gate.ok) return;
-  const from = "2014-01-01";
-  const json = await getJson(
-    ctx.fetchImpl,
-    `https://financialmodelingprep.com/stable/economic-indicators?name=${indicator}&from=${from}&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
-    label,
-    { Accept: "application/json" },
-  );
-  const points = parseEconomicIndicator(json);
-  if (!points.length) return;
-  await mergePoints(ctx.env.DB, `series:${seriesId}`, points, ctx.nowIso);
-  sources[noteKey] = label;
-}
-
-async function maybeFmpCurve(ctx, sources) {
-  const existing = await readDoc(ctx.env.DB, "series:T10Y2Y");
-  if (existing?.length) return;
-  const gate = await tryConsume(ctx.env.DB, "fmp", ctx.now);
-  if (!gate.ok) return;
-  const json = await getJson(
-    ctx.fetchImpl,
-    `https://financialmodelingprep.com/stable/treasury-rates?from=2016-01-01&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
-    "FMP treasury",
-    { Accept: "application/json" },
-  );
-  const points = parseTreasurySpreads(json);
-  if (!points.length) return;
-  await mergePoints(ctx.env.DB, "series:T10Y2Y", points, ctx.nowIso);
-  sources.curveSource = "FMP treasury-rates (10Y-2Y)";
-  ctx.meta.dirtyChart = true;
+async function refreshOneFmpFallback(ctx, sources) {
+  const slots = [
+    { kind: "series", id: "ICSA", indicator: "initialClaims", noteKey: "claimsSource", label: "FMP initialClaims" },
+    { kind: "series", id: "UMCSENT", indicator: "consumerSentiment", noteKey: "consumerSource", label: "FMP consumerSentiment" },
+    { kind: "curve", id: "T10Y2Y", noteKey: "curveSource", label: "FMP treasury-rates (10Y-2Y)" },
+  ];
+  const start = ctx.meta.fmpCursor || 0;
+  for (let offset = 0; offset < slots.length; offset += 1) {
+    const slot = slots[(start + offset) % slots.length];
+    const existing = (await readDoc(ctx.env.DB, `series:${slot.id}`)) || [];
+    const owner = sources[slot.noteKey] || "";
+    const fmpOwns = owner === slot.label;
+    const fredOwns = owner.startsWith("FRED");
+    if (fredOwns || (existing.length && !fmpOwns && owner)) continue;
+    if (existing.length && !fmpOwns && !owner) continue;
+    const gate = await tryConsume(ctx.env.DB, "fmp", ctx.now);
+    ctx.meta.fmpCursor = (start + offset + 1) % slots.length;
+    if (!gate.ok) return;
+    if (slot.kind === "curve") {
+      const json = await getJson(
+        ctx.fetchImpl,
+        `https://financialmodelingprep.com/stable/treasury-rates?from=2016-01-01&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
+        "FMP treasury",
+        { Accept: "application/json" },
+      );
+      const points = parseTreasurySpreads(json);
+      if (!points.length) return;
+      await mergePoints(ctx.env.DB, "series:T10Y2Y", points, ctx.nowIso);
+      sources.curveSource = slot.label;
+      ctx.meta.dirtyChart = true;
+      return;
+    }
+    const json = await getJson(
+      ctx.fetchImpl,
+      `https://financialmodelingprep.com/stable/economic-indicators?name=${slot.indicator}&from=2014-01-01&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
+      slot.label,
+      { Accept: "application/json" },
+    );
+    const points = parseEconomicIndicator(json);
+    if (!points.length) return;
+    await mergePoints(ctx.env.DB, `series:${slot.id}`, points, ctx.nowIso);
+    sources[slot.noteKey] = slot.label;
+    return;
+  }
 }
 
 async function taskFinnhub(plan, ctx) {
@@ -420,7 +446,7 @@ async function taskFinnhub(plan, ctx) {
   flows.finnhubScore = insider ? clampScore(Math.max(0, -insider.mspr)) : null;
   flows.finnhubMspr = insider?.mspr ?? null;
   flows.finnhubPeriod = insider ? `${insider.year}-${String(insider.month).padStart(2, "0")}` : null;
-  flows.asOf = ctx.nowIso.slice(0, 10);
+  if (flows.finnhubScore != null) flows.finnhubAsOf = ctx.nowIso.slice(0, 10);
   await writeDoc(ctx.env.DB, "flows", flows, ctx.nowIso);
 
   const gate = await tryConsume(ctx.env.DB, "finnhub", ctx.now);
@@ -434,7 +460,7 @@ async function taskFinnhub(plan, ctx) {
     const scored = scorePosts(parseFinnhubNews(news));
     const social = (await readDoc(ctx.env.DB, "social")) || {};
     social.newsScore = scored?.score ?? null;
-    social.newsAsOf = ctx.nowIso.slice(0, 10);
+    if (scored?.score != null) social.newsAsOf = ctx.nowIso.slice(0, 10);
     await writeDoc(ctx.env.DB, "social", social, ctx.nowIso);
   }
   ctx.meta.notes.finnhub = insider

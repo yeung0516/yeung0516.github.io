@@ -63,8 +63,12 @@ test("parsers keep the fields the score needs", () => {
   }), { bull: 1, bear: 1, unlabeled: 1, sampled: 3 });
 
   assert.deepEqual(parseFunding({
-    results: [{ date: "2026-12-04", effective_fed_funds_rate: 4, secured_overnight_financing_rate: 4.1, overnight_bank_funding_rate: 4.2 }],
-  })[0].sofr, 4.1);
+    results: [
+      { date: "2026-12-04", effective_fed_funds_rate: 4, secured_overnight_financing_rate: 4.1, overnight_bank_funding_rate: 4.2 },
+      { date: "2026-12-05", effective_fed_funds_rate: null, secured_overnight_financing_rate: "", overnight_bank_funding_rate: null },
+    ],
+  }).map((row) => row.date), ["2026-12-04"]);
+  assert.equal(parseCnn({ fear_and_greed: { score: null } }).fearGreed, null);
 
   assert.deepEqual(parseTreasurySpreads([{ date: "2026-12-04", year10: 4.2, year2: 4.6 }]), [["2026-12-04", -0.4]]);
   assert.deepEqual(parseInsiderTrades([

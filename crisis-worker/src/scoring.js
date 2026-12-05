@@ -201,6 +201,19 @@ export function chooseLongest(candidates) {
   return usable[0] || [];
 }
 
+// Earlier candidates win on a shared date. Later dates from a shorter
+// fallback stay in the series, so a fresh Yahoo VIX print is not dropped
+// just because FRED has a longer history.
+export function mergeSeries(candidates) {
+  const map = new Map();
+  for (const series of [...candidates].reverse()) {
+    for (const point of series || []) {
+      if (point?.[0] && Number.isFinite(point[1])) map.set(point[0], point);
+    }
+  }
+  return [...map.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
 export function freshestPoint(candidates) {
   let best = null;
   for (const series of candidates) {

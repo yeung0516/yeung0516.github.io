@@ -29,8 +29,8 @@ async function publicRead(request, env, url) {
   if (request.method !== "GET") return json({ message: "Method not allowed." }, 405, allowed);
 
   try {
-    if (url.pathname === "/stats") return snapshot(env, allowed);
-    if (url.pathname === "/health") return health(env, allowed);
+    if (url.pathname === "/stats") return await snapshot(env, allowed);
+    if (url.pathname === "/health") return await health(env, allowed);
     return json({ message: "Not found." }, 404, allowed);
   } catch (error) {
     console.error(JSON.stringify({ event: "crisis_http_error", message: redactSecrets(error.message) }));
@@ -43,7 +43,7 @@ async function admin(request, env, url) {
   if (!auth.ok) return json({ message: auth.message }, auth.status);
   try {
     if (url.pathname === "/admin/refresh" && request.method === "POST") {
-      const steps = await runRefresh(env, { maxSteps: 4, force: true });
+      const steps = await runRefresh(env, { force: true });
       return json({
         steps: steps.map((step) => ({
           task: step.task,
@@ -81,7 +81,14 @@ async function snapshot(env, origin) {
 
 async function health(env, origin) {
   const raw = env.SNAPSHOT ? await env.SNAPSHOT.get("snapshot-meta") : null;
-  const meta = raw ? JSON.parse(raw) : { pending: true, generatedAt: null, score: null };
+  let meta = { pending: true, generatedAt: null, score: null };
+  if (raw) {
+    try {
+      meta = JSON.parse(raw);
+    } catch {
+      meta = { pending: true, generatedAt: null, score: null };
+    }
+  }
   return json({ ok: true, pending: !raw, ...meta }, 200, origin);
 }
 
