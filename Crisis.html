@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="美股危機指標。所有訪客讀取同一份 Cloudflare 快照；瀏覽器不持有數據供應商金鑰。">
+<meta name="description" content="美股危機指標圖。左軸是標普 500，右軸是 0–100 的危機指數，分數越高代表壓力越大。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://crisis-indicator.yeunghy0516.workers.dev http://localhost:8787 http://127.0.0.1:8787; img-src 'self' data:; font-src 'self';">
 <title>美股危機指標</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◎</text></svg>">
@@ -81,20 +81,7 @@
   button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .chart-wrap { position: relative; height: 420px; }
   .chart-fallback { color: var(--muted); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
-  .card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
-  .card header, .card .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-  .card h3 { margin: 0; font-size: 1rem; }
-  .pill { font-size: 0.78rem; border-radius: 999px; padding: 2px 8px; background: #eef2f5; color: var(--muted); }
-  .pill.ok { background: #e7f6ee; color: var(--good); }
-  .pill.warning, .pill.stale { background: #fff4d8; color: var(--warn); }
-  .pill.crisis, .pill.unavailable, .pill.error { background: #fdecec; color: var(--bad); }
-  .value { margin: 8px 0 0; font-size: 1.8rem; font-variant-numeric: tabular-nums; }
-  .card p { margin: 8px 0 0; color: var(--muted); font-size: 0.92rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .method h3 { margin-bottom: 4px; }
-  .method .en { color: var(--muted); font-size: 0.88rem; }
+  .chart-fallback:empty, .meta:empty { display: none; }
   footer { color: var(--muted); font-size: 0.92rem; padding: 8px 0 40px; }
   @media (max-width: 700px) {
     .chart-wrap { height: 280px; }
@@ -110,7 +97,7 @@
   <div class="mast">
     <div>
       <h1>美股危機指標</h1>
-      <p class="lede">同一個 Cloudflare 快照供給所有訪客。瀏覽器只讀取這份 JSON，不呼叫數據供應商，也不保存金鑰。分數高代表壓力大，不是買賣指令。</p>
+      <p class="lede">左軸是標普 500，右軸是危機指數（0–100）。指數越高，壓力越大：30 以下為正常，30–60 為警示，60 或以上為危機。右軸按當時已有的數據繪製，可以和頁首的分數不同。</p>
     </div>
     <div class="score" id="scoreBox">
       <span>綜合危機指數</span>
@@ -120,9 +107,9 @@
   </div>
 </header>
 <main>
-  <div class="banner" id="statusBanner" role="status">正在讀取共用快照。</div>
+  <div class="banner" id="statusBanner" role="status">正在讀取危機指數。</div>
   <section class="panel">
-    <h2>標普 500 與可重建的危機指數</h2>
+    <h2>標普 500 與危機指數</h2>
     <div class="controls" id="ranges">
       <button type="button" data-days="30">1 個月</button>
       <button type="button" data-days="90">3 個月</button>
@@ -130,33 +117,19 @@
       <button type="button" data-days="365" aria-pressed="true">1 年</button>
       <button type="button" data-days="1825">5 年</button>
       <button type="button" data-days="3650">10 年</button>
-      <button type="button" id="reload">重新讀取快照</button>
+      <button type="button" id="reload">重新讀取</button>
     </div>
     <p class="meta" id="snapshotMeta"></p>
     <div class="chart-wrap">
       <canvas id="chart"></canvas>
     </div>
-    <p class="chart-fallback" id="chartNote"></p>
-  </section>
-  <section class="panel">
-    <h2>因子</h2>
-    <div class="grid" id="factors"></div>
-  </section>
-  <section class="panel">
-    <h2>數據來源狀態</h2>
-    <div id="providers"></div>
-  </section>
-  <section class="panel">
-    <h2>方法、權重與取捨</h2>
-    <div class="grid" id="methods"></div>
-    <div id="notes"></div>
+    <p class="chart-fallback" id="chartNote" hidden></p>
   </section>
 </main>
 <footer>
-  <p id="attribution"></p>
-  <p>本頁只供教育與資訊參考，不是投資建議。過往壓力讀數不代表將來回報。</p>
+  <p>This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p>
 </footer>
-<noscript><p>這個頁面需要 JavaScript 來讀取共用快照。</p></noscript>
+<noscript><p>需要 JavaScript 才能顯示危機指數圖。</p></noscript>
 <script>
 const WORKER = "https://crisis-indicator.yeunghy0516.workers.dev";
 const CACHE_KEY = "crisisSnapshotV1";
@@ -171,7 +144,7 @@ function storageGet(key) {
 }
 
 function storageSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (error) { /* quota or private mode */ }
+  try { localStorage.setItem(key, value); } catch (error) { /* private mode */ }
 }
 
 function storageJson(key) {
@@ -204,14 +177,26 @@ function setScore(composite) {
   score.textContent = value == null ? "—" : String(value);
   score.className = tone(composite && composite.label);
   const names = { normal: "正常", warning: "警示", crisis: "危機", unavailable: "資料不足" };
-  const coverage = composite && Number.isFinite(composite.coverage) ? Math.round(composite.coverage * 100) : 0;
-  label.textContent = value == null ? "資料不足" : `${names[composite.label] || composite.labelZh || ""} · 權重覆蓋 ${coverage}%`;
+  label.textContent = value == null ? "資料不足" : (names[composite.label] || composite.labelZh || "");
 }
 
 function banner(kind, message) {
   const node = document.getElementById("statusBanner");
+  if (!message) {
+    node.hidden = true;
+    node.textContent = "";
+    delete node.dataset.kind;
+    return;
+  }
+  node.hidden = false;
   node.dataset.kind = kind;
   node.textContent = message;
+}
+
+function showChartNote(message) {
+  const note = document.getElementById("chartNote");
+  note.hidden = !message;
+  note.textContent = message || "";
 }
 
 function pointsFor(days) {
@@ -232,16 +217,13 @@ function clearChart() {
 }
 
 function renderChart() {
-  const note = document.getElementById("chartNote");
   const points = pointsFor(rangeDays);
-  note.textContent = snapshot?.chart?.note || "";
   if (!points.length || typeof Chart === "undefined") {
     clearChart();
-    note.textContent = points.length
-      ? "圖表元件未載入。下面的因子卡仍然使用同一份快照。"
-      : (snapshot?.chart?.note || "這段期間沒有可繪製的價格。");
+    showChartNote(points.length ? "圖表暫時無法顯示。" : "這段期間沒有可繪製的數據。");
     return;
   }
+  showChartNote("");
   const prices = points.map((point) => ({ x: Date.parse(point.date), y: point.close }));
   const scores = points.filter((point) => Number.isFinite(point.score)).map((point) => ({ x: Date.parse(point.date), y: point.score }));
   clearChart();
@@ -251,7 +233,7 @@ function renderChart() {
     data: {
       datasets: [
         { label: "標普 500", data: prices, yAxisID: "y", borderColor: "#1d4e89", pointRadius: 0, tension: 0.15 },
-        { label: "可重建危機指數", data: scores, yAxisID: "y1", borderColor: "#9a6200", pointRadius: 0, tension: 0.15 }
+        { label: "危機指數", data: scores, yAxisID: "y1", borderColor: "#9a6200", pointRadius: 0, tension: 0.15 }
       ]
     },
     options: {
@@ -268,105 +250,15 @@ function renderChart() {
   });
   } catch (error) {
     clearChart();
-    note.textContent = "圖表無法繪製。因子卡仍然使用同一份快照。";
+    showChartNote("圖表暫時無法顯示。");
   }
-}
-
-function card(factor) {
-  const node = document.createElement("article");
-  node.className = "card";
-  const head = document.createElement("header");
-  const title = document.createElement("h3");
-  title.textContent = factor.name;
-  const pill = document.createElement("span");
-  pill.className = `pill ${factor.status === "ok" ? tone(factor.score < 30 ? "normal" : factor.score < 60 ? "warning" : "crisis") : factor.status}`;
-  pill.textContent = factor.status === "ok" ? (factor.score < 30 ? "正常" : factor.score < 60 ? "警示" : "危機") : ({ unavailable: "暫無", stale: "過期", error: "失敗" }[factor.status] || factor.status);
-  head.append(title, pill);
-  const value = document.createElement("p");
-  value.className = "value";
-  value.textContent = factor.status === "ok" && factor.score != null ? String(factor.score) : "—";
-  const detail = document.createElement("p");
-  detail.textContent = factor.status === "ok"
-    ? `${factor.valueLabel} · 截至 ${factor.asOf || "—"} · ${factor.source}`
-    : (factor.reason || "這個來源目前沒有可用讀數。");
-  const weight = document.createElement("p");
-  weight.textContent = `權重 ${(factor.weight * 100).toFixed(0)}% · ${factor.nameEN}`;
-  node.append(head, value, detail, weight);
-  return node;
-}
-
-function renderFactors() {
-  const grid = document.getElementById("factors");
-  grid.replaceChildren(...(snapshot.factors || []).map(card));
-}
-
-function renderProviders() {
-  const host = document.getElementById("providers");
-  const table = document.createElement("table");
-  const head = document.createElement("tr");
-  for (const label of ["來源", "狀態", "金鑰", "最近成功", "最近問題"]) {
-    const cell = document.createElement("th");
-    cell.textContent = label;
-    head.append(cell);
-  }
-  table.append(head);
-  for (const provider of snapshot.providers || []) {
-    const row = document.createElement("tr");
-    for (const value of [
-      provider.name,
-      provider.status,
-      provider.secret ? (provider.configured ? "已在 Worker 設定" : `未設定 ${provider.secret}`) : "不需要",
-      provider.lastSuccess ? provider.lastSuccess.slice(0, 16).replace("T", " ") : "—",
-      provider.lastError || "—"
-    ]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.append(cell);
-    }
-    table.append(row);
-  }
-  host.replaceChildren(table);
-}
-
-function renderMethods() {
-  const grid = document.getElementById("methods");
-  grid.replaceChildren(...(snapshot.factors || []).map((factor) => {
-    const node = document.createElement("article");
-    node.className = "card method";
-    const title = document.createElement("h3");
-    title.textContent = factor.name;
-    const en = document.createElement("p");
-    en.className = "en";
-    en.textContent = factor.nameEN;
-    const why = document.createElement("p");
-    why.textContent = factor.why;
-    const formula = document.createElement("p");
-    formula.textContent = factor.formula;
-    const cite = document.createElement("p");
-    cite.textContent = factor.citation;
-    node.append(title, en, why, formula, cite);
-    if (String(factor.sourceUrl || "").startsWith("https://")) {
-      const link = document.createElement("a");
-      link.href = factor.sourceUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "來源說明";
-      node.append(link);
-    }
-    return node;
-  }));
-  const notes = document.getElementById("notes");
-  notes.replaceChildren(...(snapshot.notes || []).map((note) => {
-    const p = document.createElement("p");
-    p.textContent = note;
-    return p;
-  }));
-  document.getElementById("attribution").textContent = snapshot.attribution || "";
 }
 
 function renderMeta() {
-  const when = snapshot.generatedAt ? new Date(snapshot.generatedAt).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }) : "尚未生成";
-  document.getElementById("snapshotMeta").textContent = `快照時間（香港）：${when}。圖上的指數只使用當時已有的歷史序列，所以可以和頁首的綜合分數不同。`;
+  const when = snapshot.generatedAt
+    ? new Date(snapshot.generatedAt).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" })
+    : "";
+  document.getElementById("snapshotMeta").textContent = when ? `截至（香港）：${when}` : "";
 }
 
 function snapshotAgeMs(data) {
@@ -380,11 +272,10 @@ function presentSnapshot(data) {
     overdue: true,
     data: {
       ...data,
-      composite: { score: null, label: "unavailable", coverage: 0, labelZh: "快照已過期" },
+      composite: { score: null, label: "unavailable", coverage: 0, labelZh: "資料不足" },
       factors: (data.factors || []).map((factor) => factor.status === "ok" ? {
         ...factor,
         status: "stale",
-        reason: "共用快照已超過 36 小時未更新，這項讀數暫停計入目前壓力。",
       } : factor),
     },
   };
@@ -396,11 +287,8 @@ function render(data, message, kind) {
   renderMeta();
   try { renderChart(); } catch (error) {
     clearChart();
-    document.getElementById("chartNote").textContent = "圖表無法繪製。因子卡仍然使用同一份快照。";
+    showChartNote("圖表暫時無法顯示。");
   }
-  renderFactors();
-  renderProviders();
-  renderMethods();
   banner(kind, message);
 }
 
@@ -409,30 +297,31 @@ async function loadSnapshot() {
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(`${apiBase()}/stats`, { signal: controller.signal, cache: "no-store" });
-    if (!response.ok) throw new Error(`快照 HTTP ${response.status}`);
+    if (!response.ok) throw new Error("http");
     const data = await response.json();
-    if (!data || !Array.isArray(data.factors)) throw new Error("快照格式不完整");
+    if (!data || !Array.isArray(data.factors)) throw new Error("format");
     storageSet(CACHE_KEY, JSON.stringify(data));
     const view = presentSnapshot(data);
     if (view.overdue) {
-      render(view.data, "共用快照已超過 36 小時未更新，舊分數不再顯示為目前壓力。", "error");
+      render(view.data, "這份讀數已超過 36 小時，不再當作目前壓力。", "error");
       return;
     }
+    const score = data.composite && Number.isFinite(data.composite.score) ? data.composite.score : null;
     const coverage = data.composite && Number.isFinite(data.composite.coverage) ? data.composite.coverage : 0;
-    const kind = coverage && coverage < 0.5 ? "stale" : "ok";
-    const message = data.composite && data.composite.score == null
-      ? "快照已讀取。已成功的因子還不足以計算綜合分數。"
-      : "已讀取共用快照。重新整理只會再次讀取這份 JSON。";
-    render(view.data, message, kind);
+    if (score == null) {
+      render(view.data, "目前的讀數不足以計算綜合分數。", "stale");
+      return;
+    }
+    render(view.data, coverage < 0.5 ? "這個分數只用了部分數據。" : "", coverage < 0.5 ? "stale" : "ok");
   } catch (error) {
     const cached = storageJson(CACHE_KEY);
     if (cached && Array.isArray(cached.factors)) {
       const view = presentSnapshot(cached);
       render(view.data, view.overdue
-        ? "無法連接 Worker，瀏覽器裡的快照也已超過 36 小時。"
-        : "無法連接 Worker，正在顯示這個瀏覽器上次成功取得的快照。", view.overdue ? "error" : "stale");
+        ? "無法更新，而且上次讀數已超過 36 小時。"
+        : "無法更新，圖表顯示上次成功讀到的數據。", view.overdue ? "error" : "stale");
     } else {
-      banner("error", `無法讀取快照：${error.name === "AbortError" ? "逾時" : error.message}`);
+      banner("error", error.name === "AbortError" ? "讀取逾時，請再試一次。" : "無法讀取危機指數。");
     }
   } finally {
     clearTimeout(timer);
@@ -450,6 +339,7 @@ document.getElementById("ranges").addEventListener("click", (event) => {
   if (snapshot) {
     try { renderChart(); } catch (error) {
       clearChart();
+      showChartNote("圖表暫時無法顯示。");
     }
   }
 });
