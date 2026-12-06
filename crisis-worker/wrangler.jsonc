@@ -7,10 +7,12 @@
   "workers_dev": true,
   "preview_urls": false,
   // Free accounts allow 5 cron triggers in total across every Worker.
-  // This Worker uses one. The trigger only decides that an hour has passed;
-  // src/refresh.js decides which single upstream source, if any, is actually due.
+  // This Worker uses one: 17 */8 * * * runs at 00:17, 08:17, and 16:17 UTC
+  // (08:17, 16:17, and 00:17 Asia/Hong_Kong). The trigger only decides that
+  // eight hours have passed; src/refresh.js decides which single upstream
+  // source, if any, is actually due.
   "triggers": {
-    "crons": ["17 * * * *"]
+    "crons": ["17 */8 * * *"]
   },
   "observability": {
     "enabled": true,
