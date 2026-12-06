@@ -34,7 +34,9 @@ test("public reads are limited to the Pages origin and do not call upstream", as
     assert.equal(body.composite.score, null);
     assert.equal(body.factors.length, 18);
     assert.equal(called, false);
-    assert.match(body.attribution, /FRED/);
+    assert.ok(Array.isArray(body.attribution));
+    assert.equal(body.attribution.length, 0);
+    assert.ok(body.notes.some((note) => note.includes("FRED")));
   } finally {
     globalThis.fetch = original;
   }

@@ -261,15 +261,18 @@ export function redactSecrets(value) {
   return String(value || "")
     .replace(/(api[_-]?key|apikey|token|authorization)=([^&\s]+)/gi, "$1=[redacted]")
     .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----/g, "[redacted]")
     .slice(0, 180);
 }
 
-export async function fetchUpstream(fetchImpl, url, { headers, timeoutMs = 12000 } = {}) {
+export async function fetchUpstream(fetchImpl, url, { headers, timeoutMs = 12000, method = "GET", body } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(url, {
+      method,
       headers,
+      body,
       signal: controller.signal,
       redirect: "follow",
     });

@@ -53,4 +53,7 @@
   //   npx wrangler secret put POLYGON_API_KEY
   //   npx wrangler secret put SERPAPI_API_KEY
   //   npx wrangler secret put REFRESH_TOKEN
+  //   npx wrangler secret put MARKET_DATA_BASE_URL
+  //   npx wrangler secret put MARKET_DATA_APP_KEY_ID
+  //   npx wrangler secret put MARKET_DATA_PRIVATE_KEY
 }

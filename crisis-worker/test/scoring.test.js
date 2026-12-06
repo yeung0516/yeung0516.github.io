@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   FACTOR_META,
   WEIGHTS,
+  attributionFromReadings,
+  capitalFlowZ,
   mergeSeries,
   composite,
   flowStress,
   historicalPercentile,
   scoreBreadth,
+  scoreCapitalFlowZ,
+  scorePlateBreadth,
   scoreCape,
   scoreClaimsRatio,
   scoreCorrelation,
@@ -24,10 +29,14 @@ import {
   scoreYieldCurve,
   weightSum,
 } from "../src/scoring.js";
-import { buildChart, deriveLatest, flowReading, socialReading } from "../src/publish.js";
+import { assembleSnapshot, buildChart, deriveLatest, flowReading, socialReading } from "../src/publish.js";
 
 test("weights are unique, positive, and sum to 1", () => {
   assert.equal(weightSum(), 1);
+  assert.equal(Object.hasOwn(WEIGHTS, "capitalFlow"), false);
+  assert.equal(Object.hasOwn(WEIGHTS, "shortInterest"), false);
+  const artifact = JSON.parse(readFileSync(new URL("../research/weights.json", import.meta.url), "utf8"));
+  assert.deepEqual(WEIGHTS, artifact.weights);
   assert.equal(FACTOR_META.length, Object.keys(WEIGHTS).length);
   for (const factor of FACTOR_META) {
     assert.equal(factor.weight, WEIGHTS[factor.id]);
@@ -81,6 +90,69 @@ test("composite drops missing factors instead of treating them as calm", () => {
   assert.equal(empty.score, null);
 });
 
+test("plate breadth averages rising and moving-average parts and stays on 0-100", () => {
+  assert.equal(scorePlateBreadth({ totalStock: 0, riseCount: 1, aboveMa200: 1 }), null);
+  assert.equal(scorePlateBreadth({ riseCount: 100, totalStock: 500, aboveMa200: 200 }), 55);
+  const recent = JSON.parse(readFileSync(new URL("./fixtures/recent_weeks.json", import.meta.url), "utf8"));
+  for (const row of recent) {
+    const score = scorePlateBreadth({
+      riseCount: row.pct_rising,
+      totalStock: 100,
+      aboveMa200: row.pct_above_ma200,
+    });
+    assert.ok(score >= 0 && score <= 100);
+    assert.ok(Math.abs(score - row.s_breadthAlt) < 1e-6);
+  }
+});
+
+test("capital-flow z clamps outflow stress to 0-100", () => {
+  assert.equal(scoreCapitalFlowZ(-4), 0);
+  assert.equal(scoreCapitalFlowZ(0), 0);
+  assert.equal(scoreCapitalFlowZ(2), 100);
+  assert.equal(scoreCapitalFlowZ(50), 100);
+  const z = capitalFlowZ(-1e9, [0, 0, 0, 0, 0, 0, 0, 1e8]);
+  assert.ok(z > 0);
+  assert.equal(scoreCapitalFlowZ(z), 100);
+  assert.equal(scoreCapitalFlowZ(Number.NaN), null);
+});
+
+test("attribution shares of ok factors sum to 1", () => {
+  const { attribution } = {
+    attribution: attributionFromReadings([
+      { id: "vix", status: "ok", score: 50, weight: WEIGHTS.vix },
+      { id: "dollar", status: "ok", score: 20, weight: WEIGHTS.dollar },
+      { id: "social", status: "unavailable", score: null, weight: WEIGHTS.social },
+    ]),
+  };
+  assert.equal(attribution.length, 2);
+  const share = attribution.reduce((sum, row) => sum + row.share, 0);
+  assert.ok(Math.abs(share - 1) < 1e-9);
+  assert.ok(Math.abs(attribution[0].contribution - attribution[0].score * attribution[0].weight) < 1e-9);
+});
+
+test("snapshot attribution matches the renormalized composite inputs", () => {
+  const snapshot = assembleSnapshot({
+    latest: {
+      factors: {
+        vix: { status: "ok", score: 40, asOf: "2026-12-05", source: "FRED VIXCLS", value: 29, valueLabel: "29" },
+        dollar: { status: "ok", score: 10, asOf: "2026-12-05", source: "FRED DTWEXBGS", value: 1, valueLabel: "+1%" },
+      },
+    },
+    chart: { daily: [], weekly: [] },
+    meta: { tasks: {}, notes: {} },
+    env: {},
+    nowIso: "2026-12-05T00:00:00.000Z",
+  });
+  assert.deepEqual(snapshot.attribution.map((row) => row.id), ["vix", "dollar"]);
+  const share = snapshot.attribution.reduce((sum, row) => sum + row.share, 0);
+  assert.ok(Math.abs(share - 1) < 1e-9);
+  assert.equal(snapshot.composite.score, composite(snapshot.attribution.map((row) => ({
+    status: "ok",
+    score: row.score,
+    weight: row.weight,
+  }))).score);
+});
+
 test("flow stress rises when the latest print is a deep outflow", () => {
   const history = Array.from({ length: 12 }, (_, index) => [`2020-${String(index + 1).padStart(2, "0")}-01`, 20 + (index % 3)]);
   const calm = history.map((point) => [...point]);
@@ -126,6 +198,36 @@ test("current readings use the freshest VIX and exclude a fake CAPE", () => {
   assert.equal(latest.factors.vix.source, "Yahoo Finance ^VIX");
   assert.equal(latest.factors.vix.value, 28);
   assert.equal(latest.factors.cape, undefined);
+});
+
+test("breadth prefers plate constituents and keeps the sector fallback", () => {
+  const plate = deriveLatest({
+    bars: [],
+    tlt: [],
+    series: {},
+    breadth: { percentUp: 0, asOf: "2026-12-05", up: 0, counted: 11 },
+    plate: { asOf: "2026-12-05", totalStock: 500, riseCount: 100, aboveMa200: 200, pctRising: 20, pctAboveMa200: 40 },
+  }, "2026-12-05T00:00:00.000Z");
+  assert.equal(plate.factors.breadth.source, "market-data");
+  assert.equal(plate.factors.breadth.score, 55);
+
+  const sectors = deriveLatest({
+    bars: [],
+    tlt: [],
+    series: {},
+    breadth: { percentUp: 25, asOf: "2026-12-05", up: 3, counted: 11 },
+  }, "2026-12-05T00:00:00.000Z");
+  assert.equal(sectors.factors.breadth.source, "Yahoo Finance sector ETFs");
+  assert.equal(sectors.factors.breadth.score, scoreBreadth(25));
+});
+
+test("capital flow joins fund flows and raises the score on an outflow", () => {
+  const points = Array.from({ length: 12 }, (_, index) => [`2026-11-${String(index + 1).padStart(2, "0")}`, 20 + (index % 3)]);
+  points[11] = ["2026-11-12", -80];
+  const reading = flowReading({}, { CAPITAL_FLOW: points }, "2026-11-12T00:00:00.000Z");
+  assert.ok(reading.score > 80);
+  assert.equal(reading.source, "market-data");
+  assert.equal(reading.score <= 100, true);
 });
 
 test("fund-flow score can stand on insider selling when FRED flows are absent", () => {

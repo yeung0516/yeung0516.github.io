@@ -1,4 +1,21 @@
 import { tryConsume, pruneUsage } from "./budget.js";
+import {
+  BACKUP_SYMBOLS,
+  SOURCE_LABEL,
+  capitalFlowRequest,
+  fetchMarketData,
+  historyKlineRequest,
+  marketDataConfigured,
+  missingMarketDataSecret,
+  parseCapitalFlowHistory,
+  parseHistoryKline,
+  parseMarketSnapshot,
+  parsePlateIndicator,
+  parseShortInterest,
+  plateRequest,
+  shortInterestRequest,
+  snapshotRequest,
+} from "./market_data.js";
 import { deriveLatest, loadStored, publishSnapshot, buildChart, chartInputs } from "./publish.js";
 import { clampScore } from "./scoring.js";
 import { scorePosts, scoreStocktwits } from "./sentiment.js";
@@ -30,7 +47,7 @@ import {
   yahooHistoryUrl,
   yahooSparkUrl,
 } from "./sources.js";
-import { acquireLease, readDoc, readMeta, releaseLease, saveLatest, saveMeta, writeDoc, mergeBars, mergePoints } from "./store.js";
+import { acquireLease, readDoc, readMeta, releaseLease, saveLatest, saveMeta, writeDoc, mergeBars, mergeByDate, mergePoints } from "./store.js";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -87,6 +104,11 @@ function listDue(meta, env, now, force) {
   consider({ name: "finnhub", provider: "finnhub", secret: "FINNHUB_API_KEY" });
   consider({ name: "serpapi", provider: "serpapi", secret: "SERPAPI_API_KEY" });
   consider({ name: "shiller", provider: "shiller" });
+  if (marketDataConfigured(env)) {
+    consider({ name: "market-data", provider: "marketData" });
+  } else {
+    noteMissing(meta, "market-data", missingMarketDataSecret(env), now);
+  }
 
   const plans = [];
   // A price fetch only becomes a chart on the following wake. Rebuilding
@@ -201,6 +223,7 @@ async function execute(plan, ctx) {
     finnhub: taskFinnhub,
     serpapi: taskSerpapi,
     shiller: taskShiller,
+    "market-data": taskMarketData,
     "rebuild-chart": taskRebuildChart,
   };
   return handlers[plan.name](plan, ctx);
@@ -506,6 +529,114 @@ async function taskShiller(plan, ctx) {
     source: "Multpl Shiller PE",
   }, ctx.nowIso);
   mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 7 * DAY });
+  return { status: "ok", changed: true };
+}
+
+function backupDocId(symbol) {
+  return symbol === "US.VIXY" ? "bars:VIXY_MD" : "bars:SPY_MD";
+}
+
+async function taskMarketData(plan, ctx) {
+  const endDate = ctx.nowIso.slice(0, 10);
+  const calls = [
+    { name: "plate", request: plateRequest(ctx.now.getTime()), parse: parsePlateIndicator },
+    { name: "flow", request: capitalFlowRequest(endDate), parse: parseCapitalFlowHistory },
+    { name: "extra", request: null, parse: null },
+  ];
+  const shortTask = ctx.meta.tasks["market-data-short"];
+  const shortNext = Date.parse(shortTask?.nextDue || "");
+  const shortLast = Date.parse(shortTask?.lastSuccess || "");
+  const shortDue = Number.isFinite(shortNext)
+    ? shortNext <= ctx.now.getTime()
+    : (!Number.isFinite(shortLast) || ctx.now.getTime() - shortLast >= 14 * DAY);
+  const slot = ctx.meta.marketDataSlot || 0;
+  if (shortDue) {
+    calls[2].request = shortInterestRequest();
+    calls[2].parse = parseShortInterest;
+    calls[2].kind = "short";
+  } else if (slot % 2 === 0) {
+    calls[2].request = snapshotRequest(BACKUP_SYMBOLS);
+    calls[2].parse = parseMarketSnapshot;
+    calls[2].kind = "snapshot";
+  } else {
+    const symbol = BACKUP_SYMBOLS[Math.floor(slot / 2) % BACKUP_SYMBOLS.length];
+    calls[2].request = historyKlineRequest(symbol, endDate);
+    calls[2].parse = parseHistoryKline;
+    calls[2].kind = "kline";
+    calls[2].symbol = symbol;
+  }
+
+  let saved = 0;
+  const errors = [];
+  for (let index = 0; index < calls.length; index += 1) {
+    const call = calls[index];
+    if (index > 0) {
+      const gate = await tryConsume(ctx.env.DB, "marketData", ctx.now);
+      if (!gate.ok) {
+        ctx.meta.notes.marketData = `Paused before the upstream call: ${gate.kind} budget ${gate.used}/${gate.limit}.`;
+        break;
+      }
+    }
+    try {
+      const json = await fetchMarketData(ctx.fetchImpl, ctx.env, call.request, ctx.now.getTime());
+      const parsed = call.parse(json);
+      if (call.name === "plate") {
+        if (!parsed.length) throw new Error("market-data plate response had no rows.");
+        const existing = (await readDoc(ctx.env.DB, "plate")) || {};
+        const history = mergeByDate(existing.history || [], parsed, (row) => row.date).slice(-400);
+        const latest = history[history.length - 1];
+        await writeDoc(ctx.env.DB, "plate", {
+          symbol: "US..SPX",
+          source: SOURCE_LABEL,
+          asOf: latest.date,
+          totalStock: latest.totalStock,
+          riseCount: latest.riseCount,
+          fallCount: latest.fallCount,
+          aboveMa200: latest.aboveMa200,
+          pctRising: latest.pctRising,
+          pctAboveMa200: latest.pctAboveMa200,
+          history,
+        }, ctx.nowIso);
+      } else if (call.name === "flow") {
+        if (!parsed.length) throw new Error("market-data capital-flow response had no rows.");
+        await mergePoints(ctx.env.DB, "series:CAPITAL_FLOW", parsed, ctx.nowIso);
+      } else if (call.kind === "short") {
+        if (parsed.length) {
+          const existing = (await readDoc(ctx.env.DB, "research:shortInterest")) || {};
+          const points = mergeByDate(existing.points || [], parsed, (row) => row.date).slice(-120);
+          await writeDoc(ctx.env.DB, "research:shortInterest", {
+            symbol: "US.SPY",
+            source: SOURCE_LABEL,
+            updatedAt: ctx.nowIso,
+            points,
+          }, ctx.nowIso);
+        }
+        mark(ctx.meta, "market-data-short", ctx.now, { ok: true, delay: 14 * DAY });
+      } else if (call.kind === "snapshot") {
+        for (const symbol of BACKUP_SYMBOLS) {
+          const bars = parsed
+            .filter((bar) => bar.symbol === symbol)
+            .map(({ date, open, high, low, close }) => ({ date, open, high, low, close }));
+          if (bars.length) await mergeBars(ctx.env.DB, backupDocId(symbol), bars, ctx.nowIso);
+        }
+      } else if (call.kind === "kline") {
+        if (parsed.length) await mergeBars(ctx.env.DB, backupDocId(call.symbol), parsed, ctx.nowIso);
+      }
+      saved += 1;
+    } catch (error) {
+      errors.push(error.message || "market-data request failed.");
+      if (call.kind === "short") {
+        mark(ctx.meta, "market-data-short", ctx.now, { ok: false, error: error.message, delay: 14 * DAY });
+      }
+    }
+  }
+
+  ctx.meta.marketDataSlot = slot + 1;
+  if (!saved) {
+    mark(ctx.meta, plan.name, ctx.now, { ok: false, error: errors[0] || "market-data request failed.", delay: 2 * HOUR });
+    return { status: "error", changed: false, error: errors[0] || "market-data request failed." };
+  }
+  mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: errors.length ? 6 * HOUR : DAY });
   return { status: "ok", changed: true };
 }
 

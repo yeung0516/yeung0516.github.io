@@ -1,12 +1,15 @@
 import {
   FACTOR_META,
+  WEIGHTS,
   alignForward,
+  attributionFromReadings,
   mergeSeries,
   composite,
   correlation,
   freshestPoint,
   historicalPercentile,
   scoreBreadth,
+  scorePlateBreadth,
   scoreCape,
   scoreClaimsRatio,
   scoreConsumerSentiment,
@@ -40,6 +43,7 @@ const NOTES = [
   "ISM 製造業 PMI 沒有可再散佈的免費序列。勞動市場因子改為 FRED 初次申領失業金（ICSA）。",
   "FINRA 保證金頁面有機器人攔截。槓桿因子改用聯儲 Z.1 的經紀商客戶應收融資（BOGZ1FL663067003Q）。",
   "FMP 免費計劃不包含 13F；Finnhub 的基金持倉是付費端點。兩者都不會被呼叫。資金因子使用 Z.1 基金淨買入，以及兩個免費計劃實際提供的內部人數據。",
+  "行業廣度優先採用指數成分的上漲占比和站上 200 日均線的占比。週資金淨流併入資金因子。短倉只存研究，不計入分數。",
   "Stooq 對這類伺服器回傳瀏覽器驗證頁，不再作為價格來源。價格來自 Yahoo Finance 圖表。",
   "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
 ];
@@ -92,14 +96,14 @@ export function buildChart({ bars = [], tlt = [], vix = [], credit = [], curve =
 
   const scored = bars.map((bar, index) => {
     const parts = [];
-    if (vixAligned[index] != null) parts.push({ status: "ok", weight: 0.10, score: scoreVix(vixAligned[index]) });
-    if (creditAligned[index] != null) parts.push({ status: "ok", weight: 0.11, score: scoreCreditSpread(creditAligned[index]) });
-    if (curveAligned[index] != null) parts.push({ status: "ok", weight: 0.10, score: scoreYieldCurve(curveAligned[index]) });
-    if (fearAligned[index] != null) parts.push({ status: "ok", weight: 0.05, score: scoreFearGreed(fearAligned[index]) });
-    if (putAligned[index] != null) parts.push({ status: "ok", weight: 0.04, score: scorePutCall(putAligned[index]) });
+    if (vixAligned[index] != null) parts.push({ status: "ok", weight: WEIGHTS.vix, score: scoreVix(vixAligned[index]) });
+    if (creditAligned[index] != null) parts.push({ status: "ok", weight: WEIGHTS.creditSpread, score: scoreCreditSpread(creditAligned[index]) });
+    if (curveAligned[index] != null) parts.push({ status: "ok", weight: WEIGHTS.yieldCurve, score: scoreYieldCurve(curveAligned[index]) });
+    if (fearAligned[index] != null) parts.push({ status: "ok", weight: WEIGHTS.fearGreed, score: scoreFearGreed(fearAligned[index]) });
+    if (putAligned[index] != null) parts.push({ status: "ok", weight: WEIGHTS.putCall, score: scorePutCall(putAligned[index]) });
     if (index >= 126 && closes[index - 126] > 0) {
       const roc = ((closes[index] - closes[index - 126]) / closes[index - 126]) * 100;
-      parts.push({ status: "ok", weight: 0.06, score: scoreMomentum(roc) });
+      parts.push({ status: "ok", weight: WEIGHTS.momentum, score: scoreMomentum(roc) });
     }
     if (index >= 61 && tltCloses[index] != null) {
       const equity = [];
@@ -111,7 +115,7 @@ export function buildChart({ bars = [], tlt = [], vix = [], credit = [], curve =
         }
       }
       const value = correlation(equity, bonds);
-      if (value != null) parts.push({ status: "ok", weight: 0.03, score: scoreCorrelation(value) });
+      if (value != null) parts.push({ status: "ok", weight: WEIGHTS.correlation, score: scoreCorrelation(value) });
     }
     const score = composite(parts).score;
     return {
@@ -168,14 +172,42 @@ export function scoreStoredFactor(id, context) {
     });
   }
   if (id === "momentum") {
-    const bars = context.bars || [];
+    const primary = context.bars || [];
+    const backup = context.spyBackup || [];
+    const useBackup = primary.length < 127 && backup.length >= 127;
+    const bars = useBackup ? backup : primary;
     if (bars.length < 127) return null;
     const last = bars[bars.length - 1];
     const prev = bars[bars.length - 127];
     const roc = ((last.close - prev.close) / prev.close) * 100;
-    return ok(roc, last.date, "Yahoo Finance ^GSPC", `${roc.toFixed(1)}%`, scoreMomentum(roc));
+    return ok(roc, last.date, useBackup ? "market-data" : "Yahoo Finance ^GSPC", `${roc.toFixed(1)}%`, scoreMomentum(roc));
   }
   if (id === "breadth") {
+    const plate = latestPlate(context.plate);
+    const plateScore = plate ? scorePlateBreadth({
+      riseCount: plate.riseCount,
+      totalStock: plate.totalStock,
+      aboveMa200: plate.aboveMa200,
+    }) : null;
+    if (plate && plateScore != null) {
+      const labels = [];
+      if (Number.isFinite(plate.pctRising)) labels.push(`${plate.pctRising.toFixed(0)}% rising`);
+      if (Number.isFinite(plate.pctAboveMa200)) labels.push(`${plate.pctAboveMa200.toFixed(0)}% above MA200`);
+      return ok(
+        plate.pctRising ?? plate.pctAboveMa200,
+        plate.asOf || plate.date,
+        "market-data",
+        labels.join(", ") || plateScore.toFixed(0),
+        plateScore,
+        {
+          pctRising: plate.pctRising ?? null,
+          pctAboveMa200: plate.pctAboveMa200 ?? null,
+          totalStock: plate.totalStock,
+          riseCount: plate.riseCount,
+          aboveMa200: plate.aboveMa200,
+        },
+      );
+    }
     const breadth = context.breadth;
     if (!breadth || !Number.isFinite(breadth.percentUp)) return null;
     return ok(breadth.percentUp, breadth.asOf, "Yahoo Finance sector ETFs", `${breadth.percentUp.toFixed(0)}%`, scoreBreadth(breadth.percentUp), {
@@ -255,6 +287,13 @@ export function scoreStoredFactor(id, context) {
   return null;
 }
 
+function latestPlate(plate) {
+  if (!plate) return null;
+  if (Number.isFinite(plate.totalStock) && (Number.isFinite(plate.riseCount) || Number.isFinite(plate.aboveMa200))) return plate;
+  const last = plate.history?.at?.(-1) || null;
+  return last;
+}
+
 function ok(value, asOf, source, valueLabel, score, details = {}) {
   return {
     status: "ok",
@@ -303,6 +342,8 @@ export function flowReading(flows, series, nowIso = null) {
   const marginYoy = yoyPercent(marginPoints);
   consider("FRED mutual-fund equity flows", flowStress(mutualPoints), lastPoint(mutualPoints)?.[0], 200, "fund");
   consider("FRED ETF equity flows", flowStress(etfPoints), lastPoint(etfPoints)?.[0], 200, "fund");
+  const capitalPoints = series?.CAPITAL_FLOW;
+  consider("market-data", flowStress(capitalPoints), lastPoint(capitalPoints)?.[0], 21, "fund");
   consider("FMP insider trades", flows?.insiderScore, flows?.insiderAsOf, 14, "position");
   consider("Finnhub insider MSPR", flows?.finnhubScore, flows?.finnhubAsOf, 45, "position");
   consider("FRED margin-loan growth", marginYoy == null ? null : scoreMarginGrowth(marginYoy), lastPoint(marginPoints)?.[0], 200, "position");
@@ -376,7 +417,7 @@ export function assembleSnapshot({ latest, chart, meta, env, nowIso }) {
     chart: chart || { daily: [], weekly: [], note: "價格歷史尚未寫入。" },
     providers,
     notes: NOTES,
-    attribution: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+    attribution: attributionFromReadings(readings),
   };
 }
 
@@ -470,6 +511,10 @@ export async function loadStored(db) {
     "cnn",
     "cape",
     "breadth",
+    "plate",
+    "bars:SPY_MD",
+    "bars:VIXY_MD",
+    "series:CAPITAL_FLOW",
     "social",
     "flows",
     "trends",
@@ -483,12 +528,15 @@ export async function loadStored(db) {
   }
   return {
     bars: docs["bars:GSPC"] || [],
+    spyBackup: docs["bars:SPY_MD"] || [],
+    vixyBackup: docs["bars:VIXY_MD"] || [],
     tlt: docs["bars:TLT"] || [],
     series,
     funding: docs.funding || [],
     cnn: docs.cnn,
     cape: docs.cape,
     breadth: docs.breadth,
+    plate: docs.plate,
     social: docs.social,
     flows: docs.flows,
     trends: docs.trends,
@@ -499,8 +547,9 @@ export async function loadStored(db) {
 
 export function chartInputs(stored) {
   const vix = mergeSeries([stored.series.VIXCLS, stored.series.VIX_YAHOO, stored.series.VIX_CNN]);
+  const bars = stored.bars?.length ? stored.bars : (stored.spyBackup || []);
   return {
-    bars: stored.bars,
+    bars,
     tlt: stored.tlt,
     vix,
     credit: stored.series.BAMLH0A0HYM2 || [],
