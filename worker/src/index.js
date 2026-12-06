@@ -1,5 +1,12 @@
 const DEEPL_FREE_ORIGIN = "https://api-free.deepl.com";
 const MAX_TEXT_LENGTH = 5000;
+const WORDING_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+const FORMALITIES = ["casual", "polite", "formal"];
+const FORMALITY_PROMPTS = {
+  casual: "You are a Hong Kong local translator. Translate the Japanese text into natural, colloquial spoken Hong Kong Cantonese (純正香港口語). Use authentic slang, particles (e.g., 啦, 囉, 嘅, 咩, 唔係掛), and casual tone. Capture the implied meaning, not literal word-for-word. Output ONLY the Cantonese translation.",
+  polite: "You are a Hong Kong translator. Translate the Japanese text into polite, natural spoken Cantonese suitable for acquaintances, colleagues, or service contexts (自然得體嘅香港粵語). Preserve Japanese keigo/politeness smoothly without sounding stiff. Output ONLY the Cantonese translation.",
+  formal: "You are a professional translator. Translate the Japanese text into formal Standard Written Chinese as used in Hong Kong business and official documents (香港正式書面語). Output ONLY the translation.",
+};
 const MAX_TARGETS = 2;
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_EXTENSIONS = new Set(["pdf", "doc", "docx", "pptx", "xlsx", "xlsm", "txt", "html", "htm", "xlf", "xliff", "srt", "odt", "rtf", "png", "jpg", "jpeg"]);
@@ -27,19 +34,22 @@ export default {
     try {
       if (url.pathname === "/config" && request.method === "GET") {
         return json({
-          configured: Boolean(env.DEEPL_API_KEY),
+          configured: Boolean(env.AI) || Boolean(env.DEEPL_API_KEY),
+          wording: Boolean(env.AI),
+          documents: Boolean(env.DEEPL_API_KEY),
           turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
           maxCharacters: MAX_TEXT_LENGTH,
           defaultTargets: ["YUE", "EN-US"],
+          formalities: FORMALITIES,
         }, 200, allowedOrigin);
+      }
+
+      if (url.pathname === "/api/translate" && request.method === "POST") {
+        return await translateWording(request, env, allowedOrigin);
       }
 
       if (!env.DEEPL_API_KEY) {
         return json({ message: "Translation service is not configured." }, 503, allowedOrigin);
-      }
-
-      if (url.pathname === "/translate" && request.method === "POST") {
-        return await translate(request, env, allowedOrigin, context);
       }
 
       if (url.pathname === "/document" && request.method === "POST") {
@@ -76,11 +86,11 @@ export default {
   },
 };
 
-async function translate(request, env, origin, context) {
+async function translateWording(request, env, origin) {
   assertContentType(request);
   const body = await readJson(request);
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  const targets = Array.isArray(body.targets) ? [...new Set(body.targets)] : [];
+  const formality = typeof body.formality === "string" ? body.formality.trim() : "";
 
   if (!text) {
     throw new ApiError(400, "Enter text to translate.", "invalid_text");
@@ -88,11 +98,8 @@ async function translate(request, env, origin, context) {
   if ([...text].length > MAX_TEXT_LENGTH) {
     throw new ApiError(400, `Text must be ${MAX_TEXT_LENGTH} characters or fewer.`, "text_too_long");
   }
-  if (!targets.length || targets.length > MAX_TARGETS) {
-    throw new ApiError(400, `Select between 1 and ${MAX_TARGETS} target languages.`, "invalid_targets");
-  }
-  if (targets.some((target) => typeof target !== "string" || !/^[A-Z]{2,3}(?:-[A-Z]{2,4})?$/.test(target))) {
-    throw new ApiError(400, "One or more target language codes are invalid.", "invalid_target_code");
+  if (!FORMALITY_PROMPTS[formality]) {
+    throw new ApiError(400, "Formality must be casual, polite, or formal.", "invalid_formality");
   }
 
   await verifyTurnstile(body.turnstileToken, request, env);
@@ -101,66 +108,65 @@ async function translate(request, env, origin, context) {
     await checkRateLimit(request, env);
   }
 
-  const lines = text.split(/\r?\n+/).map((line) => line.trim()).filter(Boolean);
-  const segments = lines.length > 50 ? [...lines.slice(0, 49), lines.slice(49).join("\n")] : lines;
-
-  const results = await Promise.allSettled(
-    targets.map((targetLang) => deeplRequest(env, "/v2/translate", {
-      method: "POST",
-      body: JSON.stringify({
-        text: segments,
-        target_lang: targetLang,
-        ...(segments.length > 1 ? { context: text } : {}),
-        show_billed_characters: true,
-        preserve_formatting: true,
-        model_type: "prefer_quality_optimized",
-      }),
-    })),
-  );
-
-  const translations = [];
-  const failures = [];
-  let detectedSourceLanguage = "";
-
-  results.forEach((result, index) => {
-    if (result.status === "rejected") {
-      const reason = result.reason;
-      failures.push({ target: targets[index], message: reason instanceof Error ? reason.message : "Translation failed." });
-      return;
-    }
-
-    const items = result.value.data.translations;
-    if (!Array.isArray(items) || items.length !== segments.length || items.some((item) => typeof item.text !== "string")) {
-      failures.push({ target: targets[index], message: "DeepL returned no translation." });
-      return;
-    }
-
-    detectedSourceLanguage ||= items[0].detected_source_language || "";
-    translations.push({
-      target: targets[index],
-      text: items.map((item) => item.text).join("\n"),
-      segments: items.map((item) => item.text),
-      billedCharacters: items.reduce((total, item, itemIndex) => total + (item.billed_characters ?? [...segments[itemIndex]].length), 0),
-      traceId: result.value.traceId,
-    });
-  });
-
-  if (!translations.length) {
-    const apiError = results.find(
-      (result) => result.status === "rejected" && result.reason instanceof ApiError,
-    )?.reason;
-    if (apiError) {
-      throw apiError;
-    }
-    const failure = failures[0]?.message || "DeepL could not translate the text.";
-    throw new ApiError(502, failure, "translation_failed");
+  if (!env.AI || typeof env.AI.run !== "function") {
+    throw new ApiError(503, "Translation service is not configured.", "ai_not_configured");
   }
 
-  return json({
-    detectedSourceLanguage,
-    translations,
-    failures,
-  }, 200, origin);
+  let result;
+  try {
+    result = await env.AI.run(WORDING_MODEL, {
+      messages: [
+        { role: "system", content: `${FORMALITY_PROMPTS[formality]}\n/no_think` },
+        { role: "user", content: text },
+      ],
+      chat_template_kwargs: { enable_thinking: false },
+      temperature: 0.7,
+      top_p: 0.8,
+      top_k: 20,
+      max_tokens: 4096,
+    });
+    if (result instanceof Response) {
+      result = await result.json();
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    console.error(JSON.stringify({ event: "wording_translate_failed" }));
+    throw new ApiError(502, "Translation service is temporarily unavailable.", "ai_failed");
+  }
+
+  const translation = translationFromModel(result);
+  if (!translation) {
+    throw new ApiError(502, "Translation service returned an empty result.", "empty_translation");
+  }
+
+  return json({ translation }, 200, origin);
+}
+
+function translationFromModel(result) {
+  if (typeof result === "string") {
+    return stripThink(result);
+  }
+  const message = result?.choices?.[0]?.message ?? {};
+  const candidates = [message.content, result?.response, message.reasoning_content, message.reasoning];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") {
+      continue;
+    }
+    const cleaned = stripThink(candidate);
+    if (cleaned) {
+      return cleaned;
+    }
+  }
+  return "";
+}
+
+function stripThink(text) {
+  return String(text)
+    .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, "")
+    .replace(/<think\b[^>]*>[\s\S]*$/gi, "")
+    .trim();
 }
 
 async function uploadDocument(request, env, origin) {
