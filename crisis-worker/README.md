@@ -10,8 +10,8 @@ The page also accepts `?api=` for a same-machine test, and uses its own origin w
 
 ## What runs where
 
-- Cron `17 * * * *` (one of the five cron triggers allowed on the free account) wakes the Worker hourly.
-- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every hourly slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly.
+- Cron `17 */8 * * *` (one of the five cron triggers allowed on the free account) wakes the Worker every 8 hours, at 00:17, 08:17, and 16:17 UTC (08:17, 16:17, and 00:17 Asia/Hong_Kong).
+- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every 8-hour slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly.
 - Cron and manual refresh share one short D1 lease, so they cannot overwrite each other's cursor or spend the same budget slot twice.
 - A manual refresh is `POST /admin/refresh` with `Authorization: Bearer $REFRESH_TOKEN`. It is not linked from the page. It runs one task and still obeys the shared budgets.
 - `GET /admin/usage` with the same token returns recent budget counters. It is not public.
