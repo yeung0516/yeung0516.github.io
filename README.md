@@ -6,6 +6,7 @@ A collection of interactive web applications hosted on GitHub Pages.
 
 ### 🌐 [LingoShift DeepL Translator](Translate.html)
 Responsive photo-first translator with camera capture, photo-library selection, translated image previews, optional on-device OCR, a combined Cantonese/English subtitle-style text result, document downloads, and a live DeepL character-quota meter. GitHub Pages hosts the static interface; a Cloudflare Worker keeps the DeepL API key out of browser code.
+Wording translation uses Cloudflare Workers AI; image and document translation stay on the existing provider.
 
 ### 🚌 [Shuttle Bus Schedule](index.html)
 Real-time shuttle bus timetable dashboard for Villa Concerto ↔ Sunshine City (Ma On Shan) / New Town Plaza (Sha Tin). Features live countdown timers, next-bus tracking, in-transit status, bilingual interface (Chinese/English), day-type auto-detection (weekday/weekend), and font-size accessibility control. Schedule data is loaded from `shuttle_bus_schedule.json`.

@@ -80,134 +80,228 @@ test("rejects an origin outside the configured Pages origin", async () => {
   assert.deepEqual(await response.json(), { message: "Origin not allowed." });
 });
 
-test("rejects oversized and invalid translation requests before DeepL", async () => {
+const FORMALITY_PROMPTS = {
+  casual: "You are a Hong Kong local translator. Translate the Japanese text into natural, colloquial spoken Hong Kong Cantonese (純正香港口語). Use authentic slang, particles (e.g., 啦, 囉, 嘅, 咩, 唔係掛), and casual tone. Capture the implied meaning, not literal word-for-word. Output ONLY the Cantonese translation.",
+  polite: "You are a Hong Kong translator. Translate the Japanese text into polite, natural spoken Cantonese suitable for acquaintances, colleagues, or service contexts (自然得體嘅香港粵語). Preserve Japanese keigo/politeness smoothly without sounding stiff. Output ONLY the Cantonese translation.",
+  formal: "You are a professional translator. Translate the Japanese text into formal Standard Written Chinese as used in Hong Kong business and official documents (香港正式書面語). Output ONLY the translation.",
+};
+
+function postWording(body, env = environment()) {
+  return worker.fetch(request("/api/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }), env, {});
+}
+
+function aiEnvironment(run, overrides = {}) {
+  return environment({
+    AI: { run },
+    ...overrides,
+  });
+}
+
+test("public config reports wording availability without secrets", async () => {
+  const response = await worker.fetch(request("/config"), environment({
+    AI: { async run() {} },
+    DEEPL_API_KEY: "secret-key",
+    TURNSTILE_SECRET: "private-secret",
+  }), {});
+  const data = await response.json();
+
+  assert.equal(data.configured, true);
+  assert.equal(data.wording, true);
+  assert.equal(data.documents, true);
+  assert.deepEqual(data.formalities, ["casual", "polite", "formal"]);
+  assert.equal(JSON.stringify(data).includes("secret-key"), false);
+  assert.equal(JSON.stringify(data).includes("private-secret"), false);
+});
+
+test("maps each formality to its system prompt and disables thinking", async () => {
+  const calls = [];
+  const env = aiEnvironment(async (model, input) => {
+    calls.push({ model, input });
+    return { choices: [{ message: { content: "譯文" } }] };
+  });
+
+  for (const formality of ["casual", "polite", "formal"]) {
+    const response = await postWording({ text: "こんにちは", formality }, env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { translation: "譯文" });
+  }
+
+  assert.deepEqual(calls.map((call) => call.input.messages[0].content), [
+    `${FORMALITY_PROMPTS.casual}\n/no_think`,
+    `${FORMALITY_PROMPTS.polite}\n/no_think`,
+    `${FORMALITY_PROMPTS.formal}\n/no_think`,
+  ]);
+  for (const call of calls) {
+    assert.equal(call.model, "@cf/qwen/qwen3-30b-a3b-fp8");
+    assert.equal(call.input.messages[0].role, "system");
+    assert.deepEqual(call.input.messages[1], { role: "user", content: "こんにちは" });
+    assert.equal(call.input.chat_template_kwargs.enable_thinking, false);
+    assert.match(call.input.messages[0].content, /\/no_think$/);
+  }
+});
+
+test("returns only the translation and strips think tags", async () => {
+  const response = await postWording({ text: "ありがとう", formality: "casual" }, aiEnvironment(async () => ({
+    choices: [{
+      message: {
+        content: "<think>plan slang\nthen answer</think>\n唔該晒",
+        reasoning_content: "do not return this",
+      },
+    }],
+    usage: { completion_tokens: 40 },
+  })));
+  const raw = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "application/json; charset=utf-8");
+  assert.deepEqual(JSON.parse(raw), { translation: "唔該晒" });
+  assert.equal(raw.includes("<think>"), false);
+  assert.equal(raw.includes("plan slang"), false);
+  assert.equal(raw.includes("do not return this"), false);
+  assert.equal(raw.includes("completion_tokens"), false);
+});
+
+test("strips an unclosed think block and uses reasoning only when content is empty", async () => {
+  const unclosed = await postWording({ text: "はい", formality: "formal" }, aiEnvironment(async () => ({
+    response: "<think>still thinking",
+  })));
+  assert.equal(unclosed.status, 502);
+  assert.equal((await unclosed.json()).code, "empty_translation");
+
+  const fallback = await postWording({ text: "はい", formality: "formal" }, aiEnvironment(async () => ({
+    choices: [{ message: { content: null, reasoning_content: "<think></think>你好" } }],
+  })));
+  assert.deepEqual(await fallback.json(), { translation: "你好" });
+});
+
+test("rejects invalid wording requests before calling the model", async () => {
+  let runs = 0;
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
     throw new Error("DeepL should not be called");
   };
+  const env = aiEnvironment(async () => {
+    runs += 1;
+    return { response: "should not run" };
+  });
 
-  const response = await worker.fetch(request("/translate", {
+  const cases = [
+    [{ text: "   ", formality: "casual" }, "invalid_text"],
+    [{ text: "x".repeat(5001), formality: "casual" }, "text_too_long"],
+    [{ text: "こんにちは", formality: "Casual" }, "invalid_formality"],
+    [{ text: "こんにちは" }, "invalid_formality"],
+    [{ formality: "polite" }, "invalid_text"],
+  ];
+
+  for (const [body, code] of cases) {
+    const response = await postWording(body, env);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, code);
+  }
+
+  const invalidJson = await worker.fetch(request("/api/translate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "x".repeat(5001), targets: ["EN-US"] }),
-  }), environment(), {});
+    body: "{",
+  }), env, {});
+  assert.equal((await invalidJson.json()).code, "invalid_json");
 
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).code, "text_too_long");
+  const wrongType = await worker.fetch(request("/api/translate", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: "こんにちは",
+  }), env, {});
+  assert.equal((await wrongType.json()).code, "invalid_content_type");
+  assert.equal(runs, 0);
   assert.equal(fetchCount, 0);
 });
 
-test("requires Turnstile when its server secret is configured", async () => {
+test("wording translation does not require or call DeepL", async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return deepLResponse({});
+    throw new Error("DeepL should not be called");
   };
+  const response = await postWording({ text: "おはよう", formality: "polite" }, aiEnvironment(async () => ({
+    response: "早晨",
+  }), { DEEPL_API_KEY: "" }));
 
-  const response = await worker.fetch(request("/translate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "Hello", targets: ["EN-US"] }),
-  }), environment({ TURNSTILE_SECRET: "turnstile-secret" }), {});
-
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).code, "turnstile_required");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { translation: "早晨" });
   assert.equal(fetchCount, 0);
 });
 
-test("accepts current three-letter DeepL target codes", async () => {
-  let requestedTarget = "";
-  globalThis.fetch = async (_url, init) => {
-    requestedTarget = JSON.parse(init.body).target_lang;
-    return deepLResponse({
-      translations: [{ detected_source_language: "EN", text: "你好", billed_characters: 5 }],
-    });
-  };
+test("requires Turnstile for wording translation when its server secret is configured", async () => {
+  let runs = 0;
+  const response = await postWording({ text: "こんにちは", formality: "casual" }, aiEnvironment(async () => {
+    runs += 1;
+    return { response: "你好" };
+  }, { TURNSTILE_SECRET: "turnstile-secret" }));
 
-  const response = await worker.fetch(request("/translate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "Hello", targets: ["YUE"] }),
-  }), environment(), {});
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "turnstile_required");
+  assert.equal(runs, 0);
+});
+
+test("allows the GitHub Pages origin on wording translation", async () => {
+  const response = await postWording({ text: "こんにちは", formality: "casual" }, aiEnvironment(async () => ({
+    response: "你好",
+  })));
 
   assert.equal(response.status, 200);
-  assert.equal(requestedTarget, "YUE");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://yeung0516.github.io");
+  assert.equal(response.headers.get("Access-Control-Allow-Methods"), "GET,POST,OPTIONS");
+  assert.equal(response.headers.get("Vary"), "Origin");
 });
 
-test("translates both targets with DeepL and preserves source auto-detection", async () => {
-  const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url: String(url), init });
-    const body = JSON.parse(init.body);
-    const text = body.target_lang === "EN-US" ? "Hello" : "你好";
-    return deepLResponse({
-      translations: [{
-        detected_source_language: "ZH",
-        text,
-        billed_characters: 2,
-      }],
-    });
-  };
+test("preflight allows wording translation from GitHub Pages", async () => {
+  const response = await worker.fetch(request("/api/translate", { method: "OPTIONS" }), environment(), {});
 
-  const response = await worker.fetch(request("/translate", {
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://yeung0516.github.io");
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /POST/);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /Content-Type/);
+});
+
+test("rejects wording translation from an origin outside GitHub Pages", async () => {
+  let runs = 0;
+  const response = await worker.fetch(new Request("https://worker.example/api/translate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "你好", targets: ["EN-US", "ZH-HANT"] }),
-  }), environment(), {});
-  const data = await response.json();
+    headers: {
+      Origin: "https://example.com",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ text: "こんにちは", formality: "casual" }),
+  }), aiEnvironment(async () => {
+    runs += 1;
+    return { response: "你好" };
+  }), {});
 
-  assert.equal(response.status, 200);
-  assert.equal(data.detectedSourceLanguage, "ZH");
-  assert.deepEqual(data.translations.map((item) => item.target), ["EN-US", "ZH-HANT"]);
-  assert.equal(data.translations[1].text, "你好");
-  assert.equal(calls.length, 2);
-  for (const call of calls) {
-    const body = JSON.parse(call.init.body);
-    assert.equal("source_lang" in body, false);
-    assert.equal(call.init.headers.Authorization, "DeepL-Auth-Key test-only-key");
-    assert.equal(call.url, "https://api-free.deepl.com/v2/translate");
-  }
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { message: "Origin not allowed." });
+  assert.equal(runs, 0);
 });
 
-test("translates source lines as aligned bilingual segments in one request per language", async () => {
-  const calls = [];
-  globalThis.fetch = async (_url, init) => {
-    const body = JSON.parse(init.body);
-    calls.push(body);
-    return deepLResponse({ translations: body.text.map((line) => ({ text: `${body.target_lang}:${line}`, detected_source_language: "EN" })) });
-  };
-  const response = await worker.fetch(request("/translate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "First line\nSecond line", targets: ["YUE", "EN-US"] }),
-  }), environment(), {});
-  const data = await response.json();
-  assert.deepEqual(calls[0].text, ["First line", "Second line"]);
-  assert.equal(calls[0].context, "First line\nSecond line");
-  assert.deepEqual(data.translations[0].segments, ["YUE:First line", "YUE:Second line"]);
-  assert.equal(data.translations[1].text, "EN-US:First line\nEN-US:Second line");
-  assert.equal(calls.length, 2);
+test("returns a service error when the AI binding is missing or fails", async () => {
+  const missing = await postWording({ text: "こんにちは", formality: "casual" }, environment({ AI: undefined }));
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, "ai_not_configured");
+
+  const failed = await postWording({ text: "こんにちは", formality: "casual" }, aiEnvironment(async () => {
+    throw new Error("model unavailable");
+  }));
+  const failedBody = await failed.json();
+  assert.equal(failed.status, 502);
+  assert.equal(failedBody.code, "ai_failed");
+  assert.equal(failedBody.message.includes("model unavailable"), false);
 });
 
-test("keeps multi-line translations within DeepL's 50-text request limit", async () => {
-  let submitted;
-  globalThis.fetch = async (_url, init) => {
-    submitted = JSON.parse(init.body).text;
-    return deepLResponse({ translations: submitted.map((text) => ({ text })) });
-  };
-  const text = Array.from({ length: 60 }, (_, index) => `Line ${index + 1}`).join("\n");
-  const response = await worker.fetch(request("/translate", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, targets: ["EN-US"] }),
-  }), environment(), {});
-  const result = await response.json();
-  assert.equal(submitted.length, 50);
-  assert.equal(submitted[49], Array.from({ length: 11 }, (_, index) => `Line ${index + 50}`).join("\n"));
-  assert.equal(result.translations[0].segments.length, 50);
-});
-
-test("returns DeepL quota exhaustion without retrying", async () => {
+test("returns DeepL quota exhaustion for document status without retrying", async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
@@ -217,10 +311,10 @@ test("returns DeepL quota exhaustion without retrying", async () => {
     });
   };
 
-  const response = await worker.fetch(request("/translate", {
+  const response = await worker.fetch(request("/document/status", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "Hello", targets: ["EN-US"] }),
+    body: JSON.stringify({ documentId: "ID123", documentKey: "KEY123" }),
   }), environment(), {});
   const data = await response.json();
 

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://cdn.jsdelivr.net; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:8787; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob:; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#f6f3ea">
-  <meta name="description" content="使用 DeepL 自動偵測語言，並將文字即時翻譯成英文、繁體中文或廣東話。">
-  <title>語言快譯｜DeepL 翻譯工具</title>
+  <meta name="description" content="將日文翻譯成香港口語、得體粵語或正式書面語。相片與文件翻譯維持原有方式。">
+  <title>語言快譯｜日文香港粵語</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
@@ -166,6 +166,7 @@
       font-weight: 700;
       letter-spacing: 0;
       text-transform: uppercase;
+      white-space: nowrap;
     }
 
     .quota-value {
@@ -283,6 +284,68 @@
     }
 
     .target-row select { width: 100%; max-width: none; }
+
+    .formality-row {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #fffaf0;
+    }
+
+    .formality-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .formality-toggle {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(72px, 1fr));
+      width: min(100%, 420px);
+      border: 1px solid var(--ink);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--paper-strong);
+    }
+
+    .formality-option {
+      min-height: 44px;
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .formality-option:last-child {
+      border-right: 0;
+    }
+
+    .formality-option[aria-checked="true"] {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .formality-option:hover:not([aria-checked="true"]) {
+      background: var(--green-soft);
+    }
+
+    .target-row-note {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
     .file-input { max-width: 100%; font-size: 13px; }
     .file-details { padding: 0 18px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
     .download-link { color: var(--green); font-size: 12px; font-weight: 700; }
@@ -717,6 +780,15 @@
         flex-direction: column;
       }
 
+      .formality-row {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .formality-toggle {
+        width: 100%;
+      }
+
       .auto-control {
         min-height: 44px;
       }
@@ -797,6 +869,8 @@
     .camera-view[hidden] { display: none; }
     .camera-view video { display: block; width: 100%; max-height: 360px; object-fit: contain; }
     .camera-controls { display: flex; justify-content: center; gap: 8px; padding-top: 10px; }
+    .formality-row { flex-wrap: wrap; padding: 10px 16px; }
+    .formality-toggle { width: min(100%, 420px); }
     .target-row { padding: 10px 16px; }
     .subtitle-pane { border-left: 0; }
     .subtitle-pane textarea { min-height: 220px; padding: 18px; line-height: 1.65; }
@@ -833,13 +907,13 @@
         <div class="brand-mark" aria-hidden="true">語</div>
         <div class="brand-copy">
           <strong>語言快譯</strong>
-          <span>DeepL 翻譯工具</span>
+          <span>日文文字翻譯</span>
         </div>
       </div>
 
       <section class="quota-widget" aria-labelledby="quota-label">
         <div class="quota-row">
-          <span class="quota-label" id="quota-label">DeepL 用量</span>
+          <span class="quota-label" id="quota-label">文件用量</span>
           <span class="quota-value" id="quota-value">正在檢查用量…</span>
         </div>
         <div class="quota-track" role="progressbar" aria-label="剩餘可翻譯字元" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quota-progress">
@@ -851,7 +925,7 @@
   </header>
 
   <main id="translator-main" tabindex="-1">
-    <div class="visually-hidden" aria-live="polite"><span id="service-dot"></span><span id="service-label">正在連接 DeepL</span></div>
+    <div class="visually-hidden" aria-live="polite"><span id="service-dot"></span><span id="service-label">正在連接翻譯服務</span></div>
 
     <section class="translator-grid" aria-label="翻譯工作區">
       <article class="translation-pane source-pane">
@@ -888,7 +962,7 @@
         </div>
         <div class="photo-preview" id="photo-preview" hidden><img id="photo-image" alt="已選相片"></div>
         <div class="text-area-wrap">
-          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="輸入需要翻譯的文字" placeholder="輸入文字，或拍照識別文字"></textarea>
+          <textarea id="source-text" maxlength="5000" spellcheck="true" aria-label="輸入需要翻譯的日文" placeholder="輸入日文，或拍照識別文字"></textarea>
           <span class="text-counter" id="source-counter">0 / 5,000</span>
         </div>
         <footer class="pane-footer">
@@ -901,14 +975,24 @@
         <div class="file-details" id="file-details"></div>
       </article>
 
-      <div class="target-row" aria-label="目標語言">
+      <div class="formality-row">
+        <span class="formality-label" id="formality-label">Formality</span>
+        <div class="formality-toggle" role="radiogroup" aria-labelledby="formality-label">
+          <button class="formality-option" type="button" role="radio" data-formality="casual" aria-checked="true" tabindex="0" title="純正香港口語">Casual</button>
+          <button class="formality-option" type="button" role="radio" data-formality="polite" aria-checked="false" tabindex="-1" title="自然得體嘅香港粵語">Polite</button>
+          <button class="formality-option" type="button" role="radio" data-formality="formal" aria-checked="false" tabindex="-1" title="香港正式書面語">Formal</button>
+        </div>
+      </div>
+
+      <div class="target-row" aria-label="相片及文件目標語言">
+        <p class="target-row-note">相片及文件目標語言</p>
         <label><span class="visually-hidden">選擇第一種目標語言</span><select id="target-one" aria-label="選擇第一種目標語言"></select></label>
         <label><span class="visually-hidden">選擇第二種目標語言</span><select id="target-two" aria-label="選擇第二種目標語言"></select></label>
       </div>
 
       <article class="translation-pane subtitle-pane">
         <header class="pane-header">
-          <span class="pane-title">雙語譯文</span>
+          <span class="pane-title">譯文</span>
         </header>
         <div class="text-area-wrap">
           <img class="result-image" id="output-image" alt="翻譯後的相片" hidden>
@@ -993,6 +1077,7 @@
       const cameraVideo = document.querySelector("#camera-video");
       const targetOne = document.querySelector("#target-one");
       const targetTwo = document.querySelector("#target-two");
+      const formalityOptions = [...document.querySelectorAll(".formality-option")];
       const translateButton = document.querySelector("#translate-button");
       const clearButton = document.querySelector("#clear-button");
       const autoTranslate = document.querySelector("#auto-translate");
@@ -1029,6 +1114,9 @@
       let ocrScriptPromise = null;
       let cameraStream = null;
       let cameraSequence = 0;
+      let currentFormality = "casual";
+      let wordingReady = false;
+      let documentsReady = false;
 
       populateLanguageSelects(FALLBACK_LANGUAGES.map(([code, name]) => ({ code, name })));
       bindEvents();
@@ -1046,11 +1134,13 @@
 
         try {
           const config = await fetchJson("/config");
-          if (!config.configured) {
+          wordingReady = Boolean(config.wording);
+          documentsReady = Boolean(config.documents);
+          if (!wordingReady && !documentsReady) {
             setService(false, "翻譯服務尚待設定");
             setStatus("翻譯服務尚未完成設定，請稍後再試。", "error");
             quotaValue.textContent = "無法取得用量";
-            quotaReset.textContent = "DeepL 服務未設定";
+            quotaReset.textContent = "翻譯服務未設定";
             translateButton.disabled = true;
             return;
           }
@@ -1063,13 +1153,15 @@
           targetOne.value = "YUE";
           targetTwo.value = "EN-US";
 
-          try {
-            const languageData = await fetchJson("/languages");
-            if (Array.isArray(languageData.languages) && languageData.languages.length) {
-              populateLanguageSelects(languageData.languages);
+          if (documentsReady) {
+            try {
+              const languageData = await fetchJson("/languages");
+              if (Array.isArray(languageData.languages) && languageData.languages.length) {
+                populateLanguageSelects(languageData.languages);
+              }
+            } catch (error) {
+              console.warn("改用後備語言清單", error);
             }
-          } catch (error) {
-            console.warn("改用後備語言清單", error);
           }
 
           if (turnstileSiteKey) {
@@ -1077,11 +1169,16 @@
           }
 
           updateTargetNotes();
-          setService(true, "已連接 DeepL");
+          setService(true, wordingReady ? "已連接文字翻譯" : "已連接文件翻譯");
           setStatus("準備就緒", "idle");
-          refreshUsage();
+          if (documentsReady) {
+            refreshUsage();
+          } else {
+            quotaValue.textContent = "文字翻譯不計 DeepL";
+            quotaReset.textContent = "相片及文件翻譯未設定";
+          }
         } catch (error) {
-          setService(false, "DeepL 服務無法使用");
+          setService(false, "翻譯服務無法使用");
           setStatus(localizeError(error), "error");
           quotaValue.textContent = "無法取得用量";
           quotaReset.textContent = "請檢查服務設定";
@@ -1122,6 +1219,20 @@
 
         targetOne.addEventListener("change", handleTargetChange);
         targetTwo.addEventListener("change", handleTargetChange);
+        formalityOptions.forEach((button) => {
+          button.addEventListener("click", () => setFormality(button.dataset.formality));
+        });
+        document.querySelector(".formality-toggle").addEventListener("keydown", (event) => {
+          const order = ["casual", "polite", "formal"];
+          const index = order.indexOf(currentFormality);
+          if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+            event.preventDefault();
+            setFormality(order[(index + 1) % order.length]);
+          } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setFormality(order[(index + order.length - 1) % order.length]);
+          }
+        });
         document.querySelector("#open-camera").addEventListener("click", openCamera);
         document.querySelector("#close-camera").addEventListener("click", () => { stopCamera(); setStatus("準備就緒", "idle"); });
         document.querySelector("#capture-photo").addEventListener("click", capturePhoto);
@@ -1360,29 +1471,54 @@
         }
       }
 
-      function handleTargetChange() {
+      function setFormality(value) {
+        if (!["casual", "polite", "formal"].includes(value) || value === currentFormality) {
+          formalityOptions.forEach((button) => {
+            const selected = button.dataset.formality === currentFormality;
+            button.setAttribute("aria-checked", selected ? "true" : "false");
+            button.tabIndex = selected ? 0 : -1;
+          });
+          return;
+        }
+        currentFormality = value;
+        formalityOptions.forEach((button) => {
+          const selected = button.dataset.formality === value;
+          button.setAttribute("aria-checked", selected ? "true" : "false");
+          button.tabIndex = selected ? 0 : -1;
+          if (selected) button.focus();
+        });
+        if ((selectedPhoto && photoTranslation) || sourceFile.files.length) {
+          return;
+        }
         lastRequestKey = "";
-        updateTargetNotes();
         clearTimeout(debounceTimer);
         cancelTranslation();
         clearOutputs();
+        if (autoTranslate.checked && sourceText.value.trim()) {
+          debounceTimer = setTimeout(() => translate(), 250);
+        } else if (sourceText.value.trim()) {
+          setStatus("已更改語氣，請按翻譯。", "idle");
+        }
+      }
+
+      function handleTargetChange() {
+        updateTargetNotes();
         if (selectedPhoto && photoTranslation) {
+          clearOutputs();
           setStatus("相片已選擇，請按翻譯。", "idle");
           return;
         }
         if (sourceFile.files.length) {
+          clearOutputs();
           setStatus("已更改目標語言，請按翻譯。", "idle");
-          return;
-        }
-        if (autoTranslate.checked && sourceText.value.trim()) {
-          clearTimeout(debounceTimer);
-          debounceTimer = setTimeout(() => translate(), 250);
-        } else {
-          setStatus("準備就緒", "idle");
         }
       }
 
       async function translateDocument(source, isPhoto = false) {
+        if (!documentsReady) {
+          setStatus("相片及文件翻譯尚未設定。", "error");
+          return;
+        }
         if (!source || source.size > (isPhoto ? 20 : 10) * 1024 * 1024 || !source.size) {
           setStatus("請選擇不超過 10 MB 的文件。", "error");
           return;
@@ -1482,8 +1618,8 @@
           }
           return;
         }
-        if (!apiBase) {
-          setStatus("翻譯服務尚未設定。", "error");
+        if (!apiBase || !wordingReady) {
+          setStatus("文字翻譯尚未設定。", "error");
           return;
         }
         if ([...text].length > maxCharacters) {
@@ -1491,8 +1627,8 @@
           return;
         }
 
-        const targets = [targetOne.value, targetTwo.value];
-        const requestKey = `${text}\u0000${targets.join("|")}`;
+        const formality = currentFormality;
+        const requestKey = `${text}\u0000${formality}`;
         if (requestKey === lastRequestKey && !manual) {
           return;
         }
@@ -1502,36 +1638,34 @@
         activeController = new AbortController();
         const signal = activeController.signal;
         translateButton.disabled = true;
-        setStatus("正在使用 DeepL 翻譯…", "busy");
+        setStatus("正在翻譯…", "busy");
         outputText.placeholder = "正在翻譯…";
 
         try {
           const turnstileToken = await getTurnstileToken();
-          const data = await fetchJson("/translate", {
+          const data = await fetchJson("/api/translate", {
             method: "POST",
             signal,
-            body: JSON.stringify({ text, targets, turnstileToken })
+            body: JSON.stringify({
+              text,
+              formality,
+              ...(turnstileToken ? { turnstileToken } : {})
+            })
           });
           if (sequence !== requestSequence) {
             return;
           }
 
-          lastRequestKey = requestKey;
-          const translations = Array.isArray(data.translations) ? data.translations : [];
-          translatedSegments = [targetOne.value, targetTwo.value].map((target) => {
-            const translation = translations.find((item) => item.target === target);
-            return translation?.segments || (translation?.text ? [translation.text] : []);
-          });
-          renderOutput();
-          detectedLanguage.textContent = displaySourceLanguage(data.detectedSourceLanguage);
-          updateOutputState();
-
-          if (Array.isArray(data.failures) && data.failures.length) {
-            setStatus(data.failures.map((failure) => `${displayTargetName(failure.target)}：${localizeError(failure)}`).join(" "), "error");
-          } else {
-            setStatus("翻譯已更新", "success");
+          const translation = stripThink(typeof data.translation === "string" ? data.translation : "");
+          if (!translation) {
+            setStatus("翻譯服務沒有返回譯文，請再試一次。", "error");
+            return;
           }
-          refreshUsage();
+          lastRequestKey = requestKey;
+          outputText.value = translation;
+          detectedLanguage.textContent = formalityLabel(formality);
+          updateOutputState();
+          setStatus("翻譯已更新", "success");
         } catch (error) {
           if (error.name === "AbortError" || sequence !== requestSequence) {
             return;
@@ -1560,7 +1694,7 @@
       }
 
       async function refreshUsage() {
-        if (!apiBase) {
+        if (!apiBase || !documentsReady) {
           return;
         }
         try {
@@ -1673,10 +1807,38 @@
         return displayTargetName(code, code);
       }
 
+      function formalityLabel(formality) {
+        if (formality === "polite") return "Polite";
+        if (formality === "formal") return "Formal";
+        return "Casual";
+      }
+
+      function stripThink(value) {
+        return String(value)
+          .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, "")
+          .replace(/<think\b[^>]*>[\s\S]*$/gi, "")
+          .trim();
+      }
+
       function localizeError(error) {
         const code = error?.code || "";
         const message = error?.message || "";
         const normalized = message.toLowerCase();
+        if (code === "invalid_text") {
+          return "請先輸入需要翻譯的文字。";
+        }
+        if (code === "invalid_formality") {
+          return "請選擇 Casual、Polite 或 Formal。";
+        }
+        if (code === "text_too_long") {
+          return `文字不能超過 ${maxCharacters.toLocaleString("zh-HK")} 個字元。`;
+        }
+        if (code === "ai_not_configured") {
+          return "文字翻譯尚未設定，請稍後再試。";
+        }
+        if (code === "empty_translation") {
+          return "翻譯服務沒有返回譯文，請再試一次。";
+        }
         if (code === "quota_exhausted" || normalized.includes("quota exceeded")) {
           return "DeepL 本期免費配額已用完，請下個結算期再試。";
         }

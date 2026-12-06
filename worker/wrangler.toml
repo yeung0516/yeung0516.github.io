@@ -10,6 +10,14 @@ enabled = true
 [observability.logs]
 enabled = true
 
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
+# Wording translation. No API key: Workers AI uses the account free allocation.
+[ai]
+binding = "AI"
+
 [vars]
 ALLOWED_ORIGIN = "https://yeung0516.github.io"
 REQUESTS_PER_MINUTE = "6"
