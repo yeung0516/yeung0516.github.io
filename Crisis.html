@@ -82,10 +82,22 @@
   .chart-wrap { position: relative; height: 420px; }
   .chart-fallback { color: var(--muted); }
   .chart-fallback:empty, .meta:empty { display: none; }
+  .composition-note { margin: 0 0 14px; color: var(--muted); }
+  .composition { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px 22px; }
+  .composition li { border-top: 1px solid var(--line); padding-top: 10px; }
+  .composition-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .composition-head strong { font-size: 1rem; }
+  .composition-head span { color: var(--muted); font-size: 0.88rem; }
+  .composition-head em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+  .composition p { margin: 4px 0 0; }
   footer { color: var(--muted); font-size: 0.92rem; padding: 8px 0 40px; }
+  @media (min-width: 800px) {
+    .composition { grid-template-columns: 1fr 1fr; }
+  }
   @media (max-width: 700px) {
     .chart-wrap { height: 280px; }
     header, main, footer { width: min(1120px, calc(100% - 20px)); }
+    .composition-head em { margin-left: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -124,6 +136,84 @@
       <canvas id="chart"></canvas>
     </div>
     <p class="chart-fallback" id="chartNote" hidden></p>
+  </section>
+  <section class="panel" aria-labelledby="compositionHeading">
+    <h2 id="compositionHeading">指數組成</h2>
+    <p class="composition-note">綜合分數由下列項目按權重組成，權重合計為 100%。某一項暫時沒有讀數時，不會當成 0 分，其餘項目按權重重新分配。</p>
+    <ul class="composition">
+      <li>
+        <div class="composition-head"><strong>VIX 波動率</strong><span>VIX</span><em>15.67%</em></div>
+        <p>市場對短期波動的定價。它上升時，避險需求和資金緊張通常一起出現。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>聯邦基金利率變化</strong><span>Fed funds six-month change</span><em>9.04%</em></div>
+        <p>政策利率在半年內大幅上調或急降，都代表決策者正在追趕已經出現的壓力。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>密歇根消費者信心</strong><span>Michigan consumer sentiment</span><em>7.52%</em></div>
+        <p>家庭對收入和就業的看法會領先開支。信心急跌，往往和景氣轉差一起出現。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>收益率曲線 10Y−2Y</strong><span>10-year minus 2-year yield</span><em>7.07%</em></div>
+        <p>長短債息差倒掛，歷來領先美國衰退，反映市場預期增長和通脹將會放緩。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>高收益債 OAS</strong><span>US high-yield OAS</span><em>6.76%</em></div>
+        <p>高收益債相對國債的利差，量度信用壓力和投資者要求的違約補償。利差擴闊時，實體經濟往往隨後轉弱。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>廣義美元</strong><span>Broad dollar index</span><em>6.45%</em></div>
+        <p>美元在短期內急升，通常伴隨全球美元融資收緊，風險資產更容易受壓。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>隔夜融資壓力</strong><span>Overnight funding stress</span><em>6.37%</em></div>
+        <p>隔夜借貸成本若明顯高於政策利率，代表短期資金緊張，流動性壓力正在上升。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>初次申領失業金</strong><span>Initial jobless claims</span><em>5.34%</em></div>
+        <p>每週新申領失業金的人數，是就業市場轉折的高頻信號。人數升破近期常態，勞動需求正在轉弱。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>資金與內部人流向</strong><span>Fund and insider positioning</span><em>5.30%</em></div>
+        <p>基金由買入轉為淨賣出，或公司內部人偏於賣出，都代表持倉在撤退。資金淨流出會把這項壓力推高。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>行業廣度</strong><span>Sector breadth</span><em>5.07%</em></div>
+        <p>指數可以被少數大市值股票抬高。上漲是否廣泛、有多少股票仍站在長期趨勢之上，比指數一日的漲跌更能看出跌勢有沒有擴散。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>六個月動能</strong><span>Six-month S&amp;P 500 return</span><em>4.49%</em></div>
+        <p>中期價格趨勢是否已經轉弱。它不是領先的宏觀信號，但危機進行中會把指數拉高。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>CNN 恐懼與貪婪</strong><span>CNN Fear &amp; Greed</span><em>3.99%</em></div>
+        <p>市場情緒偏恐懼時，這項分數上升。它描述當下的情緒壓力，而不是預告下一次轉折。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>席勒 CAPE</strong><span>Shiller CAPE</span><em>3.99%</em></div>
+        <p>股價相對長期盈利是否偏貴。高估值對往後數年回報的啟示多於對下個月，但會放大其後跌勢的空間。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>認沽認購比</strong><span>Put/call ratio</span><em>3.19%</em></div>
+        <p>認沽相對認購增加，代表投資者正在買入下跌保護。保護需求上升時，市場對下跌的擔憂更重。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>聖路易斯聯儲金融壓力</strong><span>St. Louis Fed Financial Stress Index</span><em>2.58%</em></div>
+        <p>把利率、信用利差和波動放在一起的每週壓力。讀數高於長期平均時，緊張是全面的，而不只在單一市場。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>股債相關性</strong><span>S&amp;P 500 / long Treasury correlation</span><em>2.39%</em></div>
+        <p>股票和長債如果同向波動，股債分散就失效。這項看的是避險是否仍然有效。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>社交情緒</strong><span>Social sentiment</span><em>2.39%</em></div>
+        <p>公開討論轉熊，通常出現在價格已經波動之後。它放大已經發生的壓力，而不是領先宏觀轉折。</p>
+      </li>
+      <li>
+        <div class="composition-head"><strong>搜尋趨勢</strong><span>Search interest</span><em>2.39%</em></div>
+        <p>對股災、衰退和銀行擠兌的關注升溫，是家庭開始感到危機的痕跡。</p>
+      </li>
+    </ul>
   </section>
 </main>
 <footer>

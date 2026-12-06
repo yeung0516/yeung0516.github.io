@@ -103,3 +103,39 @@ test("the page fetches only the worker snapshot", async () => {
     assert.equal(script.includes(host), false, host);
   }
 });
+
+test("the composition section names every factor without feeds or citations", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../../Crisis.html", import.meta.url), "utf8");
+  const section = html.slice(html.indexOf('id="compositionHeading"'), html.indexOf("</main>"));
+  const names = [
+    "VIX 波動率",
+    "聯邦基金利率變化",
+    "密歇根消費者信心",
+    "收益率曲線 10Y−2Y",
+    "高收益債 OAS",
+    "廣義美元",
+    "隔夜融資壓力",
+    "初次申領失業金",
+    "資金與內部人流向",
+    "行業廣度",
+    "六個月動能",
+    "CNN 恐懼與貪婪",
+    "席勒 CAPE",
+    "認沽認購比",
+    "聖路易斯聯儲金融壓力",
+    "股債相關性",
+    "社交情緒",
+    "搜尋趨勢",
+  ];
+  assert.equal(section.length > 0, true);
+  for (const name of names) assert.equal(section.includes(name), true, name);
+  const weights = [...section.matchAll(/>(\d+\.\d+)%<\/em>/g)].map((match) => Number(match[1]));
+  assert.equal(weights.length, names.length);
+  const sum = weights.reduce((total, weight) => total + weight, 0);
+  assert.ok(Math.abs(sum - 100) < 0.05, String(sum));
+  for (const phrase of ["來源", "citation", "sourceUrl", "公式", "http", "FRED", "額度"]) {
+    assert.equal(section.includes(phrase), false, phrase);
+  }
+  assert.match(html, /Federal Reserve Bank of St\. Louis/);
+});
