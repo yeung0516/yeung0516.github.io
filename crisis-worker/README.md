@@ -11,7 +11,7 @@ The page also accepts `?api=` for a same-machine test, and uses its own origin w
 ## What runs where
 
 - Cron `17 */8 * * *` (one of the five cron triggers allowed on the free account) wakes the Worker every 8 hours, at 00:17, 08:17, and 16:17 UTC (08:17, 16:17, and 00:17 Asia/Hong_Kong).
-- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every 8-hour slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly.
+- Each wake performs at most one task, then republishes the snapshot. A dirty chart is rebuilt before the next upstream call. Other due work, including price history backfill, is taken in rotation so eleven FRED series cannot occupy every 8-hour slot. FRED series refresh every 48 hours; market prices, sector breadth, and social reads every 6 hours; CNN every 12 hours; Massive funding daily; FMP and Finnhub every 12 hours; SerpAPI and Shiller weekly. When the market-data secrets are set, that source takes one rotation slot and, on that wake only, makes at most three reads: index breadth, a short weekly capital-flow history, and one backup.
 - Cron and manual refresh share one short D1 lease, so they cannot overwrite each other's cursor or spend the same budget slot twice.
 - A manual refresh is `POST /admin/refresh` with `Authorization: Bearer $REFRESH_TOKEN`. It is not linked from the page. It runs one task and still obeys the shared budgets.
 - `GET /admin/usage` with the same token returns recent budget counters. It is not public.
@@ -30,7 +30,12 @@ npx wrangler secret put FMP_API_KEY
 npx wrangler secret put POLYGON_API_KEY
 npx wrangler secret put SERPAPI_API_KEY
 npx wrangler secret put REFRESH_TOKEN
+npx wrangler secret put MARKET_DATA_BASE_URL
+npx wrangler secret put MARKET_DATA_APP_KEY_ID
+npx wrangler secret put MARKET_DATA_PRIVATE_KEY
 ```
+
+`MARKET_DATA_PRIVATE_KEY` is a PEM used to sign quote reads. The base URL and key id stay in Worker secrets as well. Do not put those values in git or in the page.
 
 `POLYGON_API_KEY` is the Massive key from the former Polygon account. The funding request goes to `api.massive.com`.
 
@@ -64,6 +69,7 @@ Counters live in D1. A call that would reach the cap is not sent. The caps are s
 | Massive / Polygon | 5 requests/minute on an unsubscribed asset class | 4/minute and 40/day |
 | SerpAPI | 100/month in the task brief; the pricing page has also listed 250 | 40/month, and at most one search a week |
 | CNN, StockTwits, Reddit, Yahoo, Multpl | No documented free key; polite caps | See `src/budget.js` |
+| market-data | Set with the three secrets above | 12/day, and at most three reads on the wake that draws this source |
 
 SerpAPI is one Google Trends timeseries for `stock market crash`, `recession`, and `bank run`. pytrends is not used.
 
@@ -86,6 +92,7 @@ SerpAPI is one Google Trends timeseries for `stock market crash`, `recession`, a
 | Reddit `.json` | HTTP 403 from this network. The Worker still requests `r/stocks/hot.json` and ignores the failure. |
 | FMP 13F and Finnhub fund ownership | Not on the free plans, so they are not requested. Free substitutes: FRED Z.1 mutual-fund and ETF equity transactions, FMP latest open-market insider trades, and Finnhub insider sentiment for SPY. |
 | Shiller CAPE | Multpl and the Yale spreadsheet did not answer from this network (TLS failure). The Worker tries Multpl weekly and leaves CAPE blank when the page has no current value. |
+| Index breadth and capital flow | Optional market-data reads, labeled `market-data` on the snapshot. Breadth prefers the share of constituents rising and the share above their 200-day average. Weekly capital flow is averaged into fund flows. Short interest is stored for research and has no weight. SPY and VIXY prices are a silent backup when the primary price history is empty. |
 | SerpAPI / Finnhub / FMP / Massive | Not called until the matching secret exists. |
 
 FRED attribution, which the page prints: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
@@ -95,4 +102,8 @@ FRED attribution, which the page prints: "This product uses the FRED® API but i
 ```bash
 npm install
 npm test
+python3 research/test_panel.py
+python3 research/train_weights.py --quick
 ```
+
+The training script lives under `research/` and is not imported by the Worker. It fits XGBoost and CatBoost on `research/data/weekly_panel.csv` and checks `research/weights.json`. Install `research/requirements.txt` before the fit. The Worker score remains the weighted average in `src/scoring.js`.

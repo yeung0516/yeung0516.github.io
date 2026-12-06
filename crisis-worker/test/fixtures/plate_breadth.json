@@ -1,0 +1,546 @@
+{
+  "symbol": "US..SPX",
+  "n": 518,
+  "rows": [
+    {
+      "date": "2025-10-13",
+      "total_stock": 503.0,
+      "rise_count": 348.0,
+      "fall_count": 154.0,
+      "stock_ma200": 362.0,
+      "pct_rising": 69.18489065606362,
+      "pct_above_ma200": 71.96819085487077
+    },
+    {
+      "date": "2025-10-20",
+      "total_stock": 503.0,
+      "rise_count": 347.0,
+      "fall_count": 154.0,
+      "stock_ma200": 369.0,
+      "pct_rising": 68.98608349900597,
+      "pct_above_ma200": 73.35984095427436
+    },
+    {
+      "date": "2025-10-27",
+      "total_stock": 503.0,
+      "rise_count": 163.0,
+      "fall_count": 339.0,
+      "stock_ma200": 346.0,
+      "pct_rising": 32.40556660039761,
+      "pct_above_ma200": 68.78727634194831
+    },
+    {
+      "date": "2025-11-03",
+      "total_stock": 503.0,
+      "rise_count": 260.0,
+      "fall_count": 243.0,
+      "stock_ma200": 348.0,
+      "pct_rising": 51.689860834990064,
+      "pct_above_ma200": 69.18489065606362
+    },
+    {
+      "date": "2025-11-10",
+      "total_stock": 503.0,
+      "rise_count": 248.0,
+      "fall_count": 255.0,
+      "stock_ma200": 346.0,
+      "pct_rising": 49.30417495029821,
+      "pct_above_ma200": 68.78727634194831
+    },
+    {
+      "date": "2025-11-17",
+      "total_stock": 503.0,
+      "rise_count": 225.0,
+      "fall_count": 277.0,
+      "stock_ma200": 346.0,
+      "pct_rising": 44.731610337972164,
+      "pct_above_ma200": 68.78727634194831
+    },
+    {
+      "date": "2025-11-24",
+      "total_stock": 503.0,
+      "rise_count": 448.0,
+      "fall_count": 54.0,
+      "stock_ma200": 356.0,
+      "pct_rising": 89.06560636182903,
+      "pct_above_ma200": 70.77534791252485
+    },
+    {
+      "date": "2025-12-01",
+      "total_stock": 503.0,
+      "rise_count": 240.0,
+      "fall_count": 262.0,
+      "stock_ma200": 355.0,
+      "pct_rising": 47.713717693836976,
+      "pct_above_ma200": 70.57654075546719
+    },
+    {
+      "date": "2025-12-08",
+      "total_stock": 503.0,
+      "rise_count": 310.0,
+      "fall_count": 192.0,
+      "stock_ma200": 359.0,
+      "pct_rising": 61.63021868787276,
+      "pct_above_ma200": 71.37176938369781
+    },
+    {
+      "date": "2025-12-15",
+      "total_stock": 503.0,
+      "rise_count": 229.0,
+      "fall_count": 274.0,
+      "stock_ma200": 358.0,
+      "pct_rising": 45.52683896620278,
+      "pct_above_ma200": 71.17296222664015
+    },
+    {
+      "date": "2025-12-22",
+      "total_stock": 503.0,
+      "rise_count": 376.0,
+      "fall_count": 125.0,
+      "stock_ma200": 366.0,
+      "pct_rising": 74.75149105367794,
+      "pct_above_ma200": 72.76341948310139
+    },
+    {
+      "date": "2025-12-29",
+      "total_stock": 503.0,
+      "rise_count": 206.0,
+      "fall_count": 297.0,
+      "stock_ma200": 365.0,
+      "pct_rising": 40.95427435387674,
+      "pct_above_ma200": 72.56461232604374
+    },
+    {
+      "date": "2026-01-05",
+      "total_stock": 503.0,
+      "rise_count": 363.0,
+      "fall_count": 140.0,
+      "stock_ma200": 380.0,
+      "pct_rising": 72.16699801192843,
+      "pct_above_ma200": 75.54671968190854
+    },
+    {
+      "date": "2026-01-12",
+      "total_stock": 502.0,
+      "rise_count": 278.0,
+      "fall_count": 223.0,
+      "stock_ma200": 383.0,
+      "pct_rising": 55.37848605577689,
+      "pct_above_ma200": 76.29482071713147
+    },
+    {
+      "date": "2026-01-19",
+      "total_stock": 503.0,
+      "rise_count": 219.0,
+      "fall_count": 282.0,
+      "stock_ma200": 381.0,
+      "pct_rising": 43.538767395626245,
+      "pct_above_ma200": 75.7455268389662
+    },
+    {
+      "date": "2026-01-26",
+      "total_stock": 503.0,
+      "rise_count": 255.0,
+      "fall_count": 247.0,
+      "stock_ma200": 379.0,
+      "pct_rising": 50.695825049701796,
+      "pct_above_ma200": 75.3479125248509
+    },
+    {
+      "date": "2026-02-02",
+      "total_stock": 503.0,
+      "rise_count": 337.0,
+      "fall_count": 166.0,
+      "stock_ma200": 377.0,
+      "pct_rising": 66.99801192842942,
+      "pct_above_ma200": 74.95029821073558
+    },
+    {
+      "date": "2026-02-09",
+      "total_stock": 503.0,
+      "rise_count": 267.0,
+      "fall_count": 235.0,
+      "stock_ma200": 378.0,
+      "pct_rising": 53.08151093439364,
+      "pct_above_ma200": 75.14910536779324
+    },
+    {
+      "date": "2026-02-16",
+      "total_stock": 503.0,
+      "rise_count": 301.0,
+      "fall_count": 202.0,
+      "stock_ma200": 379.0,
+      "pct_rising": 59.84095427435388,
+      "pct_above_ma200": 75.3479125248509
+    },
+    {
+      "date": "2026-02-23",
+      "total_stock": 503.0,
+      "rise_count": 292.0,
+      "fall_count": 211.0,
+      "stock_ma200": 379.0,
+      "pct_rising": 58.05168986083499,
+      "pct_above_ma200": 75.3479125248509
+    },
+    {
+      "date": "2026-03-02",
+      "total_stock": 503.0,
+      "rise_count": 131.0,
+      "fall_count": 372.0,
+      "stock_ma200": 367.0,
+      "pct_rising": 26.043737574552683,
+      "pct_above_ma200": 72.96222664015905
+    },
+    {
+      "date": "2026-03-09",
+      "total_stock": 503.0,
+      "rise_count": 120.0,
+      "fall_count": 383.0,
+      "stock_ma200": 348.0,
+      "pct_rising": 23.856858846918488,
+      "pct_above_ma200": 69.18489065606362
+    },
+    {
+      "date": "2026-03-16",
+      "total_stock": 503.0,
+      "rise_count": 163.0,
+      "fall_count": 340.0,
+      "stock_ma200": 340.0,
+      "pct_rising": 32.40556660039761,
+      "pct_above_ma200": 67.59443339960238
+    },
+    {
+      "date": "2026-03-23",
+      "total_stock": 503.0,
+      "rise_count": 219.0,
+      "fall_count": 283.0,
+      "stock_ma200": 335.0,
+      "pct_rising": 43.538767395626245,
+      "pct_above_ma200": 66.6003976143141
+    },
+    {
+      "date": "2026-03-30",
+      "total_stock": 503.0,
+      "rise_count": 405.0,
+      "fall_count": 97.0,
+      "stock_ma200": 344.0,
+      "pct_rising": 80.51689860834989,
+      "pct_above_ma200": 68.389662027833
+    },
+    {
+      "date": "2026-04-06",
+      "total_stock": 503.0,
+      "rise_count": 331.0,
+      "fall_count": 171.0,
+      "stock_ma200": 352.0,
+      "pct_rising": 65.8051689860835,
+      "pct_above_ma200": 69.98011928429423
+    },
+    {
+      "date": "2026-04-13",
+      "total_stock": 503.0,
+      "rise_count": 379.0,
+      "fall_count": 124.0,
+      "stock_ma200": 368.0,
+      "pct_rising": 75.3479125248509,
+      "pct_above_ma200": 73.1610337972167
+    },
+    {
+      "date": "2026-04-20",
+      "total_stock": 503.0,
+      "rise_count": 188.0,
+      "fall_count": 315.0,
+      "stock_ma200": 366.0,
+      "pct_rising": 37.37574552683897,
+      "pct_above_ma200": 72.76341948310139
+    },
+    {
+      "date": "2026-04-27",
+      "total_stock": 503.0,
+      "rise_count": 268.0,
+      "fall_count": 235.0,
+      "stock_ma200": 363.0,
+      "pct_rising": 53.28031809145129,
+      "pct_above_ma200": 72.16699801192843
+    },
+    {
+      "date": "2026-05-04",
+      "total_stock": 503.0,
+      "rise_count": 216.0,
+      "fall_count": 286.0,
+      "stock_ma200": 356.0,
+      "pct_rising": 42.94234592445328,
+      "pct_above_ma200": 70.77534791252485
+    },
+    {
+      "date": "2026-05-11",
+      "total_stock": 503.0,
+      "rise_count": 172.0,
+      "fall_count": 329.0,
+      "stock_ma200": 346.0,
+      "pct_rising": 34.1948310139165,
+      "pct_above_ma200": 68.78727634194831
+    },
+    {
+      "date": "2026-05-18",
+      "total_stock": 503.0,
+      "rise_count": 380.0,
+      "fall_count": 123.0,
+      "stock_ma200": 352.0,
+      "pct_rising": 75.54671968190854,
+      "pct_above_ma200": 69.98011928429423
+    },
+    {
+      "date": "2026-05-25",
+      "total_stock": 503.0,
+      "rise_count": 230.0,
+      "fall_count": 272.0,
+      "stock_ma200": 358.0,
+      "pct_rising": 45.72564612326044,
+      "pct_above_ma200": 71.17296222664015
+    },
+    {
+      "date": "2026-06-01",
+      "total_stock": 503.0,
+      "rise_count": 278.0,
+      "fall_count": 224.0,
+      "stock_ma200": 354.0,
+      "pct_rising": 55.26838966202783,
+      "pct_above_ma200": 70.37773359840955
+    },
+    {
+      "date": "2026-06-08",
+      "total_stock": 503.0,
+      "rise_count": 349.0,
+      "fall_count": 154.0,
+      "stock_ma200": 369.0,
+      "pct_rising": 69.38369781312127,
+      "pct_above_ma200": 73.35984095427436
+    },
+    {
+      "date": "2026-06-15",
+      "total_stock": 503.0,
+      "rise_count": 182.0,
+      "fall_count": 320.0,
+      "stock_ma200": 352.0,
+      "pct_rising": 36.18290258449304,
+      "pct_above_ma200": 69.98011928429423
+    },
+    {
+      "date": "2026-06-22",
+      "total_stock": 503.0,
+      "rise_count": 333.0,
+      "fall_count": 170.0,
+      "stock_ma200": 368.0,
+      "pct_rising": 66.2027833001988,
+      "pct_above_ma200": 73.1610337972167
+    },
+    {
+      "date": "2026-06-29",
+      "total_stock": 502.0,
+      "rise_count": 317.0,
+      "fall_count": 184.0,
+      "stock_ma200": 379.0,
+      "pct_rising": 63.147410358565736,
+      "pct_above_ma200": 75.4980079681275
+    },
+    {
+      "date": "2026-07-06",
+      "total_stock": 503.0,
+      "rise_count": 214.0,
+      "fall_count": 288.0,
+      "stock_ma200": 371.0,
+      "pct_rising": 42.54473161033797,
+      "pct_above_ma200": 73.75745526838966
+    },
+    {
+      "date": "2026-07-13",
+      "total_stock": 503.0,
+      "rise_count": 277.0,
+      "fall_count": 226.0,
+      "stock_ma200": 375.0,
+      "pct_rising": 55.069582504970185,
+      "pct_above_ma200": 74.55268389662028
+    },
+    {
+      "date": "2026-07-20",
+      "total_stock": 503.0,
+      "rise_count": 262.0,
+      "fall_count": 241.0,
+      "stock_ma200": 375.0,
+      "pct_rising": 52.087475149105366,
+      "pct_above_ma200": 74.55268389662028
+    },
+    {
+      "date": "2026-07-27",
+      "total_stock": 503.0,
+      "rise_count": 290.0,
+      "fall_count": 213.0,
+      "stock_ma200": 380.0,
+      "pct_rising": 57.65407554671968,
+      "pct_above_ma200": 75.54671968190854
+    },
+    {
+      "date": "2026-08-03",
+      "total_stock": 503.0,
+      "rise_count": 355.0,
+      "fall_count": 148.0,
+      "stock_ma200": 394.0,
+      "pct_rising": 70.57654075546719,
+      "pct_above_ma200": 78.33001988071571
+    },
+    {
+      "date": "2026-08-10",
+      "total_stock": 503.0,
+      "rise_count": 299.0,
+      "fall_count": 202.0,
+      "stock_ma200": 395.0,
+      "pct_rising": 59.443339960238575,
+      "pct_above_ma200": 78.52882703777337
+    },
+    {
+      "date": "2026-08-17",
+      "total_stock": 503.0,
+      "rise_count": 203.0,
+      "fall_count": 300.0,
+      "stock_ma200": 399.0,
+      "pct_rising": 40.357852882703774,
+      "pct_above_ma200": 79.32405566600397
+    },
+    {
+      "date": "2026-08-24",
+      "total_stock": 503.0,
+      "rise_count": 219.0,
+      "fall_count": 284.0,
+      "stock_ma200": 392.0,
+      "pct_rising": 43.538767395626245,
+      "pct_above_ma200": 77.9324055666004
+    },
+    {
+      "date": "2026-08-31",
+      "total_stock": 503.0,
+      "rise_count": 215.0,
+      "fall_count": 288.0,
+      "stock_ma200": 380.0,
+      "pct_rising": 42.74353876739563,
+      "pct_above_ma200": 75.54671968190854
+    },
+    {
+      "date": "2026-09-07",
+      "total_stock": 502.0,
+      "rise_count": 123.0,
+      "fall_count": 378.0,
+      "stock_ma200": 370.0,
+      "pct_rising": 24.50199203187251,
+      "pct_above_ma200": 73.70517928286853
+    },
+    {
+      "date": "2026-09-14",
+      "total_stock": 503.0,
+      "rise_count": 138.0,
+      "fall_count": 365.0,
+      "stock_ma200": 360.0,
+      "pct_rising": 27.435387673956264,
+      "pct_above_ma200": 71.57057654075547
+    },
+    {
+      "date": "2026-09-21",
+      "total_stock": 503.0,
+      "rise_count": 218.0,
+      "fall_count": 285.0,
+      "stock_ma200": 359.0,
+      "pct_rising": 43.33996023856859,
+      "pct_above_ma200": 71.37176938369781
+    },
+    {
+      "date": "2026-09-28",
+      "total_stock": 503.0,
+      "rise_count": 172.0,
+      "fall_count": 330.0,
+      "stock_ma200": 348.0,
+      "pct_rising": 34.1948310139165,
+      "pct_above_ma200": 69.18489065606362
+    },
+    {
+      "date": "2026-10-05",
+      "total_stock": 503.0,
+      "rise_count": 353.0,
+      "fall_count": 147.0,
+      "stock_ma200": 359.0,
+      "pct_rising": 70.17892644135189,
+      "pct_above_ma200": 71.37176938369781
+    },
+    {
+      "date": "2026-10-12",
+      "total_stock": 503.0,
+      "rise_count": 352.0,
+      "fall_count": 151.0,
+      "stock_ma200": 375.0,
+      "pct_rising": 69.98011928429423,
+      "pct_above_ma200": 74.55268389662028
+    },
+    {
+      "date": "2026-10-19",
+      "total_stock": 503.0,
+      "rise_count": 331.0,
+      "fall_count": 172.0,
+      "stock_ma200": 384.0,
+      "pct_rising": 65.8051689860835,
+      "pct_above_ma200": 76.34194831013916
+    },
+    {
+      "date": "2026-10-26",
+      "total_stock": 503.0,
+      "rise_count": 323.0,
+      "fall_count": 180.0,
+      "stock_ma200": 387.0,
+      "pct_rising": 64.21471172962227,
+      "pct_above_ma200": 76.93836978131213
+    },
+    {
+      "date": "2026-11-02",
+      "total_stock": 503.0,
+      "rise_count": 263.0,
+      "fall_count": 239.0,
+      "stock_ma200": 389.0,
+      "pct_rising": 52.286282306163024,
+      "pct_above_ma200": 77.33598409542743
+    },
+    {
+      "date": "2026-11-09",
+      "total_stock": 503.0,
+      "rise_count": 402.0,
+      "fall_count": 101.0,
+      "stock_ma200": 391.0,
+      "pct_rising": 79.92047713717693,
+      "pct_above_ma200": 77.73359840954275
+    },
+    {
+      "date": "2026-11-16",
+      "total_stock": 503.0,
+      "rise_count": 32.0,
+      "fall_count": 471.0,
+      "stock_ma200": 367.0,
+      "pct_rising": 6.36182902584493,
+      "pct_above_ma200": 72.96222664015905
+    },
+    {
+      "date": "2026-11-23",
+      "total_stock": 503.0,
+      "rise_count": 486.0,
+      "fall_count": 17.0,
+      "stock_ma200": 390.0,
+      "pct_rising": 96.62027833001989,
+      "pct_above_ma200": 77.53479125248509
+    },
+    {
+      "date": "2026-11-30",
+      "total_stock": 503.0,
+      "rise_count": 291.0,
+      "fall_count": 211.0,
+      "stock_ma200": 387.0,
+      "pct_rising": 57.85288270377733,
+      "pct_above_ma200": 76.93836978131213
+    }
+  ]
+}

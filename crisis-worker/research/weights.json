@@ -1,0 +1,148 @@
+{
+  "version": "2026-12-06",
+  "timezone_note": "Market series use exchange/session dates; box local zone is Asia/Hong_Kong.",
+  "target": {
+    "id": "fwd_dd21_score",
+    "definition": "Next-21-trading-day maximum SPY drawdown from the observation date, clipped at 25% and scaled to 0-100 (25% DD => 100).",
+    "secondary_diagnostic": "fwd_rv21_score = next-21d annualized realized vol clipped at 40% and scaled to 0-100.",
+    "frequency": "weekly (Friday)",
+    "validation": "expanding walk-forward: min train 104 weeks, test 26, step 26; final holdout last 26 weeks",
+    "window": {
+      "start": "2017-01-06",
+      "end": "2026-10-30"
+    },
+    "holdout": {
+      "start": "2026-05-08",
+      "end": "2026-10-30"
+    }
+  },
+  "model_comparison": {
+    "xgboost_oos": {
+      "rmse": 20.33480586420417,
+      "mae": 14.12657468518365,
+      "r2": -1.037440544282123,
+      "n": 390
+    },
+    "catboost_oos": {
+      "rmse": 18.35747833653966,
+      "mae": 12.40947874747836,
+      "r2": -0.6604696111260595,
+      "n": 390
+    },
+    "ensemble_oos": {
+      "rmse": 19.142509816868145,
+      "mae": 13.091019438263212,
+      "r2": -0.8055213990126386,
+      "n": 390
+    },
+    "heuristic_reference": {
+      "rmse": 15.103148686718837,
+      "mae": 9.386573654743813,
+      "r2": -0.1610465422955516,
+      "n": 513
+    },
+    "holdout": {
+      "xgb": {
+        "rmse": 9.627853072528039,
+        "mae": 6.181290123337015,
+        "r2": -0.1636269982264027,
+        "n": 26
+      },
+      "cat": {
+        "rmse": 9.454790242660096,
+        "mae": 5.563996256860289,
+        "r2": -0.12217006093352945,
+        "n": 26
+      },
+      "linear": {
+        "rmse": 10.500634132948727,
+        "mae": 8.297310143232934,
+        "r2": -0.3841588531073137,
+        "n": 26
+      }
+    },
+    "rank_ic_note": "CatBoost beat XGBoost on RMSE; both had weak/near-zero Spearman IC versus the forward-drawdown target. The existing heuristic score had higher IC (~0.27). Production therefore keeps a transparent weighted average and only gently shifts weights using model attribution + prior shrinkage.",
+    "preferred_tree_model": "catboost",
+    "production_form": "weighted_average_of_factor_scores"
+  },
+  "weighting_method": {
+    "steps": [
+      "Fit XGBoost and CatBoost on scored factors with walk-forward validation",
+      "Extract SHAP |mean| / importances and positive linear coefficients",
+      "Blend attribution signals and apply coverage filters",
+      "Shrink 0.55 toward the live prior weights and 0.45 toward learned shares for overlapping factors",
+      "Keep live-only factors (fundingStress, fearGreed, putCall, cape, social, searchTrends) at reduced prior mass",
+      "Reject standalone capitalFlow weight (negative residual IC after heuristic)",
+      "Reject shortInterest weight (coverage 0.12)",
+      "Upgrade breadth backend to index plate rising/MA200 while keeping the breadth id"
+    ]
+  },
+  "weights": {
+    "breadth": 0.0507,
+    "cape": 0.0399,
+    "consumerSentiment": 0.0752,
+    "correlation": 0.0239,
+    "creditSpread": 0.0676,
+    "dollar": 0.0645,
+    "fearGreed": 0.0399,
+    "fedFunds": 0.0904,
+    "financialStress": 0.0258,
+    "fundFlows": 0.053,
+    "fundingStress": 0.0637,
+    "initialClaims": 0.0534,
+    "momentum": 0.0449,
+    "putCall": 0.0319,
+    "searchTrends": 0.0239,
+    "social": 0.0239,
+    "vix": 0.1567,
+    "yieldCurve": 0.0707
+  },
+  "weight_sum": 1.0,
+  "alt_data_decisions": {
+    "breadth_plate_upgrade": "accepted as breadth data source (IC~0.21, residual IC~0.05)",
+    "capital_flow_series": "store and use inside fundFlows positioning composite / backup; not a separate production weight",
+    "short_interest": "collect biweekly for research; no production weight until longer history",
+    "daily_short_volume": "too short (~1 month); reject",
+    "option_iv_contract": "too short (~1 month); reject for weights; optional live overlay later",
+    "community_search": "no usable history; reject as weighted factor",
+    "vol_etf_klines": "VIXY/UVXY accepted as silent price/vol backup only; cash VIX index symbol invalid on market-data feed",
+    "fx": "existing dollar factor via DTWEXBGS retained; no new FX weight"
+  },
+  "attribution": {
+    "worker_formula": "contribution_i = score_i * weight_i; composite = sum(contribution_i)/sum(available weights); share_i = contribution_i / sum(abs(contributions))",
+    "training_shap_files": [
+      "reports/ATTRIBUTION_REPORT.md",
+      "plots/shap_summary_xgb.png",
+      "plots/attribution_importance.png"
+    ]
+  },
+  "compared_to_previous_live_weights": {
+    "previous": {
+      "vix": 0.1,
+      "creditSpread": 0.11,
+      "yieldCurve": 0.1,
+      "fundingStress": 0.08,
+      "momentum": 0.06,
+      "breadth": 0.06,
+      "initialClaims": 0.06,
+      "fearGreed": 0.05,
+      "putCall": 0.04,
+      "cape": 0.05,
+      "consumerSentiment": 0.05,
+      "financialStress": 0.03,
+      "correlation": 0.03,
+      "social": 0.04,
+      "fundFlows": 0.04,
+      "searchTrends": 0.04,
+      "fedFunds": 0.03,
+      "dollar": 0.03
+    },
+    "notable_shifts": [
+      "vix up (strongest univariate IC)",
+      "fedFunds and dollar modestly up (macro stress channel in sample)",
+      "creditSpread down (unstable/short overlapping sample in weekly panel)",
+      "social/searchTrends slightly down (no offline history; keep live but smaller)",
+      "no new standalone capitalFlow weight"
+    ]
+  }
+}

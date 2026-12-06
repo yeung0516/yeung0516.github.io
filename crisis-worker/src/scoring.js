@@ -1,25 +1,28 @@
 // Weights sum to 1. Missing factors are left out and the rest are renormalized.
 // A missing factor is not scored as zero: zero would make every outage look calm.
 
+// Production weights from the 2026-12-06 forward-drawdown fit. Sum is 1.
+// capitalFlow and shortInterest stay out of this map: capital flow is a
+// fundFlows input, and short interest is research-only.
 export const WEIGHTS = {
-  vix: 0.10,
-  creditSpread: 0.11,
-  yieldCurve: 0.10,
-  fundingStress: 0.08,
-  momentum: 0.06,
-  breadth: 0.06,
-  initialClaims: 0.06,
-  fearGreed: 0.05,
-  putCall: 0.04,
-  cape: 0.05,
-  consumerSentiment: 0.05,
-  financialStress: 0.03,
-  correlation: 0.03,
-  social: 0.04,
-  fundFlows: 0.04,
-  searchTrends: 0.04,
-  fedFunds: 0.03,
-  dollar: 0.03,
+  vix: 0.1567,
+  creditSpread: 0.0676,
+  yieldCurve: 0.0707,
+  fundingStress: 0.0637,
+  momentum: 0.0449,
+  breadth: 0.0507,
+  initialClaims: 0.0534,
+  fearGreed: 0.0399,
+  putCall: 0.0319,
+  cape: 0.0399,
+  consumerSentiment: 0.0752,
+  financialStress: 0.0258,
+  correlation: 0.0239,
+  social: 0.0239,
+  fundFlows: 0.053,
+  searchTrends: 0.0239,
+  fedFunds: 0.0904,
+  dollar: 0.0645,
 };
 
 export function clampScore(value) {
@@ -70,6 +73,36 @@ export function scoreMomentum(rocPercent) {
 
 export function scoreBreadth(percentUp) {
   return clampScore((50 - percentUp) * 2);
+}
+
+// Constituent breadth. Percent rising uses the same anchor as sector breadth.
+// Percent above the 200-day average is stricter: 60% is calm, 20% is the top of the scale.
+export function scoreAboveMa200(percentAbove) {
+  return clampScore((60 - percentAbove) * 2.5);
+}
+
+export function scorePlateBreadth({ riseCount, totalStock, aboveMa200 } = {}) {
+  if (!Number.isFinite(totalStock) || totalStock <= 0) return null;
+  const parts = [];
+  if (Number.isFinite(riseCount)) parts.push(scoreBreadth((riseCount / totalStock) * 100));
+  if (Number.isFinite(aboveMa200)) parts.push(scoreAboveMa200((aboveMa200 / totalStock) * 100));
+  if (!parts.length) return null;
+  return parts.reduce((sum, value) => sum + value, 0) / parts.length;
+}
+
+// Positive z means the latest flow is below its recent mean (outflow => stress).
+export function capitalFlowZ(latest, history) {
+  const values = (history || []).filter(Number.isFinite);
+  if (!Number.isFinite(latest) || values.length < 7) return null;
+  const mean = average(values);
+  const variance = average(values.map((value) => (value - mean) ** 2));
+  if (!variance) return null;
+  return (mean - latest) / Math.sqrt(variance);
+}
+
+export function scoreCapitalFlowZ(z) {
+  if (!Number.isFinite(z)) return null;
+  return clampScore((z / 2) * 100);
 }
 
 export function scoreFearGreed(greedScore) {
@@ -142,12 +175,8 @@ export function yoyPercent(points) {
 export function flowStress(points) {
   if (!points || points.length < 8) return null;
   const latest = points[points.length - 1][1];
-  const history = points.slice(-21, -1).map((point) => point[1]).filter(Number.isFinite);
-  if (history.length < 7 || !Number.isFinite(latest)) return null;
-  const sd = stdev(history);
-  if (!sd) return null;
-  const z = (average(history) - latest) / sd;
-  return clampScore((z / 2) * 100);
+  const history = points.slice(-21, -1).map((point) => point[1]);
+  return scoreCapitalFlowZ(capitalFlowZ(latest, history));
 }
 
 export function changeOverDays(points, days) {
@@ -265,6 +294,27 @@ export function logReturns(closes) {
   return out;
 }
 
+// contribution = score * weight for factors that are actually in the composite.
+// share = contribution / sum(|contribution|). This does not replace composite().
+export function attributionFromReadings(readings) {
+  const rows = [];
+  for (const reading of readings || []) {
+    if (!reading || reading.status !== "ok" || !reading.id) continue;
+    if (!Number.isFinite(reading.score) || !Number.isFinite(reading.weight)) continue;
+    rows.push({
+      id: reading.id,
+      score: reading.score,
+      weight: reading.weight,
+      contribution: reading.score * reading.weight,
+    });
+  }
+  const absSum = rows.reduce((sum, row) => sum + Math.abs(row.contribution), 0);
+  return rows.map((row) => ({
+    ...row,
+    share: absSum ? row.contribution / absSum : 0,
+  }));
+}
+
 export function composite(readings) {
   let weighted = 0;
   let weight = 0;
@@ -365,9 +415,9 @@ export const FACTOR_META = [
     maxAgeDays: 10,
     name: "行業廣度",
     nameEN: "Sector breadth",
-    unit: "percent of sectors up",
-    formula: "危機分數 = (50 − 上漲行業占比) × 2。11 個 SPDR 行業 ETF 裡上漲不足一半才加分。",
-    why: "指數可以被少數大市值股票抬高。行業同步轉弱比指數本身的漲跌日更接近廣度。這不是紐約證交所漲跌家數線。",
+    unit: "percent",
+    formula: "優先使用指數成分。上漲占比 = 上漲家數 / 成分股數 × 100，分數 = (50 − 占比) × 2。站上 200 日均線占比 = 該家數 / 成分股數 × 100，分數 = (60 − 占比) × 2.5。兩項都有時取平均。沒有成分讀數時，改用 11 個行業 ETF 的上漲占比，分數 = (50 − 占比) × 2。",
+    why: "指數可以被少數大市值股票抬高。成分股裡上漲的比例，以及站上 200 日均線的比例，比指數本身的一日漲跌更接近廣度。沒有這組讀數時才退回行業 ETF。這不是紐約證交所漲跌家數線。",
     citation: "Zweig, M. (1990). Winning on Wall Street. 此處用 11 個行業 ETF 的一日漲跌，而不是個股漲跌家數。",
     sourceUrl: "https://finance.yahoo.com/quote/XLF/",
     thresholds: "上漲行業 ≥ 50% 為正常；30–50% 為警示；< 30% 為緊張。",
@@ -492,8 +542,8 @@ export const FACTOR_META = [
     name: "資金與內部人流向",
     nameEN: "Fund and insider positioning",
     unit: "mixed",
-    formula: "基金：最近一季淨買入相對自身歷史的標準差，低於均值（淨賣出）才加分。內部人：公開市場買入與賣出的賣出占比。可用部分取平均。",
-    why: "FMP 免費計劃不包含 13F 機構持倉，Finnhub 的基金持倉端點是付費項。免費且可核對的替代是聯儲 Z.1 的基金股票淨買入，加上 FMP 免費的最新內部人成交和 Finnhub 免費的內部人情緒。",
+    formula: "基金：最近一季淨買入相對自身歷史的標準差，低於均值（淨賣出）才加分。資金流：主力淨流入相對近端均值的標準差，淨流出才加分，分數限制在 0–100。內部人：公開市場買入與賣出的賣出占比。資金部分與持倉部分各自平均，再把有讀數的組平均。",
+    why: "FMP 免費計劃不包含 13F 機構持倉，Finnhub 的基金持倉端點是付費項。免費且可核對的替代是聯儲 Z.1 的基金股票淨買入，加上 FMP 免費的最新內部人成交和 Finnhub 免費的內部人情緒。週資金淨流併入同一因子，淨流出視為壓力。短倉序列只留作研究，不進入權重。",
     citation: "Board of Governors, Financial Accounts of the United States (Z.1). Geanakoplos, J. (2010). The Leverage Cycle.",
     sourceUrl: "https://fred.stlouisfed.org/series/BOGZ1FA653064100Q",
     thresholds: "淨買入或內部人偏買為正常；輕微淨賣出為警示；明顯低於自身歷史或賣出主導為緊張。",

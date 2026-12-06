@@ -46,6 +46,10 @@ export const BUDGETS = {
   shiller: [
     { kind: "day", limit: 2 },
   ],
+  // One wake reads breadth, weekly capital flow, and a single backup.
+  marketData: [
+    { kind: "day", limit: 12 },
+  ],
 };
 
 export function windowStart(now, kind) {
