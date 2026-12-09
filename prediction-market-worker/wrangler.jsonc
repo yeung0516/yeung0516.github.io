@@ -1,0 +1,49 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prediction-markets",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // One cron. Free accounts allow 5 cron triggers across every Worker.
+  // crisis-indicator already uses one (17 */8 * * *). */15 is every 15 minutes:
+  // 96 wakes a day, one page of each feed per wake, not a tight loop.
+  // See README.md for the free-tier budget this stays inside.
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://yeung0516.github.io",
+    // Public Gamma tag slug "recurring" (verified 2026-12-09). Not a secret.
+    // Used only as exclude_tag_id so the non-recurring page is not buried
+    // under 5-minute crypto listings. Rows are still classified from fields.
+    "POLYMARKET_RECURRING_TAG_ID": "101757"
+  },
+  // Create the database before deploy and replace both ids.
+  // The zeros are a placeholder so this file parses. They are not a live database.
+  //   npx wrangler d1 create prediction-markets
+  //   npx wrangler d1 migrations apply prediction-markets --remote
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prediction-markets",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Optional manual refresh. Never put the value in this file or in HTML:
+  //   npx wrangler secret put REFRESH_TOKEN
+}

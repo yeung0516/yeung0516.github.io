@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://*.workers.dev http://localhost:8787 http://127.0.0.1:8787; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Prediction markets</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f3f6f8;
+    --card: #ffffff;
+    --ink: #1c2833;
+    --muted: #5c6b78;
+    --line: #d5dee6;
+    --accent: #0f6f8c;
+    --accent-soft: #e5f4f8;
+    --new: #1f7a4d;
+    --new-bg: #e7f6ee;
+    --pending: #8a5a12;
+    --pending-bg: #fff4df;
+    --danger: #8d2f2f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  header, main, footer { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+  header { padding: 28px 0 8px; }
+  h1 { margin: 0 0 8px; font-size: 1.8rem; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .lede, .meta { margin: 0 0 8px; color: var(--muted); }
+  .meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .note, .panel, .status {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .note { padding: 12px 14px; margin: 16px 0; }
+  .panel { padding: 14px; margin-bottom: 14px; }
+  form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+  input, select, button {
+    font: inherit;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  input:focus, select:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .check { flex-direction: row; align-items: center; gap: 8px; align-self: end; }
+  .check input { width: 1.1rem; height: 1.1rem; }
+  .actions { display: flex; align-items: end; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    cursor: pointer;
+  }
+  button:hover { background: #0c5b73; }
+  .summary { margin: 0 0 10px; color: var(--muted); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+  caption { text-align: left; padding: 12px 14px 0; font-weight: 650; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); background: #f8fbfc; }
+  td a { color: var(--accent); }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; font-weight: 650; }
+  .badge.new { background: var(--new-bg); color: var(--new); }
+  .badge.pending { background: var(--pending-bg); color: var(--pending); }
+  .tag { display: inline-block; margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
+  .status { padding: 14px; margin: 14px 0; }
+  .status.error { color: var(--danger); }
+  footer { padding: 8px 0 36px; color: var(--muted); font-size: 0.9rem; }
+  footer a { color: var(--accent); }
+  @media (max-width: 800px) {
+    form { grid-template-columns: 1fr 1fr; }
+    header, main, footer { width: min(1120px, calc(100% - 20px)); }
+  }
+  @media (max-width: 560px) { form { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prediction <span>markets</span></h1>
+  <p class="lede">One shared dataset for every visitor. Rows come from the scheduled collector, which reads the public Kalshi and Polymarket APIs.</p>
+  <p class="meta">Times shown in Hong Kong Time (<strong>Asia/Hong_Kong</strong>). Stored as UTC. <time id="clock"></time></p>
+  <p class="meta">Visitors this week: <strong id="visitorCount">—</strong>. Counted once per browser per week. The server stores the weekly total only.</p>
+</header>
+<main>
+  <p class="note" id="pendingNote">Polymarket rows are marked pending only when a public Gamma response sets pendingDeployment or deploying to true. If that list is empty, the public feed did not include those markets.</p>
+  <section class="panel">
+    <form id="filters">
+      <label>Platform
+        <select id="platform" name="platform">
+          <option value="all">Kalshi and Polymarket</option>
+          <option value="kalshi">Kalshi</option>
+          <option value="polymarket">Polymarket</option>
+        </select>
+      </label>
+      <label>Status
+        <select id="status" name="status">
+          <option value="all">New and pending</option>
+          <option value="new">New</option>
+          <option value="pending">Pending go-live</option>
+        </select>
+      </label>
+      <label>Category
+        <select id="category" name="category">
+          <option value="">All categories</option>
+        </select>
+      </label>
+      <label>Search
+        <input id="q" name="q" type="search" maxlength="80" autocomplete="off" placeholder="Title, ticker, or series">
+      </label>
+      <label>Listed from
+        <input id="listedFrom" name="listedFrom" type="date" aria-describedby="dateHint">
+      </label>
+      <label>Listed to
+        <input id="listedTo" name="listedTo" type="date">
+      </label>
+      <label>Go-live from
+        <input id="openFrom" name="openFrom" type="date">
+      </label>
+      <label>Go-live to
+        <input id="openTo" name="openTo" type="date">
+      </label>
+      <label>Sort
+        <select id="sort" name="sort">
+          <option value="open_at">Go-live time</option>
+          <option value="listed_at">Listed time</option>
+          <option value="platform">Platform</option>
+          <option value="category">Category</option>
+          <option value="title">Title</option>
+        </select>
+      </label>
+      <label>Direction
+        <select id="dir" name="dir">
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </label>
+      <label class="check">
+        <input id="hideRecurring" name="hideRecurring" type="checkbox" checked>
+        Hide recurring short-horizon series
+      </label>
+      <div class="actions">
+        <button id="reset" type="button">Reset filters</button>
+      </div>
+    </form>
+    <p id="dateHint" class="meta">Date filters use Hong Kong calendar dates. Settings stay in this browser.</p>
+  </section>
+  <p class="summary" id="summaryLine"></p>
+  <div class="table-wrap">
+    <table>
+      <caption>Shared market list</caption>
+      <thead>
+        <tr>
+          <th scope="col">Platform</th>
+          <th scope="col">Title</th>
+          <th scope="col">Category</th>
+          <th scope="col">Status</th>
+          <th scope="col">Listed (HKT)</th>
+          <th scope="col">Go-live (HKT)</th>
+          <th scope="col">Closes (HKT)</th>
+          <th scope="col">Link</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="status" id="state" role="status"></p>
+</main>
+<footer>
+  <p>Kalshi “pending” means the public events feed returned the event with <code>status=unopened</code> (initialized, before <code>open_time</code>). Kalshi “new” means an active market created or opened within the last 14 days. Polymarket “new” means <code>createdAt</code> is within 14 days. Polymarket “pending” is used only for <code>pendingDeployment</code> or <code>deploying</code>.</p>
+  <p>The collector is scheduled every 15 minutes once the Worker is deployed. Recurring short-horizon series stay in the dataset; hiding them is a setting on this browser. <a href="prediction-market-worker/README.md">Deploy notes</a>.</p>
+</footer>
+<script>
+const WORKER_URL = "";
+const STORAGE_KEY = "prediction-market-filters-v1";
+const VISIT_KEY = "prediction-market-visit-week";
+const DEFAULT_FILTERS = {
+  platform: "all",
+  status: "all",
+  category: "",
+  q: "",
+  listedFrom: "",
+  listedTo: "",
+  openFrom: "",
+  openTo: "",
+  sort: "open_at",
+  dir: "asc",
+  hideRecurring: true,
+};
+
+const fields = ["platform", "status", "category", "q", "listedFrom", "listedTo", "openFrom", "openTo", "sort", "dir", "hideRecurring"];
+let filters = loadFilters();
+let dataset = [];
+let summary = null;
+
+function hongKongWeekStart(date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Hong_Kong",
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type).value;
+  const weekday = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[get("weekday")];
+  const utc = Date.UTC(Number(get("year")), Number(get("month")) - 1, Number(get("day")));
+  const monday = utc - ((weekday + 6) % 7) * 86400000;
+  return new Date(monday).toISOString().slice(0, 10);
+}
+
+function hkDate(iso) {
+  const ms = Date.parse(iso || "");
+  if (!Number.isFinite(ms)) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(ms));
+}
+
+function formatHkt(iso) {
+  const ms = Date.parse(iso || "");
+  if (!Number.isFinite(ms)) return "—";
+  const label = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(ms));
+  return label + " HKT";
+}
+
+function tickClock() {
+  document.getElementById("clock").textContent = formatHkt(new Date().toISOString());
+}
+
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch (error) { return null; }
+}
+
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch (error) { /* private mode */ }
+}
+
+function storageRemove(key) {
+  try { localStorage.removeItem(key); } catch (error) { /* private mode */ }
+}
+
+function sanitize(parsed) {
+  const next = { ...DEFAULT_FILTERS };
+  if (!parsed || typeof parsed !== "object") return next;
+  if (["all", "kalshi", "polymarket"].includes(parsed.platform)) next.platform = parsed.platform;
+  if (["all", "new", "pending"].includes(parsed.status)) next.status = parsed.status;
+  if (["open_at", "listed_at", "platform", "category", "title"].includes(parsed.sort)) next.sort = parsed.sort;
+  if (["asc", "desc"].includes(parsed.dir)) next.dir = parsed.dir;
+  if (typeof parsed.category === "string" && parsed.category.length <= 80) next.category = parsed.category;
+  if (typeof parsed.q === "string" && parsed.q.length <= 80) next.q = parsed.q;
+  for (const key of ["listedFrom", "listedTo", "openFrom", "openTo"]) {
+    if (typeof parsed[key] === "string" && (/^\d{4}-\d{2}-\d{2}$/.test(parsed[key]) || parsed[key] === "")) next[key] = parsed[key];
+  }
+  if (typeof parsed.hideRecurring === "boolean") next.hideRecurring = parsed.hideRecurring;
+  return next;
+}
+
+function loadFilters() {
+  const raw = storageGet(STORAGE_KEY);
+  if (!raw) return { ...DEFAULT_FILTERS };
+  try { return sanitize(JSON.parse(raw)); } catch (error) { return { ...DEFAULT_FILTERS }; }
+}
+
+function saveFilters() {
+  storageSet(STORAGE_KEY, JSON.stringify(filters));
+}
+
+function writeForm() {
+  for (const key of fields) {
+    const el = document.getElementById(key);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = Boolean(filters[key]);
+    else el.value = filters[key];
+  }
+}
+
+function readForm() {
+  const next = { ...filters };
+  for (const key of fields) {
+    const el = document.getElementById(key);
+    if (!el) continue;
+    next[key] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  filters = sanitize(next);
+  saveFilters();
+  render();
+}
+
+function allowedApiBase(value) {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return "";
+    const workers = url.protocol === "https:" && url.hostname.endsWith(".workers.dev") && url.hostname !== "workers.dev";
+    const local = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1") && url.port === "8787";
+    return workers || local ? url.origin : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function apiBase() {
+  const override = new URLSearchParams(location.search).get("api");
+  if (override) {
+    const allowed = allowedApiBase(override);
+    if (allowed) return allowed;
+  }
+  return allowedApiBase(WORKER_URL);
+}
+
+function safeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" || url.protocol === "http:") return url.toString();
+  } catch (error) {
+    return "";
+  }
+  return "";
+}
+
+function matches(row) {
+  if (filters.platform !== "all" && row.platform !== filters.platform) return false;
+  if (filters.status !== "all" && row.status !== filters.status) return false;
+  if (filters.category && row.category !== filters.category) return false;
+  if (filters.hideRecurring && row.recurringShort) return false;
+  const listed = hkDate(row.listedAt);
+  const open = hkDate(row.openAt);
+  if (filters.listedFrom && (!listed || listed < filters.listedFrom)) return false;
+  if (filters.listedTo && (!listed || listed > filters.listedTo)) return false;
+  if (filters.openFrom && (!open || open < filters.openFrom)) return false;
+  if (filters.openTo && (!open || open > filters.openTo)) return false;
+  const q = filters.q.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [row.title, row.nativeId, row.seriesKey, row.category].join(" ").toLowerCase();
+  return haystack.includes(q);
+}
+
+function compareRows(a, b) {
+  const sign = filters.dir === "desc" ? -1 : 1;
+  const timeKey = filters.sort === "listed_at" ? "listedAt" : (filters.sort === "open_at" ? "openAt" : "");
+  if (timeKey) {
+    const left = a[timeKey] || "";
+    const right = b[timeKey] || "";
+    if (!left && !right) return a.title.localeCompare(b.title);
+    if (!left) return 1;
+    if (!right) return -1;
+    if (left === right) return a.title.localeCompare(b.title);
+    return left < right ? -sign : sign;
+  }
+  const key = filters.sort === "platform" ? "platform" : (filters.sort === "category" ? "category" : "title");
+  const cmp = String(a[key] || "").localeCompare(String(b[key] || ""));
+  return cmp === 0 ? a.title.localeCompare(b.title) : cmp * sign;
+}
+
+function fillCategories() {
+  const select = document.getElementById("category");
+  const current = filters.category;
+  const values = [...new Set(dataset.map((row) => row.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (current && !values.includes(current)) values.push(current);
+  select.replaceChildren();
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "All categories";
+  select.appendChild(all);
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  }
+  select.value = current;
+}
+
+function badge(status) {
+  const span = document.createElement("span");
+  span.className = "badge " + (status === "pending" ? "pending" : "new");
+  span.textContent = status === "pending" ? "Pending go-live" : "New";
+  return span;
+}
+
+function render() {
+  const body = document.getElementById("rows");
+  body.replaceChildren();
+  const visible = dataset.filter(matches).sort(compareRows);
+  const hidden = dataset.filter((row) => row.recurringShort).length;
+  const summaryLine = document.getElementById("summaryLine");
+  const total = summary && summary.counts ? summary.counts.all : dataset.length;
+  summaryLine.textContent = dataset.length
+    ? "Showing " + visible.length + " of " + total + " stored markets." + (filters.hideRecurring ? " " + hidden + " recurring short-horizon rows stay in the dataset and are hidden in this browser." : "")
+    : "";
+  if (!visible.length) return;
+  for (const row of visible) {
+    const tr = document.createElement("tr");
+    const cells = [
+      row.platform === "polymarket" ? "Polymarket" : "Kalshi",
+      row.title,
+      row.category || "—",
+      null,
+      formatHkt(row.listedAt),
+      formatHkt(row.openAt),
+      formatHkt(row.closeAt),
+      null,
+    ];
+    cells.forEach((value, index) => {
+      const td = document.createElement("td");
+      if (index === 1) {
+        td.textContent = row.title;
+        if (row.seriesKey) {
+          const tag = document.createElement("div");
+          tag.className = "tag";
+          tag.textContent = (row.recurringShort ? "Recurring · " : "") + (row.seriesFrequency ? row.seriesFrequency + " · " : "") + row.seriesKey;
+          td.appendChild(tag);
+        }
+      } else if (index === 3) {
+        td.appendChild(badge(row.status));
+      } else if (index === 7) {
+        const href = safeHttpUrl(row.url);
+        if (!href) {
+          td.textContent = "—";
+        } else {
+          const link = document.createElement("a");
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Market page";
+          td.appendChild(link);
+        }
+      } else {
+        td.textContent = value;
+      }
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  }
+}
+
+function setState(message, isError) {
+  const el = document.getElementById("state");
+  el.textContent = message;
+  el.className = "status" + (isError ? " error" : "");
+}
+
+async function loadDataset(base) {
+  const summaryResponse = await fetch(new URL("/v1/summary", base).toString(), { headers: { accept: "application/json" } });
+  if (!summaryResponse.ok) throw new Error("The summary request failed (" + summaryResponse.status + ").");
+  summary = await summaryResponse.json();
+  if (summary.polymarketPending && summary.polymarketPending.note) {
+    document.getElementById("pendingNote").textContent = summary.polymarketPending.note;
+  }
+  const week = summary.visitors && summary.visitors.weekStart ? summary.visitors.weekStart : hongKongWeekStart(new Date());
+  document.getElementById("visitorCount").textContent = summary.visitors ? String(summary.visitors.count) : "—";
+  if (storageGet(VISIT_KEY) !== week) {
+    const visit = await fetch(new URL("/v1/visit", base).toString(), { method: "POST" });
+    if (visit.ok || visit.status === 429) {
+      const body = await visit.json();
+      if (typeof body.count === "number") document.getElementById("visitorCount").textContent = String(body.count);
+      if (body.counted) storageSet(VISIT_KEY, body.weekStart || week);
+    }
+  }
+  const markets = [];
+  let cursor = "";
+  for (let page = 0; page < 30; page += 1) {
+    const url = new URL("/v1/markets", base);
+    url.searchParams.set("limit", "400");
+    url.searchParams.set("recurring", "all");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("The market list failed (" + response.status + ").");
+    const body = await response.json();
+    if (Array.isArray(body.markets)) markets.push(...body.markets);
+    if (!body.nextCursor) break;
+    cursor = body.nextCursor;
+  }
+  dataset = markets;
+  fillCategories();
+  writeForm();
+  render();
+  if (!dataset.length) {
+    setState("The collector has not stored any markets yet. Rows appear after the scheduled Worker reads Kalshi and Polymarket. Nothing is filled in by hand.", false);
+  } else {
+    const when = summary.lastSuccessAt ? formatHkt(summary.lastSuccessAt) : "not yet";
+    setState("Last successful collection step: " + when + ".", false);
+  }
+}
+
+document.getElementById("filters").addEventListener("submit", (event) => event.preventDefault());
+document.getElementById("filters").addEventListener("input", readForm);
+document.getElementById("filters").addEventListener("change", readForm);
+document.getElementById("reset").addEventListener("click", () => {
+  filters = { ...DEFAULT_FILTERS };
+  storageRemove(STORAGE_KEY);
+  fillCategories();
+  writeForm();
+  render();
+});
+
+tickClock();
+setInterval(tickClock, 30000);
+writeForm();
+render();
+
+const base = apiBase();
+if (!base) {
+  setState("The Worker URL is not set, so this page has no rows. After deploy, set WORKER_URL in this file to the workers.dev origin, or open the page with ?api=http://localhost:8787 while wrangler dev is running.", false);
+} else {
+  setState("Loading the shared dataset…", false);
+  loadDataset(base).catch((error) => {
+    dataset = [];
+    render();
+    setState(error && error.message ? error.message : "The dataset could not be loaded.", true);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+# Prediction markets Worker
+
+GitHub Pages serves [`prediction_market.html`](../prediction_market.html). This Worker is the only component that calls Kalshi or Polymarket. Every visitor reads the same rows from D1.
+
+The page ships with an empty `WORKER_URL`. It shows no market rows until that constant is the deployed Worker origin (or you open the file with `?api=http://localhost:8787` during `wrangler dev`).
+
+This repository does not deploy the Worker. Deploy is a manual step below, after the D1 database exists.
+
+## What is stored
+
+One row per event:
+
+| Platform | New | Pending go-live |
+| --- | --- | --- |
+| Kalshi | `GET /markets?status=open&mve_filter=exclude&min_created_ts=` returned an **active** market whose `created_time` or `open_time` is within 14 days. Multivariate `KXMVE*` contracts are skipped. | `GET /events?status=unopened` returned the event. That filter is initialized markets before `open_time` ([market lifecycle](https://docs.kalshi.com/getting_started/market_lifecycle)). |
+| Polymarket | Gamma `createdAt` is within 14 days, and `pendingDeployment` / `deploying` are not true. | Only when an event or nested market in the public response has `pendingDeployment: true` or `deploying: true`. |
+
+Polymarket’s public Gamma API does not return a pending-deployment list. On 2026-12-09, `pending_deployment=true`, `deploying=true`, and `accepting_orders=false` were ignored, and `start_date_min` in the future returned no rows. A future `startDate` is shown as the go-live time. It is not treated as pending. The page states this, and the summary field `polymarketPending.available` is true only when at least one stored Polymarket row had those flags.
+
+Times are stored as UTC and shown in Asia/Hong_Kong.
+
+### Recurring short-horizon series
+
+Kalshi series metadata (`GET /series/{ticker}`) supplies `frequency`. `fifteen_min`, `hourly`, `daily`, and `weekly` are marked recurring. `one_off`, `annual`, `monthly`, `quarterly`, and `custom` are not. Until that metadata arrives, a series ticker ending in `15M` is marked recurring because that is the exchange’s 15-minute series id. A short trading window is used only when frequency is still unknown and the category is Crypto, Financials, or Commodities.
+
+Polymarket rows are recurring when a tag slug is `recurring`, `hide-from-new`, `5m`, or `15m`, or `series.recurrence` is `5m`, `15m`, `1h`, `4h`, or `hourly`. A sports event whose series recurrence is `daily` stays visible.
+
+The checkbox hides those rows in the browser. The API still returns them (`recurring=all`). Reset clears the saved filters.
+
+### Retention
+
+- Kalshi unopened events stay while they remain on a completed `status=unopened` pass.
+- When a completed pass no longer lists a pending event, it becomes **new** only if `open_at` has already passed and is inside 14 days. Otherwise it is marked inactive. The collector does not invent an open time.
+- Non-recurring **new** rows older than 14 days are marked inactive.
+- Recurring **new** rows older than 24 hours are marked inactive. The unopened Kalshi catalog is not part of that cutoff.
+- A Polymarket pending row not seen again for 7 days is marked inactive, and only after a Polymarket request succeeded on that run.
+
+The full Kalshi unopened catalog is paged (about 2,800 events on 2026-12-09, one page of 200 per run). Newest Kalshi markets are also read every run, so a listing created since the previous wake shows up without waiting for the backfill.
+
+## Cadence
+
+Cron: `*/15 * * * *` (every 15 minutes, 96 wakes a day).
+
+Each wake, in order, stops if Kalshi or Polymarket returns 429 after one 1-second retry:
+
+1. Newest open Kalshi markets (`limit=100`, `mve_filter=exclude`, created within 14 days).
+2. Next page of unopened Kalshi events (`limit=200`, no nested markets).
+3. First page of unopened Kalshi markets (open/close/listed times for the newest contracts).
+4. Next backfill page of unopened Kalshi markets.
+5. One Polymarket page, alternating the newest keyset page (`limit=8`) and the non-recurring page (`limit=3`, `exclude_tag_id` for the public tag slug `recurring`).
+6. Up to two missing Kalshi `GET /series/{ticker}` lookups.
+
+That is at most 8 upstream GETs, or 9 if one 429 is retried. The free plan allows 50 subrequests per invocation.
+
+Why 15 minutes, not a tighter cron:
+
+- [Workers limits](https://developers.cloudflare.com/workers/platform/limits/): 100,000 requests/day, 10 ms CPU, 50 subrequests, and **5 cron triggers per account**. `crisis-indicator` already uses one (`17 */8 * * *`). This Worker uses one more.
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) on the free plan: 5 million rows read/day, **100,000 rows written/day**, 5 GB. Rewriting every stored row every wake would pass 100,000 writes. Upserts run only when the public fields, the scan generation, or a time bound actually change. A full unopened pass rewrites each current Kalshi event once (generation bump), about 3,000 writes per pass. One page per wake makes a pass about 15 wakes (roughly 4 hours).
+- [Kalshi rate limits](https://docs.kalshi.com/getting_started/rate_limits): authenticated tiers are documented; unauthenticated public requests have a separate budget and should back off on `429`. Kalshi does not publish a numeric public quota. Market responses are cached for a short `max-age`. A 1-minute cron would multiply D1 writes and spend another account cron slot without a documented rate-limit reason to poll that often.
+- Polymarket Gamma `/events` is a public API. Published summaries of the current limit put it around 500 requests per 10 seconds. This Worker sends one Polymarket GET per wake.
+
+No Workers AI. No API keys for Kalshi or Polymarket.
+
+## Visitor counter
+
+`visitor_weeks` stores one integer per week. The week starts Monday 00:00 Asia/Hong_Kong. The page keeps `prediction-market-visit-week` in `localStorage` and POSTs `/v1/visit` once per browser per week. The request does not send a name or a client id. The published number is that integer.
+
+`abuse_windows` stores a truncated SHA-256 of `CF-Connecting-IP` plus the hour, so one network cannot increment the counter more than once an hour. Those rows are not shown and are deleted after they expire. GET traffic uses a per-isolate limit (60/minute) plus a 60-second cache, because a D1 write on every read would compete with the 100,000 writes/day cap.
+
+Existing pages (`History.html`, `Spain.html`) count in `localStorage` only. That pattern cannot show one shared weekly total, so this page uses the aggregate above.
+
+## HTTP API
+
+CORS allows `https://yeung0516.github.io` and `http://localhost` or `http://127.0.0.1` on any port. POST `/v1/visit` requires one of those origins. Other browser origins get 403.
+
+| Method | Path | Who |
+| --- | --- | --- |
+| GET | `/v1/markets` | Public read. `limit` 1–400, `cursor` offset, `platform`, `status`, `category`, `q`, `listed_from`, `listed_to`, `open_from`, `open_to`, `sort`, `dir`, `recurring` (`all`, `hide`, `only`). Dates `YYYY-MM-DD` are Hong Kong civil dates. |
+| GET | `/v1/summary` | Counts, categories, crawl timestamps, Polymarket pending note, weekly visitor total. |
+| GET | `/v1/health` | `{ "ok": true }` when D1 answers. |
+| POST | `/v1/visit` | Adds one to the current Hong Kong week. |
+| POST | `/admin/refresh` | `Authorization: Bearer $REFRESH_TOKEN`. Runs one collection pass. Not linked from the page. 503 until the secret exists. |
+
+Query values that fail validation return 400. SQL uses bound parameters.
+
+## Deploy
+
+Do these in order. Steps 1, 5, and 6 are done in the Cloudflare dashboard or by the Wrangler commands that talk to the dashboard’s account. This pull request does not run them.
+
+1. In the Cloudflare dashboard, confirm the account is on the Workers Free plan and has a free cron slot. Workers → your Workers → each Worker’s Triggers. Five crons per account. `crisis-indicator` already uses one.
+2. From this directory, install and log in:
+
+   ```bash
+   npm install
+   npx wrangler login
+   ```
+
+3. Create the D1 database (dashboard: Workers & Pages → D1 → Create, name `prediction-markets`, or the CLI):
+
+   ```bash
+   npx wrangler d1 create prediction-markets
+   ```
+
+4. Replace both `database_id` and `preview_database_id` in [`wrangler.jsonc`](wrangler.jsonc). The `00000000-0000-0000-0000-000000000000` values are placeholders so the file parses. They are not a database.
+5. Apply the migration to the remote database. The dashboard can also run [`migrations/0001_init.sql`](migrations/0001_init.sql) in the D1 console.
+
+   ```bash
+   npx wrangler d1 migrations apply prediction-markets --remote
+   ```
+
+6. Optional: create a refresh token and store it as a secret. Do not put it in git, HTML, or `wrangler.jsonc`.
+
+   ```bash
+   npx wrangler secret put REFRESH_TOKEN
+   ```
+
+7. Deploy. Wrangler registers the cron from `triggers.crons`. Then open the Worker in the dashboard and confirm the trigger `*/15 * * * *` is listed.
+
+   ```bash
+   npm run deploy
+   ```
+
+8. Copy the `*.workers.dev` origin into `WORKER_URL` in [`prediction_market.html`](../prediction_market.html):
+
+   ```javascript
+   const WORKER_URL = "https://prediction-markets.<account>.workers.dev";
+   ```
+
+   The page’s Content-Security-Policy allows `https://*.workers.dev` and `http://localhost:8787`. A custom hostname has to be added to that `connect-src` before the browser will call it.
+9. Commit the HTML change and let the existing GitHub Pages workflow publish `main`. Until that constant is set, the live page shows the setup message and an empty table.
+
+`ALLOWED_ORIGIN` stays `https://yeung0516.github.io`. Localhost is allowed in code for `wrangler dev` and does not need a dashboard edit.
+
+## Local check
+
+```bash
+npm install
+npm test
+npx wrangler d1 migrations apply prediction-markets --local
+npm run dev
+```
+
+Open the HTML with a local static server and `?api=http://localhost:8787`. The first cron does not run until something calls the collector. With the secret in `.dev.vars` (gitignored):
+
+```bash
+curl -X POST http://localhost:8787/admin/refresh -H "Authorization: Bearer <token>"
+```
+
+`npm test` covers classification, the D1 upserts, the JSON shape, CORS, the visitor aggregate, and the 429 stop. Those tests mock `fetch` inside the test process. They do not write fixture markets into the page or the migration.
