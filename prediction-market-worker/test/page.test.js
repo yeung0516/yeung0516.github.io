@@ -21,7 +21,7 @@ test("the migration creates empty tables and does not seed markets", () => {
 });
 
 test("the page has no embedded market rows, secrets, or direct upstream calls", () => {
-  assert.match(page, /const WORKER_URL = "";/);
+  assert.match(page, /const WORKER_URL = "https:\/\/prediction-markets\.yeunghy0516\.workers\.dev";/);
   assert.match(page, /Asia\/Hong_Kong/);
   assert.match(page, /localStorage/);
   assert.match(page, /prediction-market-filters-v1/);

@@ -31,16 +31,13 @@
     // under 5-minute crypto listings. Rows are still classified from fields.
     "POLYMARKET_RECURRING_TAG_ID": "101757"
   },
-  // Create the database before deploy and replace both ids.
-  // The zeros are a placeholder so this file parses. They are not a live database.
-  //   npx wrangler d1 create prediction-markets
-  //   npx wrangler d1 migrations apply prediction-markets --remote
+  // Live D1 database prediction-markets. Migration 0001_init is already applied.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "prediction-markets",
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "preview_database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b327018a-786f-4bb6-8db6-85f2f8e9eeb7",
+      "preview_database_id": "b327018a-786f-4bb6-8db6-85f2f8e9eeb7",
       "migrations_dir": "migrations"
     }
   ]
