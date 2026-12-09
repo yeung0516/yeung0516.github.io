@@ -26,6 +26,9 @@ Comprehensive blueberry washing and health guide (藍莓清洗完全指南) desi
 ### 📊 [US Stock Market Crisis Detection Dashboard](Crisis.html)
 One chart of the S&P 500 and a crisis index from 0 to 100. A higher index means more stress: below 30 is normal, 30–60 is a warning, and 60 or above is crisis.
 
+### 📈 [Prediction markets](prediction_market.html)
+A light table of one shared Kalshi and Polymarket dataset: recently listed markets, and markets created but not yet open. Hong Kong times, filters saved in the browser, and a weekly visitor total. The page reads a Cloudflare Worker; collection and D1 setup are in [`prediction-market-worker/README.md`](prediction-market-worker/README.md).
+
 ### ⏱️ [History Incident Alignment](History.html)
 White-themed horizontal timelines that align 100 incidents per region (East Asia, Europe, Middle East & Africa, Americas & Oceania) on a unified calendar year. Includes draggable timeline plates, language toggles (English, 中文, Español), a daily visitor counter that avoids duplicate refreshes, and inline self-tests for translation, marker math, and counting logic.
 
@@ -135,6 +138,10 @@ For shared request throttling, create a Cloudflare KV namespace with `npx wrangl
 ### Local Worker Check
 
 From `worker/`, run `npm test` for focused contract tests. Use `npm run dev` for a local Worker and open the page with `?api=http://localhost:8787` after adding `http://localhost` to `ALLOWED_ORIGIN` for local testing only.
+
+## Prediction markets
+
+[`prediction_market.html`](prediction_market.html) stays empty until [`prediction-market-worker`](prediction-market-worker/README.md) is deployed and `WORKER_URL` is set to that Worker’s `*.workers.dev` origin. The Worker cron is `*/15 * * * *`. D1 holds the rows. Kalshi `status=unopened` is the pending list. Polymarket pending rows are stored only when the public payload sets `pendingDeployment` or `deploying`. Deploy steps, including the D1 database and the cron trigger, are in the Worker README. They are not run from this repository’s GitHub Actions.
 
 ## GitHub Actions Workflows
 
