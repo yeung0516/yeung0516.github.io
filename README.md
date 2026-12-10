@@ -24,7 +24,7 @@ Spanish language learning module with 10 conversational scenarios and a unique a
 Comprehensive blueberry washing and health guide (藍莓清洗完全指南) designed for Hong Kong households. Features detailed step-by-step washing instructions with illustrated visuals, extensive health benefits section backed by academic research, interactive origin guide covering 8 major blueberry-producing regions worldwide, and seasonal harvest calendar with sweetness ratings by region. Built with Traditional Chinese (Hong Kong) language, gradient styling, and smooth animations for an engaging educational experience.
 
 ### 📊 [US Stock Market Crisis Detection Dashboard](Crisis.html)
-One chart of the S&P 500 and a crisis index from 0 to 100. A higher index means more stress: below 30 is normal, 30–60 is a warning, and 60 or above is crisis.
+One chart of the S&P 500 and a crisis index from 0 to 100. A higher index means more stress: below 30 is normal, 30–60 is a warning, and 60 or above is crisis. The index is a weighted composite (weights sum to 100%, and a temporarily missing component is re-weighted rather than counted as zero), with the largest weights on VIX, the six-month change in the federal funds rate, Michigan consumer sentiment, the 10Y–2Y yield curve, and high-yield OAS. The page reads a shared snapshot from the Cloudflare Worker in [`crisis-worker/`](crisis-worker/README.md), which refreshes on a cron (`17 */8 * * *`, every 8 hours) from FRED, market-price, breadth, sentiment, and other upstream sources and publishes the result to KV/D1; see [`crisis-worker/README.md`](crisis-worker/README.md) for the sources, budgets, and admin endpoints.
 
 ### 📈 [Prediction markets](prediction_market.html)
 A light table of one shared Kalshi and Polymarket dataset: recently listed markets, and markets created but not yet open. Hong Kong times, filters saved in the browser, and a weekly visitor total. The page reads a Cloudflare Worker; collection and D1 setup are in [`prediction-market-worker/README.md`](prediction-market-worker/README.md).
@@ -97,6 +97,44 @@ Full-screen interactive map centred on Hong Kong International Airport (HKIA), p
 **Status Panel** — Shows the last successful traffic data update time as a human-readable relative timestamp (e.g. "3 min ago"), refreshed every 30 seconds in-page.
 
 **Collapsible Panels** — All four floating UI panels (info panel, traffic legend, route list, toggle controls) can be individually collapsed to a small circular icon button to maximise the map view. Click the icon to restore any panel.
+
+### 📈 [SeekingAlpha Top10 Quant Buy 2026](SeekingAlpha.html)
+Equal-weight portfolio dashboard for the SeekingAlpha Top 10 Quant Buy list for 2026 (MU, AMD, CIEN, CLS, COHR, ALL, INCY, B, WLDN, ATI). Shows the portfolio equity curve with YTD / 1Y / 3Y / 5Y / 10Y / ALL ranges, risk and return metrics (total and annualised return, annualised volatility, Sharpe, maximum drawdown), and individual holdings performance. Data is loaded from `data/stocks.json`, which is refreshed hourly by GitHub Actions from `yfinance` (`scripts/fetch_stock_data.py`); see the workflows table below.
+
+### 🎓 [Career & Certification Path](career.html)
+Portfolio-first learning blueprint: a curated stack of credentials, courses, and publishable artifacts, structured for impact rather than completion. Covers Business Intelligence & Reporting, Cloud, AI & Productivity, and Quant Finance & Risk, plus umbrella programmes, capstone credentials, what to publish in a portfolio, best-fit route combinations, and Hong Kong vs online options, with links out to the course and certification providers.
+
+### 💰 [Personal Finance Dashboard](spending.html)
+Power BI-style personal finance and spending dashboard (HKD, merchants and locations anonymised). Data is embedded in the page. Includes total spending, transaction count and average ticket, largest category, credit-card rewards offset, daily spending trend, spending by category, top 10 merchants, monthly and payment-mix comparison, and smart insights. Filters cover month, category, and payment method (including Apple Pay), with a toggle to exclude e-wallet top-ups.
+
+### ⚖️ [Body Composition Dashboard](weight.html)
+InBody body-composition dashboard. Data is embedded in the page as a series of InBody reports. Includes a latest-measurement summary, weight / BMI trend, body-fat and skeletal-muscle trends, fat vs muscle mass, visceral-fat level, body water, BMR and body age, segmental muscle and fat, and a full data table.
+
+### 📸 [Instagram Stats](instagram.html)
+Public Instagram stats dashboard for Cloud-Robe Chronicles (@bestdeal_hk_1121): profile counts, the next scheduled post, upcoming posts, recent posts, and engagement totals. A number is shown only when the public feed includes it. The page reads a public JSON feed from a Cloudflare Worker (`https://instagram-stats.yeunghy0516.workers.dev/stats`); it does not log in to Instagram.
+
+### 🚗 [Plate Lottery Simulator](plate.html)
+Simulator for mainland China small-passenger-vehicle licence-plate (小客車指標) draws. Tap to start a 5-second roll, which randomly generates five plate numbers (prefixes include 京, 沪, 粤, and 津, followed by one letter and digits) to pick from and confirm. A simulation only; it is not connected to any official lottery.
+
+### 🛫 [HKIA Lounge Cost Comparison](hkia-lounge-cost/index.html)
+Cost comparison for two people taking 6 trips a year (12 lounge entries) from Hong Kong International Airport. Net cost deducts cashback, annual-fee waivers, and Asia Miles-convertible points (valued at HK$0.10 per mile). The default premium winner is Citi Prestige, at about HK$1,544 two-year average into the Kyra Lounge; Amex Explorer is cheaper after miles but gives ordinary Plaza Premium access, not Kyra. Also covers which CX, UO, HB, and HX economy tickets can enter, and the difference between premium and ordinary Plaza Premium lounges. Data checked 2026-11-27. Styling is in [`hkia-lounge-cost/styles.css`](hkia-lounge-cost/styles.css).
+
+### 🏢 [Atlas II Investment Memo](atlas-ii/index.html)
+Private residential investment memo for Atlas II (擎海II, Phase 2, Yau Tong), dated 2026-11-27 for a 2026-11-28 first sale day. It asks whether to buy one two-bedroom unit under the official Group B rules (at most one specified property, after Groups AX/AZ) using the building-period payment plan (the least-discounted plan) as the decision basis. Conclusion: cautiously wait, defaulting to not buying on the Saturday, with low to low-medium conviction, unless a narrow set of conditions is met. Includes pricing, stamp duty and affordability, the outline zoning plan and Yau Tong Bay / Phase 3 context, nearby industrial and environmental factors, and conservative sea-view / floor selection. Charts and brochure, floorplan, and location images are in [`atlas-ii/charts/` and `atlas-ii/images/`](atlas-ii/index.html); sources and retrieval dates are in [`atlas-ii/sources.html`](atlas-ii/sources.html). Not an offer or solicitation.
+
+### 🏢 [One Victoria Cove Investment Memo](one-victoria-cove/index.html)
+Private residential investment memo for One Victoria Cove (首岸, Phase 2, Hung Hom / To Kwa Wan), dated 2026-11-28. It asks whether to buy one two-bedroom unit from the developer, constrained to a discounted total of at most HK$8.1 million, the building-period (least-discounted) payment plan, and about a five-year exit. Conclusion: conditionally buy one unit if it matches the shortlist, otherwise wait, with medium-low to medium conviction. Includes the highest-probability combination and shortlist, unit-level orientation / view / floor / cost, project-level phases, supply and transactions, and the Hung Hom / To Kwa Wan and East Victoria Harbour planning context. Charts and images are in [`one-victoria-cove/charts/` and `one-victoria-cove/images/`](one-victoria-cove/index.html); sources and retrieval dates are in [`one-victoria-cove/sources.html`](one-victoria-cove/sources.html). City-level macro, tax, and mortgage background is reused from the Atlas II memo (2026-11-27 retrieval). Not an offer or solicitation.
+
+## Repository structure
+
+- Root `.html` pages: the pages listed above. `index.html` is the shuttle-bus dashboard; the other root pages are standalone single-page apps.
+- [`data/`](data/) — generated JSON snapshots read by the maps and the stock dashboard: `hk_bus_routes.json` and `hk_traffic_speeds.json` (HKMap), `airport_bus_routes.json` and `airport_traffic_speeds.json` (AirportMap), and `stocks.json` (SeekingAlpha). `shuttle_bus_schedule.json` at the root is the shuttle timetable read by `index.html`.
+- [`scripts/`](scripts/) — the Python fetchers that refresh `data/`: `fetch_hk_map_data.py`, `fetch_airport_bus_data.py`, and `fetch_stock_data.py`.
+- [`worker/`](worker/) — Cloudflare Worker proxy for the DeepL translator (`Translate.html`); see the deployment section below.
+- [`crisis-worker/`](crisis-worker/) — Cloudflare Worker behind `Crisis.html`, with D1/KV storage, tests, and a research folder (`research/`, including the panel data and weighting model). See [`crisis-worker/README.md`](crisis-worker/README.md).
+- [`prediction-market-worker/`](prediction-market-worker/) — Cloudflare Worker behind `prediction_market.html`, with D1 storage and tests. See [`prediction-market-worker/README.md`](prediction-market-worker/README.md).
+- [`atlas-ii/`](atlas-ii/index.html), [`one-victoria-cove/`](one-victoria-cove/index.html), [`hkia-lounge-cost/`](hkia-lounge-cost/index.html) — self-contained sub-sites, each with its own `index.html` (and `sources.html` for the two property memos).
+- [`.github/workflows/`](.github/workflows/) — GitHub Pages deployment plus the scheduled data refreshers; see the workflows table below.
 
 ## DeepL Translator Deployment
 
