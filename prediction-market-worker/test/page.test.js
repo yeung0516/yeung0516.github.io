@@ -36,6 +36,8 @@ test("the page has no embedded market rows, secrets, or direct upstream calls", 
   assert.match(page, /under_1d/);
   assert.match(page, /excludeSports/);
   assert.match(page, /titleZh/);
+  assert.match(page, /\.tag \{ display: block;/);
+  assert.match(page, /custom: "自訂"/);
   assert.doesNotMatch(page, /pendingDeployment/);
   assert.doesNotMatch(page, /Deploy notes/);
   assert.doesNotMatch(page, /api-free\.deepl\.com/);

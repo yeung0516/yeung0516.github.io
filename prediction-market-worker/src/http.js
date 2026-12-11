@@ -399,9 +399,14 @@ async function markets(env, url) {
     LIMIT ? OFFSET ?
   `).bind(...binds, limit, offset).all();
   let marketsPage = rowsOf(result).map(publicMarket);
-  if (lang === "zh-HK") marketsPage = await localizeMarkets(env, marketsPage);
+  let translationPending = false;
+  if (lang === "zh-HK") {
+    marketsPage = await localizeMarkets(env, marketsPage);
+    translationPending = Boolean(marketsPage.translationPending);
+  }
   const nextCursor = marketsPage.length === limit ? String(offset + marketsPage.length) : null;
   return {
+    translationPending,
     body: {
       timezone: "Asia/Hong_Kong",
       filtered: true,
@@ -476,7 +481,7 @@ async function cachedGet(request, origin, produce) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const response = await produce();
-  if (response.status === 200) {
+  if (response.status === 200 && response.headers.get("cache-control") !== "no-store") {
     const headers = new Headers(response.headers);
     headers.set("cache-control", "public, max-age=120");
     const stored = new Response(response.clone().body, { status: 200, headers });
@@ -528,7 +533,8 @@ export async function handleRequest(request, env) {
       return cachedGet(request, decision.cors, async () => {
         const result = await markets(env, url);
         if (result.error) return json(result.error, 400, decision.cors);
-        return json(result.body, 200, decision.cors, "public, max-age=120");
+        const cacheControl = result.translationPending ? "no-store" : "public, max-age=120";
+        return json(result.body, 200, decision.cors, cacheControl);
       });
     }
     if (url.pathname === "/v1/visit" && request.method === "POST") {

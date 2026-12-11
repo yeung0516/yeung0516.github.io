@@ -94,7 +94,7 @@
   td a { white-space: nowrap; }
   .badge.new { background: var(--new-bg); color: var(--new); }
   .badge.pending { background: var(--pending-bg); color: var(--pending); }
-  .tag { display: inline-block; margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
+  .tag { display: block; margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
   .status { padding: 14px; margin: 14px 0; }
   .status.error { color: var(--danger); }
   .more-row { margin: 12px 0 28px; }
@@ -801,6 +801,9 @@ function frequencyLabel(value) {
     daily: "每日",
     weekly: "每週",
     monthly: "每月",
+    quarterly: "每季",
+    annual: "每年",
+    custom: "自訂",
     one_off: "單次",
     "5m": "5 分鐘",
     "15m": "15 分鐘",

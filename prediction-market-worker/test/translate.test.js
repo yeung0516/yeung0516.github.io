@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyKalshiUnopenedEvent } from "../src/classify.js";
 import worker from "../src/index.js";
+import { billedSourceLength, skeletonize } from "../src/skeleton.js";
 import { saveIdentities } from "../src/store.js";
+import { DAILY_CHAR_CAP, MONTHLY_CHAR_CAP } from "../src/translate.js";
 import { createEnv } from "./helpers.js";
 
 function request(path) {
@@ -51,8 +53,15 @@ test("a Chinese page translates each distinct market string once", async () => {
     assert.equal(calls[0].url, "https://api-free.deepl.com/v2/translate");
     assert.equal(calls[0].body.target_lang, "ZH-HANT");
     assert.equal(calls[0].body.formality, "prefer_more");
+    assert.equal(calls[0].body.tag_handling, "xml");
     assert.equal(calls[0].authorization, "DeepL-Auth-Key test-only-key");
-    assert.deepEqual(calls[0].body.text.sort(), ["Crypto", "Will bitcoin close above 100000"]);
+    const template = skeletonize("Will bitcoin close above 100000");
+    assert.deepEqual(calls[0].body.text.sort(), ["Crypto", template.template]);
+    assert.equal(calls[0].body.text.some((text) => text.includes("100000")), false);
+    assert.equal(JSON.stringify(first).includes("translationPending"), false);
+    const month = `deepl_chars_${new Date().toISOString().slice(0, 7)}`;
+    const spent = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(month).first();
+    assert.equal(Number(spent.value), billedSourceLength(template.template) + "Crypto".length);
 
     const second = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env)).json();
     assert.equal(second.markets[0].titleZh, market.titleZh);
@@ -102,6 +111,8 @@ test("a DeepL failure leaves the original title", async () => {
     assert.equal(body.markets[0].titleZh, undefined);
     const stored = await env.DB.prepare("SELECT COUNT(*) AS n FROM translations").bind().first();
     assert.equal(stored.n, 0);
+    const spent = await env.DB.prepare("SELECT COALESCE(SUM(CAST(value AS INTEGER)), 0) AS n FROM meta WHERE key LIKE 'deepl_chars_%'").bind().first();
+    assert.equal(Number(spent.n), 0);
   } finally {
     globalThis.fetch = original;
   }
@@ -120,6 +131,84 @@ test("the daily character cap stops further DeepL calls", async () => {
     assert.equal(body.markets[0].titleZh, undefined);
     assert.equal(calls.length, 0);
     assert.equal(calls.some((call) => JSON.stringify(call.body || {}).includes("bitcoin") && JSON.stringify(call.body).includes("q=")), false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("the monthly ceiling is 300000 and does not reserve past it", async () => {
+  assert.equal(MONTHLY_CHAR_CAP, 300000);
+  assert.equal(DAILY_CHAR_CAP, 12000);
+  const month = `deepl_chars_${new Date().toISOString().slice(0, 7)}`;
+  const original = globalThis.fetch;
+
+  const blocked = [];
+  const tooClose = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  await seed(tooClose);
+  await tooClose.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '299995')").bind(month).run();
+  globalThis.fetch = deeplFetch(blocked);
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), tooClose)).json();
+    assert.equal(body.markets[0].titleZh, undefined);
+    assert.equal(body.markets[0].categoryZh, undefined);
+    assert.equal(blocked.length, 0);
+    const row = await tooClose.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(month).first();
+    assert.equal(row.value, "299995");
+  } finally {
+    globalThis.fetch = original;
+  }
+
+  const calls = [];
+  const roomForCategory = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  await seed(roomForCategory);
+  await roomForCategory.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '299994')").bind(month).run();
+  globalThis.fetch = deeplFetch(calls);
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), roomForCategory)).json();
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].body.text, ["Crypto"]);
+    assert.equal(body.markets[0].titleZh, undefined);
+    assert.equal(body.markets[0].categoryZh, "譯：Crypto");
+    const row = await roomForCategory.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(month).first();
+    assert.equal(Number(row.value), 300000);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("the same sentence with a new name is not sent to DeepL again", async () => {
+  const calls = [];
+  const env = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  const rows = ["Spurs (Trinity) wins", "Philadelphia (Marlon) wins"].map((title, index) => {
+    const row = classifyKalshiUnopenedEvent({
+      event_ticker: `KXNAME-${index}`,
+      series_ticker: "KXNAME",
+      title,
+      category: "Sports",
+    }, { frequency: "one_off", category: "Sports" });
+    row.listedAt = new Date().toISOString();
+    row.openAt = new Date().toISOString();
+    row.closeAt = new Date(Date.now() + 10 * 86400000).toISOString();
+    return row;
+  });
+  await saveIdentities(env.DB, rows, new Date().toISOString(), 1);
+  const original = globalThis.fetch;
+  globalThis.fetch = deeplFetch(calls);
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env)).json();
+    assert.equal(calls.length, 1);
+    const sent = calls[0].body.text.join("\n");
+    assert.equal(sent.includes("Spurs"), false);
+    assert.equal(sent.includes("Philadelphia"), false);
+    assert.equal(sent.includes("Trinity"), false);
+    assert.equal(sent.includes("Marlon"), false);
+    assert.equal(calls[0].body.text.filter((text) => text.includes("wins")).length, 1);
+    const byTitle = new Map(body.markets.map((market) => [market.title, market.titleZh]));
+    assert.match(byTitle.get("Spurs (Trinity) wins"), /Spurs/);
+    assert.match(byTitle.get("Spurs (Trinity) wins"), /Trinity/);
+    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /Philadelphia/);
+    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /Marlon/);
+    assert.match(byTitle.get("Spurs (Trinity) wins"), /譯：/);
   } finally {
     globalThis.fetch = original;
   }

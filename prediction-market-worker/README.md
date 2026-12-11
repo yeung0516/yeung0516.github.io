@@ -65,7 +65,7 @@ No Workers AI. No API keys for Kalshi or Polymarket. Chinese market text uses th
 npx wrangler secret put DEEPL_API_KEY
 ```
 
-`lang=zh-HK` translates titles and categories into `ZH-HANT` with `formality=prefer_more`. DeepL does not apply formality to Traditional Chinese or Cantonese; `prefer_more` keeps the request formal where that feature exists and does not fail where it does not. Each distinct string is stored once in `translations`. A missing key, a DeepL error, or the daily character cap returns the original text. The cap is 12,000 source characters a day and 400,000 a month so this Worker does not spend the whole shared free quota.
+`lang=zh-HK` translates titles and categories into `ZH-HANT` with `formality=prefer_more`. DeepL does not apply formality to Traditional Chinese or Cantonese; `prefer_more` keeps the request formal where that feature exists and does not fail where it does not. Numbers, dates, times, amounts, tickers, and proper names are copied into the Chinese sentence, and each distinct wording pattern is stored once in `translations`, so a new price or a new player does not spend characters on the sentence around it. A missing key, a DeepL error, or the character cap returns the original text. This Worker reserves at most 12,000 source characters a day and 300,000 a month in D1 before it calls DeepL. The monthly figure is a hard ceiling for this Worker, under the 500,000-character DeepL API Free quota shared with `yeung0516-translator`. The reservation is atomic, so uncached filter combinations cannot spend past it. The 120-second response cache is not that ceiling.
 
 ## Visitor counter
 
