@@ -19,105 +19,110 @@ function nullify(value) {
 }
 
 async function runBatches(db, statements) {
-  if (!statements.length) return;
+  let changed = 0;
+  if (!statements.length) return 0;
   if (typeof db.batch === "function") {
     for (let i = 0; i < statements.length; i += 40) {
-      await db.batch(statements.slice(i, i + 40));
+      const results = await db.batch(statements.slice(i, i + 40));
+      for (const result of results || []) changed += changesOf(result);
     }
-    return;
+    return changed;
   }
-  for (const statement of statements) await statement.run();
+  for (const statement of statements) changed += changesOf(await statement.run());
+  return changed;
 }
 
-const IDENTITY_SQL = `
-INSERT INTO markets (
+// Identity writes are split. INSERT OR IGNORE adds a new id and costs a
+// write. A later plain UPDATE runs only when the public fields actually
+// differ, so a catalog pass does not rewrite every pending event.
+const INSERT_IDENTITY_SQL = `
+INSERT OR IGNORE INTO markets (
   id, platform, native_id, title, category, status,
   listed_at, open_at, close_at, url, series_key, series_frequency,
   recurring_short, upstream_status, content_hash, catalog_generation,
-  seen_on_events, active, first_seen_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-ON CONFLICT(id) DO UPDATE SET
-  title = excluded.title,
-  category = excluded.category,
-  status = excluded.status,
-  url = excluded.url,
-  series_key = excluded.series_key,
-  series_frequency = excluded.series_frequency,
-  recurring_short = excluded.recurring_short,
-  upstream_status = excluded.upstream_status,
-  content_hash = excluded.content_hash,
-  catalog_generation = excluded.catalog_generation,
-  seen_on_events = 1,
+  seen_on_events, active, first_seen_at, updated_at, recent_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+`;
+
+const UPDATE_IDENTITY_SQL = `
+UPDATE markets SET
+  title = ?,
+  category = ?,
+  status = ?,
+  url = ?,
+  series_key = ?,
+  series_frequency = ?,
+  recurring_short = ?,
+  upstream_status = ?,
+  content_hash = ?,
+  seen_on_events = ?,
   active = 1,
   listed_at = CASE
-    WHEN markets.listed_at IS NULL THEN excluded.listed_at
-    WHEN excluded.listed_at IS NULL THEN markets.listed_at
-    WHEN excluded.listed_at < markets.listed_at THEN excluded.listed_at
+    WHEN ? IS NOT NULL AND (markets.listed_at IS NULL OR ? < markets.listed_at) THEN ?
     ELSE markets.listed_at
   END,
   open_at = CASE
-    WHEN markets.open_at IS NULL THEN excluded.open_at
-    WHEN excluded.open_at IS NULL THEN markets.open_at
-    WHEN excluded.open_at < markets.open_at THEN excluded.open_at
+    WHEN ? IS NOT NULL AND (markets.open_at IS NULL OR ? < markets.open_at) THEN ?
     ELSE markets.open_at
   END,
   close_at = CASE
-    WHEN markets.close_at IS NULL THEN excluded.close_at
-    WHEN excluded.close_at IS NULL THEN markets.close_at
-    WHEN excluded.close_at > markets.close_at THEN excluded.close_at
+    WHEN ? IS NOT NULL AND (markets.close_at IS NULL OR ? > markets.close_at) THEN ?
     ELSE markets.close_at
   END,
-  updated_at = excluded.updated_at
-WHERE markets.content_hash IS NOT excluded.content_hash
-   OR markets.catalog_generation IS NOT excluded.catalog_generation
-   OR markets.active IS NOT 1
-   OR markets.status IS NOT excluded.status
-   OR markets.seen_on_events IS NOT 1
-   OR (excluded.listed_at IS NOT NULL AND (markets.listed_at IS NULL OR excluded.listed_at < markets.listed_at))
-   OR (excluded.open_at IS NOT NULL AND (markets.open_at IS NULL OR excluded.open_at < markets.open_at))
-   OR (excluded.close_at IS NOT NULL AND (markets.close_at IS NULL OR excluded.close_at > markets.close_at))
+  updated_at = ?
+WHERE id = ?
+  AND (
+    content_hash IS NOT ?
+    OR active IS NOT 1
+    OR status IS NOT ?
+    OR seen_on_events IS NOT ?
+    OR (? IS NOT NULL AND (markets.listed_at IS NULL OR ? < markets.listed_at))
+    OR (? IS NOT NULL AND (markets.open_at IS NULL OR ? < markets.open_at))
+    OR (? IS NOT NULL AND (markets.close_at IS NULL OR ? > markets.close_at))
+  )
 `;
 
-const TIMES_SQL = `
-INSERT INTO markets (
+const INSERT_TIMES_SQL = `
+INSERT OR IGNORE INTO markets (
   id, platform, native_id, title, category, status,
   listed_at, open_at, close_at, url, series_key, series_frequency,
   recurring_short, upstream_status, content_hash, catalog_generation,
-  seen_on_events, active, first_seen_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?)
-ON CONFLICT(id) DO UPDATE SET
+  seen_on_events, active, first_seen_at, updated_at, recent_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, ?)
+`;
+
+const UPDATE_TIMES_SQL = `
+UPDATE markets SET
   listed_at = CASE
-    WHEN markets.listed_at IS NULL THEN excluded.listed_at
-    WHEN excluded.listed_at IS NULL THEN markets.listed_at
-    WHEN excluded.listed_at < markets.listed_at THEN excluded.listed_at
+    WHEN ? IS NOT NULL AND (markets.listed_at IS NULL OR ? < markets.listed_at) THEN ?
     ELSE markets.listed_at
   END,
   open_at = CASE
-    WHEN markets.open_at IS NULL THEN excluded.open_at
-    WHEN excluded.open_at IS NULL THEN markets.open_at
-    WHEN excluded.open_at < markets.open_at THEN excluded.open_at
+    WHEN ? IS NOT NULL AND (markets.open_at IS NULL OR ? < markets.open_at) THEN ?
     ELSE markets.open_at
   END,
   close_at = CASE
-    WHEN markets.close_at IS NULL THEN excluded.close_at
-    WHEN excluded.close_at IS NULL THEN markets.close_at
-    WHEN excluded.close_at > markets.close_at THEN excluded.close_at
+    WHEN ? IS NOT NULL AND (markets.close_at IS NULL OR ? > markets.close_at) THEN ?
     ELSE markets.close_at
   END,
-  category = CASE WHEN markets.category = '' THEN excluded.category ELSE markets.category END,
-  series_frequency = CASE WHEN markets.series_frequency = '' THEN excluded.series_frequency ELSE markets.series_frequency END,
-  recurring_short = CASE WHEN markets.series_frequency = '' THEN excluded.recurring_short ELSE markets.recurring_short END,
-  updated_at = excluded.updated_at
-WHERE (excluded.listed_at IS NOT NULL AND (markets.listed_at IS NULL OR excluded.listed_at < markets.listed_at))
-   OR (excluded.open_at IS NOT NULL AND (markets.open_at IS NULL OR excluded.open_at < markets.open_at))
-   OR (excluded.close_at IS NOT NULL AND (markets.close_at IS NULL OR excluded.close_at > markets.close_at))
-   OR (markets.category = '' AND excluded.category != '')
-   OR (markets.series_frequency = '' AND excluded.series_frequency != '')
+  category = CASE WHEN markets.category = '' AND ? != '' THEN ? ELSE markets.category END,
+  series_frequency = CASE WHEN markets.series_frequency = '' AND ? != '' THEN ? ELSE markets.series_frequency END,
+  recurring_short = CASE WHEN markets.series_frequency = '' AND ? != '' THEN ? ELSE markets.recurring_short END,
+  updated_at = ?
+WHERE id = ?
+  AND active = 1
+  AND (
+    (? IS NOT NULL AND (markets.listed_at IS NULL OR ? < markets.listed_at))
+    OR (? IS NOT NULL AND (markets.open_at IS NULL OR ? < markets.open_at))
+    OR (? IS NOT NULL AND (markets.close_at IS NULL OR ? > markets.close_at))
+    OR (markets.category = '' AND ? != '')
+    OR (markets.series_frequency = '' AND ? != '')
+  )
 `;
 
-function bindIdentity(db, row, nowIso, generation) {
+function bindInsertIdentity(db, row, nowIso, generation) {
   const hash = identityHash(row);
-  return db.prepare(IDENTITY_SQL).bind(
+  return db.prepare(INSERT_IDENTITY_SQL).bind(
     row.id,
     row.platform,
     row.nativeId,
@@ -137,17 +142,51 @@ function bindIdentity(db, row, nowIso, generation) {
     row.seenOnEvents ? 1 : 0,
     nowIso,
     nowIso,
+    nowIso,
+  );
+}
+
+function bindUpdateIdentity(db, row, nowIso) {
+  const listed = nullify(row.listedAt);
+  const open = nullify(row.openAt);
+  const close = nullify(row.closeAt);
+  const seen = row.seenOnEvents ? 1 : 0;
+  const hash = identityHash(row);
+  return db.prepare(UPDATE_IDENTITY_SQL).bind(
+    row.title,
+    row.category || "",
+    row.status,
+    row.url,
+    row.seriesKey || "",
+    row.seriesFrequency || "",
+    row.recurringShort ? 1 : 0,
+    row.upstreamStatus || "",
+    hash,
+    seen,
+    listed, listed, listed,
+    open, open, open,
+    close, close, close,
+    nowIso,
+    row.id,
+    hash,
+    row.status,
+    seen,
+    listed, listed,
+    open, open,
+    close, close,
   );
 }
 
 export async function saveIdentities(db, rows, nowIso, generation) {
-  const statements = rows.filter((row) => row?.id && row.title).map((row) => bindIdentity(db, row, nowIso, generation));
-  await runBatches(db, statements);
-  return statements.length;
+  const ready = rows.filter((row) => row?.id && row.title);
+  // Update first so a brand-new id is inserted once and not updated again.
+  const updated = await runBatches(db, ready.map((row) => bindUpdateIdentity(db, row, nowIso)));
+  const inserted = await runBatches(db, ready.map((row) => bindInsertIdentity(db, row, nowIso, generation)));
+  return updated + inserted;
 }
 
-export async function saveTimes(db, rows, nowIso) {
-  const statements = rows.filter((row) => row?.id && row.title).map((row) => db.prepare(TIMES_SQL).bind(
+function bindInsertTimes(db, row, nowIso) {
+  return db.prepare(INSERT_TIMES_SQL).bind(
     row.id,
     row.platform,
     row.nativeId,
@@ -165,9 +204,39 @@ export async function saveTimes(db, rows, nowIso) {
     identityHash(row),
     nowIso,
     nowIso,
-  ));
-  await runBatches(db, statements);
-  return statements.length;
+    nowIso,
+  );
+}
+
+function bindUpdateTimes(db, row, nowIso) {
+  const listed = nullify(row.listedAt);
+  const open = nullify(row.openAt);
+  const close = nullify(row.closeAt);
+  const category = row.category || "";
+  const frequency = row.seriesFrequency || "";
+  const recurring = row.recurringShort ? 1 : 0;
+  return db.prepare(UPDATE_TIMES_SQL).bind(
+    listed, listed, listed,
+    open, open, open,
+    close, close, close,
+    category, category,
+    frequency, frequency,
+    frequency, recurring,
+    nowIso,
+    row.id,
+    listed, listed,
+    open, open,
+    close, close,
+    category,
+    frequency,
+  );
+}
+
+export async function saveTimes(db, rows, nowIso) {
+  const ready = rows.filter((row) => row?.id && row.title);
+  const updated = await runBatches(db, ready.map((row) => bindUpdateTimes(db, row, nowIso)));
+  const inserted = await runBatches(db, ready.map((row) => bindInsertTimes(db, row, nowIso)));
+  return updated + inserted;
 }
 
 export async function loadSeriesMap(db) {
@@ -179,18 +248,33 @@ export async function loadSeriesMap(db) {
   return map;
 }
 
-export async function seriesNeedingLookup(db, limit) {
-  const result = await db.prepare(`
-    SELECT DISTINCT series_key AS ticker
-    FROM markets
-    WHERE platform = 'kalshi' AND active = 1 AND series_key != ''
-      AND NOT EXISTS (
-        SELECT 1 FROM series_meta
-        WHERE series_meta.platform = 'kalshi' AND series_meta.ticker = markets.series_key
-      )
-    LIMIT ?
-  `).bind(limit).all();
-  return rowsOf(result).map((row) => row.ticker);
+const SERIES_QUEUE_KEY = "series_queue";
+
+export async function enqueueSeries(db, tickers) {
+  const fresh = [...new Set(tickers.filter(Boolean))];
+  if (!fresh.length) return 0;
+  const current = (await getMeta(db, SERIES_QUEUE_KEY)) || "";
+  const have = current.split("\n").filter(Boolean);
+  const known = new Set(have);
+  let changed = false;
+  for (const ticker of fresh) {
+    if (known.has(ticker) || have.length >= 80) continue;
+    have.push(ticker);
+    known.add(ticker);
+    changed = true;
+  }
+  if (!changed) return 0;
+  await setMeta(db, SERIES_QUEUE_KEY, have.join("\n"));
+  return 1;
+}
+
+export async function takeSeriesQueue(db, limit) {
+  const current = (await getMeta(db, SERIES_QUEUE_KEY)) || "";
+  const all = current.split("\n").filter(Boolean);
+  const take = all.slice(0, limit);
+  if (!take.length) return [];
+  await setMeta(db, SERIES_QUEUE_KEY, all.slice(limit).join("\n"));
+  return take;
 }
 
 export async function saveSeries(db, series, nowIso) {
@@ -202,6 +286,9 @@ export async function saveSeries(db, series, nowIso) {
       frequency = excluded.frequency,
       title = excluded.title,
       fetched_at = excluded.fetched_at
+    WHERE series_meta.category IS NOT excluded.category
+       OR series_meta.frequency IS NOT excluded.frequency
+       OR series_meta.title IS NOT excluded.title
   `).bind(series.ticker, series.category || "", series.frequency || "", series.title || "", nowIso).run();
 
   const result = await db.prepare(`
@@ -259,6 +346,21 @@ export async function readCrawl(db, feed) {
 export async function writeCrawl(db, feed, patch, nowIso) {
   const current = await readCrawl(db, feed);
   const next = { ...current, ...patch };
+  const cursor = next.cursor || "";
+  const generation = Number(next.generation || 1);
+  const pagesDone = Number(next.pages_done || 0);
+  const httpStatus = next.last_http_status ?? null;
+  const error = next.last_error || null;
+  const unchanged = (current.cursor || "") === cursor
+    && Number(current.generation || 1) === generation
+    && Number(current.pages_done || 0) === pagesDone
+    && (current.last_http_status ?? null) === httpStatus
+    && (current.last_error || null) === error;
+  if (unchanged && current.last_success_at && patch.last_success_at) {
+    const age = Date.parse(nowIso) - Date.parse(current.last_success_at);
+    // A healthy feed that did not move its cursor does not need a write every wake.
+    if (Number.isFinite(age) && age >= 0 && age < 30 * 60 * 1000) return false;
+  }
   await db.prepare(`
     INSERT INTO crawl_state (
       feed, cursor, generation, pages_done, last_http_status, last_error, last_success_at, updated_at
@@ -283,7 +385,7 @@ export async function writeCrawl(db, feed, patch, nowIso) {
   ).run();
 }
 
-export async function droppedPending(db, generation) {
+export async function listActivePending(db) {
   const result = await db.prepare(`
     SELECT id, platform, native_id, title, category, status, listed_at AS listedAt,
            open_at AS openAt, close_at AS closeAt, url, series_key AS seriesKey,
@@ -291,12 +393,45 @@ export async function droppedPending(db, generation) {
            upstream_status AS upstreamStatus
     FROM markets
     WHERE platform = 'kalshi' AND status = 'pending' AND active = 1
-      AND seen_on_events = 1 AND catalog_generation != ?
-  `).bind(generation).all();
+      AND seen_on_events = 1
+  `).bind().all();
   return rowsOf(result).map((row) => ({
     ...row,
     recurringShort: Boolean(row.recurringShort),
   }));
+}
+
+export async function saveSeenPage(db, generation, pageIndex, ids) {
+  const unique = [...new Set(ids.filter(Boolean))];
+  await setMeta(db, `seen:${generation}:${pageIndex}`, unique.join("\n"));
+  return unique.length;
+}
+
+export async function loadSeenPages(db, generation, pageCount) {
+  const ids = new Set();
+  for (let page = 0; page < pageCount; page += 1) {
+    const raw = await getMeta(db, `seen:${generation}:${page}`);
+    if (raw === null) return null;
+    for (const id of raw.split("\n")) {
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+export async function clearSeenPages(db, generation, pageCount) {
+  if (pageCount < 1) return 0;
+  const keys = [];
+  for (let page = 0; page < pageCount; page += 1) keys.push(`seen:${generation}:${page}`);
+  let changed = 0;
+  for (let i = 0; i < keys.length; i += 40) {
+    const slice = keys.slice(i, i + 40);
+    const result = await db.prepare(
+      `DELETE FROM meta WHERE key IN (${slice.map(() => "?").join(",")})`,
+    ).bind(...slice).run();
+    changed += changesOf(result);
+  }
+  return changed;
 }
 
 export async function applyDropped(db, rows, nowIso) {

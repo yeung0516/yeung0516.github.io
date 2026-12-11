@@ -25,7 +25,7 @@ Kalshi series metadata (`GET /series/{ticker}`) supplies `frequency`. `fifteen_m
 
 Polymarket rows are recurring when a tag slug is `recurring`, `hide-from-new`, `5m`, or `15m`, or `series.recurrence` is `5m`, `15m`, `1h`, `4h`, or `hourly`. A sports event whose series recurrence is `daily` stays visible.
 
-The checkbox hides those rows in the browser. The API still returns them (`recurring=all`). Reset clears the saved filters.
+The page hides those rows by default (`recurring=hide`). Reset clears the saved filters.
 
 ### Retention
 
@@ -55,7 +55,7 @@ That is at most 8 upstream GETs, or 9 if one 429 is retried. The free plan allow
 Why 15 minutes, not a tighter cron:
 
 - [Workers limits](https://developers.cloudflare.com/workers/platform/limits/): 100,000 requests/day, 10 ms CPU, 50 subrequests, and **5 cron triggers per account**. `crisis-indicator` already uses one (`17 */8 * * *`). This Worker uses one more.
-- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) on the free plan: 5 million rows read/day, **100,000 rows written/day**, 5 GB. Rewriting every stored row every wake would pass 100,000 writes. Upserts run only when the public fields, the scan generation, or a time bound actually change. A full unopened pass rewrites each current Kalshi event once (generation bump), about 3,000 writes per pass. One page per wake makes a pass about 15 wakes (roughly 4 hours).
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) on the free plan: 5 million rows read/day, **100,000 rows written/day**, 5 GB. A catalog pass used to rewrite every current Kalshi event (a generation bump on the market row). That upsert rewrote the row and both secondary indexes, about 57,000 of the 80,258 rows written on 2026-12-10. The collector now records the seen set in `meta` and updates a market only when its public fields change. `recent_at` is set once, at insert. See the pull request notes for the before/after estimate.
 - [Kalshi rate limits](https://docs.kalshi.com/getting_started/rate_limits): authenticated tiers are documented; unauthenticated public requests have a separate budget and should back off on `429`. Kalshi does not publish a numeric public quota. Market responses are cached for a short `max-age`. A 1-minute cron would multiply D1 writes and spend another account cron slot without a documented rate-limit reason to poll that often.
 - Polymarket Gamma `/events` is a public API. Published summaries of the current limit put it around 500 requests per 10 seconds. This Worker sends one Polymarket GET per wake.
 
@@ -65,7 +65,7 @@ No Workers AI. No API keys for Kalshi or Polymarket.
 
 `visitor_weeks` stores one integer per week. The week starts Monday 00:00 Asia/Hong_Kong. The page keeps `prediction-market-visit-week` in `localStorage` and POSTs `/v1/visit` once per browser per week. The request does not send a name or a client id. The published number is that integer.
 
-`abuse_windows` stores a truncated SHA-256 of `CF-Connecting-IP` plus the hour, so one network cannot increment the counter more than once an hour. Those rows are not shown and are deleted after they expire. GET traffic uses a per-isolate limit (60/minute) plus a 60-second cache, because a D1 write on every read would compete with the 100,000 writes/day cap.
+`abuse_windows` stores a truncated SHA-256 of `CF-Connecting-IP` plus the hour, so one network cannot increment the counter more than once an hour. Those rows are not shown and are deleted after they expire. New buckets stop being created after 400 open windows, so a flood of addresses cannot keep inserting rows. GET traffic is capped at 20 requests a minute per client (Workers Rate Limiting binding `READ_LIMIT`, plus the same cap in the isolate) and successful reads are cached for 120 seconds. A page view does not write.
 
 Existing pages (`History.html`, `Spain.html`) count in `localStorage` only. That pattern cannot show one shared weekly total, so this page uses the aggregate above.
 
@@ -75,7 +75,7 @@ CORS allows `https://yeung0516.github.io` and `http://localhost` or `http://127.
 
 | Method | Path | Who |
 | --- | --- | --- |
-| GET | `/v1/markets` | Public read. `limit` 1–400, `cursor` offset, `platform`, `status`, `category`, `q`, `listed_from`, `listed_to`, `open_from`, `open_to`, `sort`, `dir`, `recurring` (`all`, `hide`, `only`). Dates `YYYY-MM-DD` are Hong Kong civil dates. |
+| GET | `/v1/markets` | Public read. `limit` 1–100, `cursor` offset up to 2000, `platform` and `status` and `category` (one value or a comma list), `duration` (`under_1d`, `1_7d`, `7_30d`, `30_90d`, `over_90d`, `unknown`), `sports=exclude`, `window` (`2` default, `7`, `14`, `all`), `q`, `listed_from`, `listed_to`, `open_from`, `open_to`, `sort`, `dir`, `recurring` (`all`, `hide`, `only`). Dates `YYYY-MM-DD` are Hong Kong civil dates. `window` keeps rows whose `recent_at` (the insert time) falls on that many Hong Kong calendar days, including today. |
 | GET | `/v1/summary` | Counts, categories, crawl timestamps, Polymarket pending note, weekly visitor total. |
 | GET | `/v1/health` | `{ "ok": true }` when D1 answers. |
 | POST | `/v1/visit` | Adds one to the current Hong Kong week. |
@@ -102,7 +102,7 @@ Do these in order. Steps 1, 5, and 6 are done in the Cloudflare dashboard or by 
    ```
 
 4. Replace both `database_id` and `preview_database_id` in [`wrangler.jsonc`](wrangler.jsonc). The `00000000-0000-0000-0000-000000000000` values are placeholders so the file parses. They are not a database.
-5. Apply the migration to the remote database. The dashboard can also run [`migrations/0001_init.sql`](migrations/0001_init.sql) in the D1 console.
+5. Apply the migrations to the remote database, including `0002_writes.sql` before deploying the Worker that reads `recent_at`. The `0002` backfill sets `recent_at` once per existing row. The dashboard can also run the SQL files in the D1 console.
 
    ```bash
    npx wrangler d1 migrations apply prediction-markets --remote

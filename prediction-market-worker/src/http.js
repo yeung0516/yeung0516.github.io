@@ -1,13 +1,24 @@
 import { authorize, hashClient } from "./auth.js";
 import { CRON, POLYMARKET_PENDING_NOTE } from "./config.js";
 import { runCollection } from "./collect.js";
-import { hongKongDayStart, hongKongWeekStart } from "./time.js";
+import { hongKongDayStart, hongKongParts, hongKongWeekStart } from "./time.js";
 import { changesOf, listFeeds } from "./store.js";
 
 const DEFAULT_ORIGIN = "https://yeung0516.github.io";
-const PAGE_DEFAULT = 200;
-const PAGE_MAX = 400;
-const OFFSET_MAX = 20000;
+const PAGE_DEFAULT = 50;
+const PAGE_MAX = 100;
+const OFFSET_MAX = 2000;
+const READS_PER_MINUTE = 20;
+const ABUSE_BUCKET_CAP = 400;
+const DURATIONS = ["under_1d", "1_7d", "7_30d", "30_90d", "over_90d", "unknown"];
+const DURATION_SQL = {
+  under_1d: "(open_at IS NOT NULL AND close_at IS NOT NULL AND julianday(close_at) - julianday(open_at) < 1)",
+  "1_7d": "(open_at IS NOT NULL AND close_at IS NOT NULL AND julianday(close_at) - julianday(open_at) >= 1 AND julianday(close_at) - julianday(open_at) < 7)",
+  "7_30d": "(open_at IS NOT NULL AND close_at IS NOT NULL AND julianday(close_at) - julianday(open_at) >= 7 AND julianday(close_at) - julianday(open_at) < 30)",
+  "30_90d": "(open_at IS NOT NULL AND close_at IS NOT NULL AND julianday(close_at) - julianday(open_at) >= 30 AND julianday(close_at) - julianday(open_at) < 90)",
+  over_90d: "(open_at IS NOT NULL AND close_at IS NOT NULL AND julianday(close_at) - julianday(open_at) >= 90)",
+  unknown: "(open_at IS NULL OR close_at IS NULL)",
+};
 const SORTS = {
   open_at: "open_at",
   listed_at: "listed_at",
@@ -62,11 +73,23 @@ export function originDecision(request, env) {
   return { ok: false, cors: "" };
 }
 
-function allowRead(hash) {
+export function resetReadBuckets() {
+  readBuckets.clear();
+}
+
+async function allowRead(env, hash) {
+  if (env?.READ_LIMIT && typeof env.READ_LIMIT.limit === "function") {
+    try {
+      const result = await env.READ_LIMIT.limit({ key: hash });
+      if (result && result.success === false) return false;
+    } catch (error) {
+      console.log(JSON.stringify({ event: "rate_limit_unavailable" }));
+    }
+  }
   const windowId = Math.floor(Date.now() / 60000);
   const key = `${hash}:${windowId}`;
   const count = readBuckets.get(key) || 0;
-  if (count >= 60) return false;
+  if (count >= READS_PER_MINUTE) return false;
   readBuckets.set(key, count + 1);
   if (readBuckets.size > 400) {
     for (const existing of readBuckets.keys()) {
@@ -101,6 +124,48 @@ function parseOffset(value) {
   const number = Number(value);
   if (number < 0 || number > OFFSET_MAX) return null;
   return number;
+}
+
+function parseCsvEnum(value, allowed, max) {
+  if (value === null || value === "") return [];
+  const parts = value.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!parts.length || parts.length > max || new Set(parts).size !== parts.length) return null;
+  if (parts.some((part) => !allowed.includes(part))) return null;
+  return parts;
+}
+
+function parsePlatforms(value) {
+  if (value === null || value === "" || value === "all") return [];
+  return parseCsvEnum(value, ["kalshi", "polymarket"], 2);
+}
+
+function parseStatuses(value) {
+  if (value === null || value === "" || value === "all") return [];
+  if (value === "new" || value === "pending") return [value];
+  return parseCsvEnum(value, ["new", "pending"], 2);
+}
+
+function parseCategories(value) {
+  if (value === null || value === "") return [];
+  const parts = value.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 12 || new Set(parts).size !== parts.length) return null;
+  for (const part of parts) {
+    if (part.length > 80 || !/^[\p{L}\p{N} .&+'()/-]{1,80}$/u.test(part)) return null;
+  }
+  return parts;
+}
+
+function windowBounds(windowId, now = new Date()) {
+  if (windowId === "all") return null;
+  const days = Number(windowId);
+  const parts = hongKongParts(now);
+  const todayStart = hongKongDayStart(`${parts.year}-${parts.month}-${parts.day}`);
+  if (!todayStart) return null;
+  const startMs = Date.parse(todayStart) - (days - 1) * 86400000;
+  return {
+    start: new Date(startMs).toISOString(),
+    end: new Date(Date.parse(todayStart) + 86400000).toISOString(),
+  };
 }
 
 function parseText(value, max) {
@@ -148,6 +213,11 @@ function publicMarket(row) {
 }
 
 async function allowBucket(db, bucket, limit, expiresAt) {
+  const existing = await db.prepare("SELECT count FROM abuse_windows WHERE bucket = ?").bind(bucket).first();
+  if (!existing) {
+    const total = await db.prepare("SELECT COUNT(*) AS n FROM abuse_windows").bind().first();
+    if (Number(total?.n || 0) >= ABUSE_BUCKET_CAP) return false;
+  }
   const result = await db.prepare(`
     INSERT INTO abuse_windows (bucket, count, expires_at) VALUES (?, 1, ?)
     ON CONFLICT(bucket) DO UPDATE SET count = count + 1
@@ -238,39 +308,57 @@ async function markets(db, url) {
   const params = url.searchParams;
   const limit = parseLimit(params.get("limit"));
   const offset = parseOffset(params.get("cursor"));
-  const platform = parseEnum(params.get("platform"), ["all", "kalshi", "polymarket"], "all");
-  const status = parseEnum(params.get("status"), ["all", "new", "pending"], "all");
+  const platforms = parsePlatforms(params.get("platform"));
+  const statuses = parseStatuses(params.get("status"));
   const recurring = parseEnum(params.get("recurring"), ["all", "hide", "only"], "all");
   const sort = parseEnum(params.get("sort"), Object.keys(SORTS), "open_at");
   const dir = parseEnum(params.get("dir"), ["asc", "desc"], "asc");
-  const category = parseText(params.get("category"), 80);
+  const categories = parseCategories(params.get("category"));
+  const durations = parseCsvEnum(params.get("duration"), DURATIONS, DURATIONS.length);
+  const sports = parseEnum(params.get("sports"), ["exclude"], "");
+  const windowId = parseEnum(params.get("window"), ["2", "7", "14", "all"], "2");
   const q = parseText(params.get("q"), 80);
   const listedFrom = parseBound(params.get("listed_from"), false);
   const listedTo = parseBound(params.get("listed_to"), /^\d{4}-\d{2}-\d{2}$/.test(params.get("listed_to") || ""));
   const openFrom = parseBound(params.get("open_from"), false);
   const openTo = parseBound(params.get("open_to"), /^\d{4}-\d{2}-\d{2}$/.test(params.get("open_to") || ""));
-  if ([limit, offset, platform, status, recurring, sort, dir, category, q, listedFrom, listedTo, openFrom, openTo].some((value) => value === null)) {
-    return { error: { message: "Invalid query.", code: "invalid_query" } };
-  }
-  if (category && !/^[\p{L}\p{N} .&+'()/-]{1,80}$/u.test(category)) {
+  if ([limit, offset, platforms, statuses, recurring, sort, dir, categories, durations, sports, windowId, q, listedFrom, listedTo, openFrom, openTo].some((value) => value === null)) {
     return { error: { message: "Invalid query.", code: "invalid_query" } };
   }
 
   const where = ["active = 1"];
   const binds = [];
-  if (platform !== "all") {
-    where.push("platform = ?");
-    binds.push(platform);
+  const bounds = windowBounds(windowId);
+  if (bounds) {
+    where.push("recent_at >= ? AND recent_at < ?");
+    binds.push(bounds.start, bounds.end);
   }
-  if (status !== "all") {
+  if (platforms.length === 1) {
+    where.push("platform = ?");
+    binds.push(platforms[0]);
+  } else if (platforms.length > 1) {
+    where.push(`platform IN (${platforms.map(() => "?").join(",")})`);
+    binds.push(...platforms);
+  }
+  if (statuses.length === 1) {
     where.push("status = ?");
-    binds.push(status);
+    binds.push(statuses[0]);
+  } else if (statuses.length > 1) {
+    where.push(`status IN (${statuses.map(() => "?").join(",")})`);
+    binds.push(...statuses);
   }
   if (recurring === "hide") where.push("recurring_short = 0");
   if (recurring === "only") where.push("recurring_short = 1");
-  if (category) {
+  if (sports === "exclude") where.push("instr(lower(category), 'sport') = 0");
+  if (categories.length === 1) {
     where.push("category = ?");
-    binds.push(category);
+    binds.push(categories[0]);
+  } else if (categories.length > 1) {
+    where.push(`category IN (${categories.map(() => "?").join(",")})`);
+    binds.push(...categories);
+  }
+  if (durations.length) {
+    where.push(`(${durations.map((token) => DURATION_SQL[token]).join(" OR ")})`);
   }
   if (q) {
     const pattern = likePattern(q);
@@ -312,6 +400,8 @@ async function markets(db, url) {
   return {
     body: {
       timezone: "Asia/Hong_Kong",
+      filtered: true,
+      window: windowId,
       markets: marketsPage,
       nextCursor,
       count: marketsPage.length,
@@ -384,7 +474,7 @@ async function cachedGet(request, origin, produce) {
   const response = await produce();
   if (response.status === 200) {
     const headers = new Headers(response.headers);
-    headers.set("cache-control", "public, max-age=60");
+    headers.set("cache-control", "public, max-age=120");
     const stored = new Response(response.clone().body, { status: 200, headers });
     await cache.put(key, stored);
   }
@@ -420,7 +510,7 @@ export async function handleRequest(request, env) {
   if (!env.DB) return json({ message: "Database is not configured." }, 503, decision.cors);
 
   const hash = await hashClient(request.headers.get("CF-Connecting-IP") || "unknown");
-  if (!allowRead(hash)) return json({ message: "Too many requests." }, 429, decision.cors);
+  if (!(await allowRead(env, hash))) return json({ message: "Too many requests." }, 429, decision.cors);
 
   try {
     if (url.pathname === "/v1/health" && request.method === "GET") {
@@ -428,13 +518,13 @@ export async function handleRequest(request, env) {
       return json({ ok: true }, 200, decision.cors);
     }
     if (url.pathname === "/v1/summary" && request.method === "GET") {
-      return cachedGet(request, decision.cors, async () => json(await summary(env.DB), 200, decision.cors, "public, max-age=60"));
+      return cachedGet(request, decision.cors, async () => json(await summary(env.DB), 200, decision.cors, "public, max-age=120"));
     }
     if (url.pathname === "/v1/markets" && request.method === "GET") {
       return cachedGet(request, decision.cors, async () => {
         const result = await markets(env.DB, url);
         if (result.error) return json(result.error, 400, decision.cors);
-        return json(result.body, 200, decision.cors, "public, max-age=60");
+        return json(result.body, 200, decision.cors, "public, max-age=120");
       });
     }
     if (url.pathname === "/v1/visit" && request.method === "POST") {
