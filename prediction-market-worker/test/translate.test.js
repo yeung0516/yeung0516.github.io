@@ -176,7 +176,7 @@ test("the monthly ceiling is 300000 and does not reserve past it", async () => {
   }
 });
 
-test("the same sentence with a new name is not sent to DeepL again", async () => {
+test("the same sentence is translated once and each name is translated", async () => {
   const calls = [];
   const env = createEnv({ DEEPL_API_KEY: "test-only-key" });
   const rows = ["Spurs (Trinity) wins", "Philadelphia (Marlon) wins"].map((title, index) => {
@@ -197,19 +197,66 @@ test("the same sentence with a new name is not sent to DeepL again", async () =>
   try {
     const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env)).json();
     assert.equal(calls.length, 1);
-    const sent = calls[0].body.text.join("\n");
-    assert.equal(sent.includes("Spurs"), false);
-    assert.equal(sent.includes("Philadelphia"), false);
-    assert.equal(sent.includes("Trinity"), false);
-    assert.equal(sent.includes("Marlon"), false);
-    assert.equal(calls[0].body.text.filter((text) => text.includes("wins")).length, 1);
+    const sent = calls[0].body.text;
+    assert.equal(sent.filter((text) => text.includes("wins")).length, 1);
+    assert.equal(sent.includes("Spurs"), true);
+    assert.equal(sent.includes("Philadelphia"), true);
+    assert.equal(sent.includes("Trinity"), true);
+    assert.equal(sent.includes("Marlon"), true);
+    assert.equal(sent.includes("Spurs (Trinity) wins"), false);
     const byTitle = new Map(body.markets.map((market) => [market.title, market.titleZh]));
-    assert.match(byTitle.get("Spurs (Trinity) wins"), /Spurs/);
-    assert.match(byTitle.get("Spurs (Trinity) wins"), /Trinity/);
-    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /Philadelphia/);
-    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /Marlon/);
-    assert.match(byTitle.get("Spurs (Trinity) wins"), /譯：/);
+    assert.match(byTitle.get("Spurs (Trinity) wins"), /譯：Spurs/);
+    assert.match(byTitle.get("Spurs (Trinity) wins"), /譯：Trinity/);
+    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /譯：Philadelphia/);
+    assert.match(byTitle.get("Philadelphia (Marlon) wins"), /譯：Marlon/);
+
+    await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env);
+    assert.equal(calls.length, 1);
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("a counter stored as 2265.0 still reserves new characters", async () => {
+  const calls = [];
+  const env = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  await seed(env);
+  const month = `deepl_chars_${new Date().toISOString().slice(0, 7)}`;
+  const day = `deepl_chars_${new Date().toISOString().slice(0, 10)}`;
+  await env.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '2265.0')").bind(month).run();
+  await env.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '2265.0')").bind(day).run();
+  const original = globalThis.fetch;
+  globalThis.fetch = deeplFetch(calls);
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env)).json();
+    assert.equal(calls.length, 1);
+    assert.equal(body.markets[0].titleZh, "譯：Will bitcoin close above 100000");
+    const template = skeletonize("Will bitcoin close above 100000");
+    const added = billedSourceLength(template.template) + "Crypto".length;
+    const monthRow = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(month).first();
+    const dayRow = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(day).first();
+    assert.equal(Number(monthRow.value), 2265 + added);
+    assert.equal(Number(dayRow.value), 2265 + added);
+    assert.equal(String(monthRow.value).endsWith(".0"), false);
+  } finally {
+    globalThis.fetch = original;
+  }
+
+  const failed = [];
+  const blocked = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  await seed(blocked);
+  await blocked.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '2265.0')").bind(month).run();
+  await blocked.DB.prepare("INSERT INTO meta (key, value) VALUES (?, '2265.0')").bind(day).run();
+  globalThis.fetch = async () => new Response("no", { status: 456 });
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), blocked)).json();
+    assert.equal(body.markets[0].titleZh, undefined);
+    const monthRow = await blocked.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(month).first();
+    const dayRow = await blocked.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(day).first();
+    assert.equal(Number(monthRow.value), 2265);
+    assert.equal(Number(dayRow.value), 2265);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(failed.length, 0);
 });

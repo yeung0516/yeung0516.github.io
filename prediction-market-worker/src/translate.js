@@ -4,13 +4,14 @@
 // prefer_more asks for formal language where DeepL has it and is ignored
 // otherwise. A short context string asks for formal Hong Kong written Chinese.
 //
-// DeepL bills every source character. The same sentence with a new number or
-// a new name is not a new sentence: those slots are copied into the Chinese
-// line, and each distinct wording pattern is stored once. The monthly ceiling
-// is reserved in D1 before the call, so uncached filter combinations cannot
-// spend past it. DeepL API Free is 500,000 characters a month for the whole
-// key. This Worker stops at 300,000 and leaves the rest for the document
-// translator. It does not read that Worker's usage.
+// Each sentence pattern is translated once, and each distinct name is
+// translated once into Chinese and reused. Numbers, dates, times, amounts,
+// and codes such as T20 or 45Z are copied through. The monthly ceiling is
+// reserved in D1 before the call. A counter already stored as "2265.0" is
+// matched as that text, then rewritten as an integer. DeepL API Free is
+// 500,000 characters a month for the whole key. This Worker stops at 300,000
+// and leaves the rest for the document translator. It does not read that
+// Worker's usage.
 
 import { applyTranslation, billedSourceLength, markersIntact, skeletonize } from "./skeleton.js";
 
@@ -35,10 +36,17 @@ async function sourceHash(text) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function readCounter(db, key) {
+function parseCounter(raw) {
+  if (raw == null || String(raw).trim() === "") return 0;
+  const number = Number(String(raw).trim());
+  if (!Number.isFinite(number) || number < 0) return 0;
+  return Math.floor(number);
+}
+
+async function readCounterRow(db, key) {
   const row = await db.prepare("SELECT value FROM meta WHERE key = ?").bind(key).first();
-  const number = Number(row?.value || 0);
-  return Number.isFinite(number) ? number : 0;
+  if (!row) return { value: 0, stored: null };
+  return { value: parseCounter(row.value), stored: String(row.value) };
 }
 
 async function ensureCounter(db, key) {
@@ -68,14 +76,18 @@ async function reserveBudget(db, keys, amount) {
   await ensureCounter(db, keys.day);
   await ensureCounter(db, keys.month);
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const month = await readCounter(db, keys.month);
-    const day = await readCounter(db, keys.day);
-    if (month + amount > MONTHLY_CHAR_CAP || day + amount > DAILY_CHAR_CAP) return false;
-    const monthOk = await compareAndSwap(db, keys.month, String(month), String(month + amount));
+    const month = await readCounterRow(db, keys.month);
+    const day = await readCounterRow(db, keys.day);
+    if (month.value + amount > MONTHLY_CHAR_CAP || day.value + amount > DAILY_CHAR_CAP) return false;
+    const monthFrom = month.stored ?? "0";
+    const dayFrom = day.stored ?? "0";
+    const monthNext = String(month.value + amount);
+    const dayNext = String(day.value + amount);
+    const monthOk = await compareAndSwap(db, keys.month, monthFrom, monthNext);
     if (!monthOk) continue;
-    const dayOk = await compareAndSwap(db, keys.day, String(day), String(day + amount));
+    const dayOk = await compareAndSwap(db, keys.day, dayFrom, dayNext);
     if (dayOk) return true;
-    await compareAndSwap(db, keys.month, String(month + amount), String(month));
+    await compareAndSwap(db, keys.month, monthNext, monthFrom);
   }
   return false;
 }
@@ -85,8 +97,9 @@ async function addSpent(db, keys, amount) {
   for (const key of [keys.day, keys.month]) {
     await ensureCounter(db, key);
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const current = await readCounter(db, key);
-      if (await compareAndSwap(db, key, String(current), String(current + amount))) break;
+      const current = await readCounterRow(db, key);
+      const from = current.stored ?? "0";
+      if (await compareAndSwap(db, key, from, String(current.value + amount))) break;
     }
   }
 }
@@ -95,12 +108,17 @@ async function releaseBudget(db, keys, amount) {
   if (amount <= 0) return;
   for (const key of [keys.day, keys.month]) {
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const current = await readCounter(db, key);
-      const next = Math.max(0, current - amount);
-      if (next === current) break;
-      if (await compareAndSwap(db, key, String(current), String(next))) break;
+      const current = await readCounterRow(db, key);
+      const next = Math.max(0, current.value - amount);
+      if (next === current.value) break;
+      const from = current.stored ?? "0";
+      if (await compareAndSwap(db, key, from, String(next))) break;
     }
   }
+}
+
+async function counterValue(db, key) {
+  return (await readCounterRow(db, key)).value;
 }
 
 async function loadCached(db, hashes) {
@@ -183,6 +201,31 @@ function remember(resolved, text, translated) {
   if (translated) resolved.set(text, translated);
 }
 
+function patternProse(template) {
+  return String(template || "").replace(/<v\d+\s*\/>/g, "");
+}
+
+function needsPatternCall(template) {
+  return /[A-Za-z]/.test(patternProse(template));
+}
+
+function composeTitle(template, slots, patternTranslation, names) {
+  const values = [];
+  for (const slot of slots) {
+    if (!slot.translate) {
+      values.push(slot.text);
+      continue;
+    }
+    if (!names.has(slot.text)) return null;
+    values.push(names.get(slot.text));
+  }
+  if (needsPatternCall(template)) {
+    if (!patternTranslation || !markersIntact(patternTranslation, slots.length)) return null;
+    return applyTranslation(patternTranslation, values);
+  }
+  return applyTranslation(template, values);
+}
+
 export async function localizeMarkets(env, markets, options = {}) {
   if (!env?.DEEPL_API_KEY || !env?.DB || !Array.isArray(markets) || !markets.length) return markets;
   const fetchImpl = options.fetchImpl || fetch;
@@ -211,8 +254,13 @@ export async function localizeMarkets(env, markets, options = {}) {
         continue;
       }
       const exactHash = await sourceHash(text);
-      const templateHash = skeleton.template === text ? exactHash : await sourceHash(skeleton.template);
-      prepared.push({ text, mode: "translate", skeleton, exactHash, templateHash });
+      const names = [];
+      for (const slot of skeleton.slots) {
+        if (!slot.translate) continue;
+        names.push({ text: slot.text, hash: await sourceHash(slot.text) });
+      }
+      const templateHash = needsPatternCall(skeleton.template) ? await sourceHash(skeleton.template) : null;
+      prepared.push({ text, mode: "translate", skeleton, exactHash, templateHash, names });
     }
 
     const hashes = [];
@@ -220,12 +268,24 @@ export async function localizeMarkets(env, markets, options = {}) {
       if (item.hash) hashes.push(item.hash);
       if (item.exactHash) hashes.push(item.exactHash);
       if (item.templateHash) hashes.push(item.templateHash);
+      for (const name of item.names || []) hashes.push(name.hash);
     }
     const cached = await loadCached(env.DB, hashes);
     const resolved = new Map();
     const passthrough = [];
-    const missing = [];
-    const seenTemplate = new Set();
+    const patternZh = new Map();
+    const nameZh = new Map();
+    for (const [hash, translated] of cached) {
+      if (String(translated).includes("<v")) patternZh.set(hash, translated);
+      else nameZh.set(hash, translated);
+    }
+    const jobs = [];
+    const seenJob = new Set();
+    const addJob = (hash, text, kind, slotCount) => {
+      if (!hash || seenJob.has(hash) || cached.has(hash)) return;
+      seenJob.add(hash);
+      jobs.push({ hash, text, kind, slotCount });
+    };
     for (const item of prepared) {
       if (item.mode === "copy") {
         remember(resolved, item.text, item.text);
@@ -236,40 +296,39 @@ export async function localizeMarkets(env, markets, options = {}) {
         if (!cached.has(item.hash)) passthrough.push(item);
         continue;
       }
-      if (cached.has(item.exactHash) && !String(cached.get(item.exactHash)).includes("<v")) {
-        remember(resolved, item.text, cached.get(item.exactHash));
+      const exact = cached.get(item.exactHash);
+      if (exact && !String(exact).includes("<v")) {
+        remember(resolved, item.text, exact);
         continue;
       }
-      if (cached.has(item.templateHash) && markersIntact(cached.get(item.templateHash), item.skeleton.slots.length)) {
-        remember(resolved, item.text, applyTranslation(cached.get(item.templateHash), item.skeleton.slots));
-        continue;
+      if (item.templateHash && !cached.has(item.templateHash)) {
+        addJob(item.templateHash, item.skeleton.template, "pattern", item.skeleton.slots.length);
       }
-      if (seenTemplate.has(item.skeleton.template)) continue;
-      seenTemplate.add(item.skeleton.template);
-      missing.push(item);
+      for (const name of item.names) {
+        if (!cached.has(name.hash)) addJob(name.hash, name.text, "name", 0);
+      }
     }
 
     const keys = budgetKeys(now);
-    const dayUsed = await readCounter(env.DB, keys.day);
-    const monthUsed = await readCounter(env.DB, keys.month);
+    const dayUsed = await counterValue(env.DB, keys.day);
+    const monthUsed = await counterValue(env.DB, keys.month);
     let room = Math.min(DAILY_CHAR_CAP - dayUsed, MONTHLY_CHAR_CAP - monthUsed, MAX_CHARS_PER_REQUEST);
     const toCall = [];
-    for (const item of missing) {
-      const cost = item.skeleton.template.length;
+    for (const job of jobs) {
+      const cost = job.text.length;
       if (toCall.length >= MAX_TEXTS_PER_REQUEST || room < cost) continue;
-      toCall.push(item);
+      toCall.push(job);
       room -= cost;
     }
 
-    const translatedTemplates = new Map();
     let translationPending = false;
     if (toCall.length) {
-      const reserved = toCall.reduce((sum, item) => sum + item.skeleton.template.length, 0);
+      const reserved = toCall.reduce((sum, job) => sum + job.text.length, 0);
       const reservedOk = await reserveBudget(env.DB, keys, reserved);
       if (reservedOk) {
         let result = null;
         try {
-          result = await deeplTranslate(env, toCall.map((item) => item.skeleton.template), fetchImpl);
+          result = await deeplTranslate(env, toCall.map((job) => job.text), fetchImpl);
         } catch (error) {
           await releaseBudget(env.DB, keys, reserved);
           throw error;
@@ -277,33 +336,37 @@ export async function localizeMarkets(env, markets, options = {}) {
         if (!result) {
           await releaseBudget(env.DB, keys, reserved);
         } else {
-          const estimate = toCall.reduce((sum, item) => sum + billedSourceLength(item.skeleton.template), 0);
+          const estimate = toCall.reduce((sum, job) => sum + (job.kind === "pattern" ? billedSourceLength(job.text) : job.text.length), 0);
           const billed = result.billed == null ? estimate : result.billed;
           if (billed < reserved) await releaseBudget(env.DB, keys, reserved - billed);
           else if (billed > reserved) await addSpent(env.DB, keys, billed - reserved);
           const stored = [];
           let missingMarkers = 0;
           result.texts.forEach((text, index) => {
-            const item = toCall[index];
-            const intact = Boolean(text) && markersIntact(text, item.skeleton.slots.length);
-            if (!intact) missingMarkers += 1;
-            const translated = intact ? text : item.skeleton.template;
-            translatedTemplates.set(item.skeleton.template, translated);
+            const job = toCall[index];
+            if (!text) return;
+            if (job.kind === "pattern" && !markersIntact(text, job.slotCount)) {
+              missingMarkers += 1;
+              return;
+            }
+            if (job.kind === "pattern") patternZh.set(job.hash, text);
+            else nameZh.set(job.hash, text);
+            cached.set(job.hash, text);
             stored.push({
-              hash: item.templateHash,
-              source: item.skeleton.template,
-              translated,
-              characters: billedSourceLength(item.skeleton.template),
+              hash: job.hash,
+              source: job.text,
+              translated: text,
+              characters: job.kind === "pattern" ? billedSourceLength(job.text) : job.text.length,
             });
           });
           if (missingMarkers) {
             console.log(JSON.stringify({ event: "translate_markers_missing", count: missingMarkers }));
           }
           await storeTranslations(env.DB, stored, now.toISOString());
-          const sent = new Set(toCall.map((item) => item.skeleton.template));
-          const unsent = missing.filter((item) => !sent.has(item.skeleton.template));
-          const dayAfter = await readCounter(env.DB, keys.day);
-          const monthAfter = await readCounter(env.DB, keys.month);
+          const sent = new Set(toCall.map((job) => job.hash));
+          const unsent = jobs.filter((job) => !sent.has(job.hash) && !cached.has(job.hash));
+          const dayAfter = await counterValue(env.DB, keys.day);
+          const monthAfter = await counterValue(env.DB, keys.month);
           const budgetRoom = Math.min(DAILY_CHAR_CAP - dayAfter, MONTHLY_CHAR_CAP - monthAfter);
           translationPending = unsent.length > 0 && budgetRoom > 0;
         }
@@ -320,9 +383,13 @@ export async function localizeMarkets(env, markets, options = {}) {
 
     for (const item of prepared) {
       if (resolved.has(item.text) || item.mode !== "translate") continue;
-      const translated = translatedTemplates.get(item.skeleton.template);
-      if (!translated || !markersIntact(translated, item.skeleton.slots.length)) continue;
-      remember(resolved, item.text, applyTranslation(translated, item.skeleton.slots));
+      const patternTranslation = item.templateHash ? (patternZh.get(item.templateHash) || cached.get(item.templateHash)) : null;
+      const names = new Map();
+      for (const name of item.names) {
+        const translated = nameZh.get(name.hash) || cached.get(name.hash);
+        if (translated && !String(translated).includes("<v")) names.set(name.text, translated);
+      }
+      remember(resolved, item.text, composeTitle(item.skeleton.template, item.skeleton.slots, patternTranslation, names));
     }
 
     const localized = markets.map((market) => {
