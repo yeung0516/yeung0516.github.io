@@ -486,7 +486,14 @@ function fillFixedMultis() {
 }
 
 function fillCategories() {
-  const options = categories.map((value) => ({ value, label: value }));
+  const labels = new Map();
+  for (const row of dataset) {
+    if (row.category && row.categoryZh) labels.set(row.category, row.categoryZh);
+  }
+  const options = categories.map((value) => ({
+    value,
+    label: lang !== "en" && labels.get(value) ? labels.get(value) : value,
+  }));
   for (const value of filters.categories) {
     if (!categories.includes(value)) options.push({ value, label: value });
   }
@@ -663,7 +670,7 @@ function legacyMatches(row) {
   if (filters.openTo && (!open || open > filters.openTo)) return false;
   const q = filters.q.trim().toLowerCase();
   if (!q) return true;
-  return [row.title, row.nativeId, row.seriesKey, row.category].join(" ").toLowerCase().includes(q);
+  return [row.title, row.titleZh, row.nativeId, row.seriesKey, row.category, row.categoryZh].join(" ").toLowerCase().includes(q);
 }
 
 function compareRows(a, b) {
@@ -708,8 +715,8 @@ function render() {
     const tr = document.createElement("tr");
     const cells = [
       row.platform === "polymarket" ? "Polymarket" : "Kalshi",
-      row.title,
-      row.category || "—",
+      displayTitle(row),
+      displayCategory(row),
       null,
       formatHkt(row.listedAt),
       formatHkt(row.openAt),
@@ -719,11 +726,12 @@ function render() {
     cells.forEach((value, index) => {
       const td = document.createElement("td");
       if (index === 1) {
-        td.textContent = row.title;
+        td.textContent = displayTitle(row);
         if (row.seriesKey) {
           const tag = document.createElement("div");
           tag.className = "tag";
-          tag.textContent = (row.recurringShort ? t("recurringTag") + " · " : "") + (row.seriesFrequency ? row.seriesFrequency + " · " : "") + row.seriesKey;
+          const frequency = frequencyLabel(row.seriesFrequency);
+          tag.textContent = (row.recurringShort ? t("recurringTag") + " · " : "") + (frequency ? frequency + " · " : "") + row.seriesKey;
           td.appendChild(tag);
         }
       } else if (index === 3) {
@@ -773,7 +781,34 @@ function marketUrl(base, cursor) {
   if (filters.openFrom) url.searchParams.set("open_from", filters.openFrom);
   if (filters.openTo) url.searchParams.set("open_to", filters.openTo);
   if (cursor) url.searchParams.set("cursor", cursor);
+  if (lang !== "en") url.searchParams.set("lang", "zh-HK");
   return url;
+}
+
+function displayTitle(row) {
+  return lang !== "en" && row.titleZh ? row.titleZh : row.title;
+}
+
+function displayCategory(row) {
+  if (!row.category) return "—";
+  return lang !== "en" && row.categoryZh ? row.categoryZh : row.category;
+}
+
+function frequencyLabel(value) {
+  const labels = {
+    fifteen_min: "15 分鐘",
+    hourly: "每小時",
+    daily: "每日",
+    weekly: "每週",
+    monthly: "每月",
+    one_off: "單次",
+    "5m": "5 分鐘",
+    "15m": "15 分鐘",
+    "1h": "每小時",
+    "4h": "4 小時",
+  };
+  if (!value || lang === "en") return value || "";
+  return labels[value] || value;
 }
 
 async function rememberVisit(base) {
@@ -868,6 +903,7 @@ document.getElementById("langToggle").addEventListener("click", () => {
   lang = lang === "en" ? "zh-HK" : "en";
   storageSet(LANG_KEY, lang);
   applyLanguage();
+  if (serverMode) scheduleLoad(true);
 });
 document.getElementById("filters").addEventListener("submit", (event) => event.preventDefault());
 document.getElementById("filters").addEventListener("input", readForm);

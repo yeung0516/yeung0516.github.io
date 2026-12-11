@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 
-const schema = ["0001_init.sql", "0002_writes.sql"]
+const schema = ["0001_init.sql", "0002_writes.sql", "0003_translations.sql"]
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
   .join("\n");
 

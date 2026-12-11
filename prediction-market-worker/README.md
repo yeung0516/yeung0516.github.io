@@ -59,7 +59,13 @@ Why 15 minutes, not a tighter cron:
 - [Kalshi rate limits](https://docs.kalshi.com/getting_started/rate_limits): authenticated tiers are documented; unauthenticated public requests have a separate budget and should back off on `429`. Kalshi does not publish a numeric public quota. Market responses are cached for a short `max-age`. A 1-minute cron would multiply D1 writes and spend another account cron slot without a documented rate-limit reason to poll that often.
 - Polymarket Gamma `/events` is a public API. Published summaries of the current limit put it around 500 requests per 10 seconds. This Worker sends one Polymarket GET per wake.
 
-No Workers AI. No API keys for Kalshi or Polymarket.
+No Workers AI. No API keys for Kalshi or Polymarket. Chinese market text uses the DeepL Free key already configured on `yeung0516-translator` as `DEEPL_API_KEY`. Wrangler cannot copy a secret between Workers. After this code is deployed, set the same key on this Worker without committing it:
+
+```bash
+npx wrangler secret put DEEPL_API_KEY
+```
+
+`lang=zh-HK` translates titles and categories into `ZH-HANT` with `formality=prefer_more`. DeepL does not apply formality to Traditional Chinese or Cantonese; `prefer_more` keeps the request formal where that feature exists and does not fail where it does not. Each distinct string is stored once in `translations`. A missing key, a DeepL error, or the daily character cap returns the original text. The cap is 12,000 source characters a day and 400,000 a month so this Worker does not spend the whole shared free quota.
 
 ## Visitor counter
 
@@ -75,7 +81,7 @@ CORS allows `https://yeung0516.github.io` and `http://localhost` or `http://127.
 
 | Method | Path | Who |
 | --- | --- | --- |
-| GET | `/v1/markets` | Public read. `limit` 1–100, `cursor` offset up to 2000, `platform` and `status` and `category` (one value or a comma list), `duration` (`under_1d`, `1_7d`, `7_30d`, `30_90d`, `over_90d`, `unknown`), `sports=exclude`, `window` (`2` default, `7`, `14`, `all`), `q`, `listed_from`, `listed_to`, `open_from`, `open_to`, `sort`, `dir`, `recurring` (`all`, `hide`, `only`). Dates `YYYY-MM-DD` are Hong Kong civil dates. `window` keeps rows whose `recent_at` (the insert time) falls on that many Hong Kong calendar days, including today. |
+| GET | `/v1/markets` | Public read. `limit` 1–100, `cursor` offset up to 2000, `platform` and `status` and `category` (one value or a comma list), `duration` (`under_1d`, `1_7d`, `7_30d`, `30_90d`, `over_90d`, `unknown`), `sports=exclude`, `window` (`2` default, `7`, `14`, `all`), `lang` (`zh-HK` translates titles and categories, `en` or omitted leaves the source text), `q`, `listed_from`, `listed_to`, `open_from`, `open_to`, `sort`, `dir`, `recurring` (`all`, `hide`, `only`). Dates `YYYY-MM-DD` are Hong Kong civil dates. `window` keeps rows whose `recent_at` (the insert time) falls on that many Hong Kong calendar days, including today. |
 | GET | `/v1/summary` | Counts, categories, crawl timestamps, Polymarket pending note, weekly visitor total. |
 | GET | `/v1/health` | `{ "ok": true }` when D1 answers. |
 | POST | `/v1/visit` | Adds one to the current Hong Kong week. |

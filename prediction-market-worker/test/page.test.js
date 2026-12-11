@@ -35,8 +35,11 @@ test("the page has no embedded market rows, secrets, or direct upstream calls", 
   assert.match(page, /Hide recurring short-horizon series/);
   assert.match(page, /under_1d/);
   assert.match(page, /excludeSports/);
+  assert.match(page, /titleZh/);
   assert.doesNotMatch(page, /pendingDeployment/);
   assert.doesNotMatch(page, /Deploy notes/);
+  assert.doesNotMatch(page, /api-free\.deepl\.com/);
+  assert.doesNotMatch(page, /DEEPL_API_KEY/);
   assert.doesNotMatch(page, /api[_-]?key/i);
   assert.doesNotMatch(page, /REFRESH_TOKEN/);
   assert.doesNotMatch(page, /gamma-api\.polymarket\.com/);

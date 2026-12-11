@@ -3,6 +3,7 @@ import { CRON, POLYMARKET_PENDING_NOTE } from "./config.js";
 import { runCollection } from "./collect.js";
 import { hongKongDayStart, hongKongParts, hongKongWeekStart } from "./time.js";
 import { changesOf, listFeeds } from "./store.js";
+import { localizeMarkets } from "./translate.js";
 
 const DEFAULT_ORIGIN = "https://yeung0516.github.io";
 const PAGE_DEFAULT = 50;
@@ -304,7 +305,8 @@ async function summary(db) {
   };
 }
 
-async function markets(db, url) {
+async function markets(env, url) {
+  const db = env.DB;
   const params = url.searchParams;
   const limit = parseLimit(params.get("limit"));
   const offset = parseOffset(params.get("cursor"));
@@ -317,12 +319,13 @@ async function markets(db, url) {
   const durations = parseCsvEnum(params.get("duration"), DURATIONS, DURATIONS.length);
   const sports = parseEnum(params.get("sports"), ["exclude"], "");
   const windowId = parseEnum(params.get("window"), ["2", "7", "14", "all"], "2");
+  const lang = parseEnum(params.get("lang"), ["zh-HK", "en"], "en");
   const q = parseText(params.get("q"), 80);
   const listedFrom = parseBound(params.get("listed_from"), false);
   const listedTo = parseBound(params.get("listed_to"), /^\d{4}-\d{2}-\d{2}$/.test(params.get("listed_to") || ""));
   const openFrom = parseBound(params.get("open_from"), false);
   const openTo = parseBound(params.get("open_to"), /^\d{4}-\d{2}-\d{2}$/.test(params.get("open_to") || ""));
-  if ([limit, offset, platforms, statuses, recurring, sort, dir, categories, durations, sports, windowId, q, listedFrom, listedTo, openFrom, openTo].some((value) => value === null)) {
+  if ([limit, offset, platforms, statuses, recurring, sort, dir, categories, durations, sports, windowId, lang, q, listedFrom, listedTo, openFrom, openTo].some((value) => value === null)) {
     return { error: { message: "Invalid query.", code: "invalid_query" } };
   }
 
@@ -395,7 +398,8 @@ async function markets(db, url) {
     ORDER BY ${order}
     LIMIT ? OFFSET ?
   `).bind(...binds, limit, offset).all();
-  const marketsPage = rowsOf(result).map(publicMarket);
+  let marketsPage = rowsOf(result).map(publicMarket);
+  if (lang === "zh-HK") marketsPage = await localizeMarkets(env, marketsPage);
   const nextCursor = marketsPage.length === limit ? String(offset + marketsPage.length) : null;
   return {
     body: {
@@ -522,7 +526,7 @@ export async function handleRequest(request, env) {
     }
     if (url.pathname === "/v1/markets" && request.method === "GET") {
       return cachedGet(request, decision.cors, async () => {
-        const result = await markets(env.DB, url);
+        const result = await markets(env, url);
         if (result.error) return json(result.error, 400, decision.cors);
         return json(result.body, 200, decision.cors, "public, max-age=120");
       });
