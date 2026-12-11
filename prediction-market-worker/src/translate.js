@@ -13,7 +13,7 @@
 // and leaves the rest for the document translator. It does not read that
 // Worker's usage.
 
-import { applyTranslation, billedSourceLength, markersIntact, skeletonize } from "./skeleton.js";
+import { applyTranslation, billedSourceLength, chineseDate, markersIntact, skeletonize } from "./skeleton.js";
 
 const DEEPL_TRANSLATE_URL = "https://api-free.deepl.com/v2/translate";
 export const TARGET_LANG = "ZH-HANT";
@@ -213,7 +213,7 @@ function composeTitle(template, slots, patternTranslation, names) {
   const values = [];
   for (const slot of slots) {
     if (!slot.translate) {
-      values.push(slot.text);
+      values.push(chineseDate(slot.text) || slot.text);
       continue;
     }
     if (!names.has(slot.text)) return null;

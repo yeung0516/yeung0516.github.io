@@ -1,7 +1,9 @@
 // Repeated market wording is translated once. A new price or a new team
 // does not send the whole sentence again. Names are still translated: a
-// slot is either copied through (a number, date, time, amount, or code
-// such as T20 or 45Z) or sent once so DeepL can write it in Chinese.
+// slot is either not sent (a number, time, amount, or code such as T20
+// or 45Z; a month date is then written in Chinese) or sent once so DeepL
+// can write a name in Chinese. A parenthetical nickname such as Speed is
+// a name, not an English word left in the frame.
 //
 // A capitalized run stays together. "Golden State Warriors", "Rocket
 // League", and "Puskas Akademia FC Felcsut" are one name each. A run made
@@ -25,14 +27,12 @@ match matches assist assists rebound rebounds steal steals block blocks
 three threes touchdown touchdowns yard yards reception receptions save saves
 double triple doubles combined protected receiving rushing passing
 club clubs league season seasons playoff playoffs championship championships
-election elections mayor mayors president presidential nomination nominations
-nominee party parties republican democratic general special temperature temp
-lowest highest documentary feature film films short oscar oscars best award
-awards top album albums song songs artist artists global pro college
+general special temperature temp
+lowest highest feature film films short best top album albums song songs artist artists global pro college
 basketball football soccer hockey baseball tennis golf esports gaming
 halftime price prices sales sale record records week weeks show shows
 standard choice choices critic critics cover covers covered exact edition
-speed tech total totals number numbers day days publicly criticize criticized
+tech total totals number numbers day days publicly criticize criticized
 following federal core headline release released releases announce announced
 run runs running become becomes became cup draft pick picks overall prop props
 market markets home away draw drawn regular postseason preseason tournament
@@ -99,6 +99,31 @@ function xmlEscape(value) {
 
 export function billedSourceLength(template) {
   return String(template || "").replace(/<v\d+\s*\/>/g, "").length;
+}
+
+const MONTH_NUMBER = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+  september: 9, sept: 9, sep: 9, october: 10, oct: 10, november: 11, nov: 11,
+  december: 12, dec: 12,
+};
+
+function monthNumber(name) {
+  return MONTH_NUMBER[String(name || "").toLowerCase().replace(/\.$/, "")] || 0;
+}
+
+// Dates are not sent to DeepL. They are written in Chinese when the
+// sentence is assembled, matching titles such as 2030年7月1日 and 2026年12月.
+export function chineseDate(text) {
+  const source = String(text || "").trim();
+  const month = "(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\.?";
+  let match = source.match(new RegExp(`^${month}\\s+(\\d{1,2}),\\s+(\\d{4})$`, "i"));
+  if (match) return `${match[3]}年${monthNumber(match[1])}月${Number(match[2])}日`;
+  match = source.match(new RegExp(`^${month}\\s+(\\d{4})$`, "i"));
+  if (match) return `${match[2]}年${monthNumber(match[1])}月`;
+  match = source.match(new RegExp(`^${month}\\s+(\\d{1,2})$`, "i"));
+  if (match) return `${monthNumber(match[1])}月${Number(match[2])}日`;
+  return "";
 }
 
 function tokenize(marked) {

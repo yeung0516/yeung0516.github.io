@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyTranslation, billedSourceLength, skeletonize } from "../src/skeleton.js";
+import { applyTranslation, billedSourceLength, chineseDate, skeletonize } from "../src/skeleton.js";
 
 function texts(skeleton) {
   return skeleton.slots.map((slot) => slot.text);
@@ -76,10 +76,10 @@ test("dates and country names stay in the sentence around them", () => {
   const gates = skeletonize("Will Bill Gates announce a run for President of the United States in 2028?");
   assert.deepEqual(gates.slots, [
     { text: "Bill Gates", translate: true },
+    { text: "President of the United States", translate: true },
     { text: "2028", translate: false },
   ]);
-  assert.match(gates.template, /United States/);
-  assert.match(gates.template, /^Will /);
+  assert.match(gates.template, /^Will <v0\/> announce a run for <v1\/> in <v2\/>\?$/);
 
   const month = skeletonize("Core CPI YoY - December 2026");
   assert.deepEqual(month.slots, [{ text: "December 2026", translate: false }]);
@@ -107,4 +107,25 @@ test("ordinary sentences stay together and stat lines share a frame", () => {
   const houston = skeletonize("Houston vs Los Angeles C: Pts + Reb + Ast — HOU vs LAC (Dec 10)");
   assert.equal(props.template, houston.template);
   assert.equal(houston.slots[1].text, "Los Angeles C");
+});
+
+test("dates are written in Chinese and a parenthetical nickname is a name", () => {
+  assert.equal(chineseDate("Jul 1, 2030"), "2030年7月1日");
+  assert.equal(chineseDate("December 2026"), "2026年12月");
+  assert.equal(chineseDate("Dec 10, 2026"), "2026年12月10日");
+  assert.equal(chineseDate("Dec 10"), "12月10日");
+  assert.equal(chineseDate("3.80M"), "");
+  assert.equal(chineseDate("45Z"), "");
+
+  const speed = skeletonize("Dallas (Speed) wins");
+  const chicago = skeletonize("Chicago (Speed) wins");
+  assert.equal(speed.template, chicago.template);
+  assert.equal(speed.template.includes("Speed"), false);
+  assert.deepEqual(speed.slots[1], { text: "Speed", translate: true });
+
+  const credit = skeletonize("Will the 45Z clean fuel credit be extended before Jul 1, 2030?");
+  assert.equal(credit.slots.some((slot) => slot.text === "Jul 1, 2030" && slot.translate === false), true);
+  const sales = skeletonize("Will US existing home sales for December 2026 be above 3.80M?");
+  assert.equal(sales.slots.some((slot) => slot.text === "December 2026" && slot.translate === false), true);
+  assert.equal(sales.template.includes("December"), false);
 });

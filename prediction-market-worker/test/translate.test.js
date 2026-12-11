@@ -217,6 +217,49 @@ test("the same sentence is translated once and each name is translated", async (
   }
 });
 
+test("new titles show Chinese dates and translate a parenthetical nickname", async () => {
+  const calls = [];
+  const env = createEnv({ DEEPL_API_KEY: "test-only-key" });
+  const rows = [
+    "Will the 45Z clean fuel credit be extended before Jul 1, 2030?",
+    "Will US existing home sales for December 2026 be above 3.80M?",
+    "Dallas (Speed) wins",
+  ].map((title, index) => {
+    const row = classifyKalshiUnopenedEvent({
+      event_ticker: `KXDATE-${index}`,
+      series_ticker: "KXDATE",
+      title,
+      category: "Economics",
+    }, { frequency: "one_off", category: "Economics" });
+    row.listedAt = new Date().toISOString();
+    row.openAt = new Date().toISOString();
+    row.closeAt = new Date(Date.now() + 10 * 86400000).toISOString();
+    return row;
+  });
+  await saveIdentities(env.DB, rows, new Date().toISOString(), 1);
+  const original = globalThis.fetch;
+  globalThis.fetch = deeplFetch(calls);
+  try {
+    const body = await (await worker.fetch(request("/v1/markets?window=all&lang=zh-HK"), env)).json();
+    const byTitle = new Map(body.markets.map((market) => [market.title, market.titleZh]));
+    const credit = byTitle.get("Will the 45Z clean fuel credit be extended before Jul 1, 2030?");
+    const sales = byTitle.get("Will US existing home sales for December 2026 be above 3.80M?");
+    const speed = byTitle.get("Dallas (Speed) wins");
+    assert.match(credit, /2030年7月1日/);
+    assert.equal(credit.includes("Jul"), false);
+    assert.match(sales, /2026年12月/);
+    assert.equal(sales.includes("December"), false);
+    assert.match(speed, /譯：Speed/);
+    assert.equal(speed.includes("(Speed)"), false);
+    const sent = calls.flatMap((call) => call.body.text).join("\n");
+    assert.equal(sent.includes("Jul 1, 2030"), false);
+    assert.equal(sent.includes("December 2026"), false);
+    assert.equal(sent.includes("\nSpeed") || sent.split("\n").includes("Speed") || sent.includes("Speed"), true);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("a counter stored as 2265.0 still reserves new characters", async () => {
   const calls = [];
   const env = createEnv({ DEEPL_API_KEY: "test-only-key" });
