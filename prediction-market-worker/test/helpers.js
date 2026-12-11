@@ -1,7 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 
-const schema = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+const schema = ["0001_init.sql", "0002_writes.sql", "0003_translations.sql"]
+  .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"))
+  .join("\n");
 
 export function createDb() {
   const db = new DatabaseSync(":memory:");

@@ -26,19 +26,30 @@ import {
   acquireLease,
   applyDropped,
   cleanupAbuse,
-  droppedPending,
+  clearSeenPages,
+  enqueueSeries,
   expireNewMarkets,
-  getMeta,
+  listActivePending,
+  loadSeenPages,
   loadSeriesMap,
   readCrawl,
   releaseLease,
   saveIdentities,
+  saveSeenPage,
   saveSeries,
   saveTimes,
-  seriesNeedingLookup,
-  setMeta,
+  takeSeriesQueue,
   writeCrawl,
 } from "./store.js";
+
+// Odd quarter-hours read the non-recurring Polymarket page. Even ones read
+// the newest keyset page. The choice is the clock, not a meta row.
+export function polymarketListedSlot(nowMs) {
+  return Math.floor(nowMs / 900000) % 2 === 1;
+}
+
+const MIN_SEEN_TO_DROP = 25;
+const MIN_PENDING_TO_GUARD = 1000;
 
 export class RateLimited extends Error {
   constructor() {
@@ -80,6 +91,11 @@ function seriesFor(map, seriesKey) {
   return map.get(seriesKey) || null;
 }
 
+function noteSeries(deps, seriesKey) {
+  if (!seriesKey || deps.seriesMap?.has(seriesKey)) return;
+  deps.missingSeries.add(seriesKey);
+}
+
 async function step(deps, feed, fn) {
   try {
     const result = await fn();
@@ -119,6 +135,7 @@ async function collectKalshiOpen(deps) {
     const eventTicker = typeof market?.event_ticker === "string" ? market.event_ticker : "";
     return classifyKalshiOpenMarket(market, seriesFor(deps.seriesMap, eventTicker.split("-")[0]), deps.nowMs);
   }).filter(Boolean));
+  for (const row of rows) noteSeries(deps, row.seriesKey);
   const saved = await saveTimes(deps.db, rows, deps.nowIso);
   await writeCrawl(deps.db, "kalshi_open_recent", {
     cursor: "",
@@ -149,20 +166,37 @@ async function collectKalshiEvents(deps) {
     event,
     seriesFor(deps.seriesMap, event?.series_ticker || String(event?.event_ticker || "").split("-")[0]),
   )).filter(Boolean);
-  await saveIdentities(deps.db, rows, deps.nowIso, Number(state.generation || 1));
+  for (const row of rows) noteSeries(deps, row.seriesKey);
+  const generation = Number(state.generation || 1);
+  const pageIndex = Number(state.pages_done || 0);
+  await saveIdentities(deps.db, rows, deps.nowIso, generation);
   const cursor = typeof result.data?.cursor === "string" ? result.data.cursor : "";
-  let generation = Number(state.generation || 1);
-  let pagesDone = Number(state.pages_done || 0) + 1;
+  let nextGeneration = generation;
+  let pagesDone = pageIndex + 1;
+  await saveSeenPage(deps.db, generation, pageIndex, rows.map((row) => row.id));
   if (!cursor) {
-    const stale = await droppedPending(deps.db, generation);
-    const dropped = stale.map((row) => classifyDroppedPending(row, deps.nowMs));
-    await applyDropped(deps.db, dropped, deps.nowIso);
-    generation += 1;
+    const seen = await loadSeenPages(deps.db, generation, pageIndex + 1);
+    const pending = seen ? await listActivePending(deps.db) : [];
+    const suspiciouslySmall = seen && seen.size < MIN_SEEN_TO_DROP && pending.length > MIN_PENDING_TO_GUARD;
+    if (seen && !suspiciouslySmall) {
+      const dropped = pending
+        .filter((row) => !seen.has(row.id))
+        .map((row) => classifyDroppedPending(row, deps.nowMs));
+      await applyDropped(deps.db, dropped, deps.nowIso);
+    } else if (suspiciouslySmall) {
+      console.log(JSON.stringify({
+        event: "collect_drop_skipped",
+        seen: seen.size,
+        pending: pending.length,
+      }));
+    }
+    await clearSeenPages(deps.db, generation, pageIndex + 1);
+    nextGeneration += 1;
     pagesDone = 0;
   }
   await writeCrawl(deps.db, "kalshi_unopened_events", {
     cursor,
-    generation,
+    generation: nextGeneration,
     pages_done: pagesDone,
     last_http_status: result.status,
     last_error: null,
@@ -192,6 +226,7 @@ async function collectKalshiMarkets(deps, head) {
     const eventTicker = typeof market?.event_ticker === "string" ? market.event_ticker : "";
     return classifyKalshiUnopenedMarket(market, seriesFor(deps.seriesMap, eventTicker.split("-")[0]));
   }).filter(Boolean));
+  for (const row of rows) noteSeries(deps, row.seriesKey);
   const saved = await saveTimes(deps.db, rows, deps.nowIso);
   const cursor = head ? "" : (typeof result.data?.cursor === "string" ? result.data.cursor : "");
   await writeCrawl(deps.db, feed, {
@@ -236,7 +271,9 @@ async function collectPolymarket(deps, listed) {
 }
 
 async function collectSeries(deps) {
-  const tickers = await seriesNeedingLookup(deps.db, SERIES_LOOKUPS_PER_RUN);
+  const discovered = [...deps.missingSeries].filter((ticker) => ticker && !deps.seriesMap.has(ticker));
+  if (discovered.length) await enqueueSeries(deps.db, discovered);
+  const tickers = await takeSeriesQueue(deps.db, SERIES_LOOKUPS_PER_RUN);
   let saved = 0;
   for (const ticker of tickers) {
     const url = `${KALSHI_API}/series/${encodeURIComponent(ticker)}`;
@@ -289,15 +326,14 @@ export async function runCollection(env, options = {}) {
   let rateLimited = false;
   try {
     const seriesMap = await loadSeriesMap(db);
-    const deps = { env, db, nowMs, nowIso, fetchImpl, sleep, seriesMap, steps };
-    const listed = (await getMeta(db, "polymarket_flip")) === "listed";
+    const deps = { env, db, nowMs, nowIso, fetchImpl, sleep, seriesMap, steps, missingSeries: new Set() };
+    const listed = polymarketListedSlot(nowMs);
     try {
       await step(deps, "kalshi_open_recent", () => collectKalshiOpen(deps));
       await step(deps, "kalshi_unopened_events", () => collectKalshiEvents(deps));
       await step(deps, "kalshi_unopened_markets_head", () => collectKalshiMarkets(deps, true));
       await step(deps, "kalshi_unopened_markets_backfill", () => collectKalshiMarkets(deps, false));
       await step(deps, listed ? "polymarket_listed" : "polymarket_head", () => collectPolymarket(deps, listed));
-      await setMeta(db, "polymarket_flip", listed ? "head" : "listed");
       await step(deps, "kalshi_series", () => collectSeries(deps));
     } catch (error) {
       if (!(error instanceof RateLimited) && error?.name !== "RateLimited") throw error;

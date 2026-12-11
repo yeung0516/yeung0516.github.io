@@ -18,6 +18,10 @@ test("the migration creates empty tables and does not seed markets", () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS visitor_weeks/);
   assert.doesNotMatch(migration, /INSERT INTO markets/i);
   assert.doesNotMatch(migration, /INSERT INTO visitor_weeks/i);
+  const reduction = readFileSync(new URL("../migrations/0002_writes.sql", import.meta.url), "utf8");
+  assert.match(reduction, /recent_at/);
+  assert.match(reduction, /idx_markets_active_recent/);
+  assert.doesNotMatch(reduction, /INSERT INTO markets/i);
 });
 
 test("the page has no embedded market rows, secrets, or direct upstream calls", () => {
@@ -26,8 +30,16 @@ test("the page has no embedded market rows, secrets, or direct upstream calls", 
   assert.match(page, /localStorage/);
   assert.match(page, /prediction-market-filters-v1/);
   assert.match(page, /prediction-market-visit-week/);
-  assert.match(page, /pendingDeployment/);
+  assert.match(page, /lang="zh-HK"/);
+  assert.match(page, /預測市場/);
   assert.match(page, /Hide recurring short-horizon series/);
+  assert.match(page, /under_1d/);
+  assert.match(page, /excludeSports/);
+  assert.match(page, /titleZh/);
+  assert.doesNotMatch(page, /pendingDeployment/);
+  assert.doesNotMatch(page, /Deploy notes/);
+  assert.doesNotMatch(page, /api-free\.deepl\.com/);
+  assert.doesNotMatch(page, /DEEPL_API_KEY/);
   assert.doesNotMatch(page, /api[_-]?key/i);
   assert.doesNotMatch(page, /REFRESH_TOKEN/);
   assert.doesNotMatch(page, /gamma-api\.polymarket\.com/);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runCollection } from "../src/collect.js";
+import { polymarketListedSlot, runCollection } from "../src/collect.js";
 import { createEnv } from "./helpers.js";
 
 const NOW = Date.parse("2026-12-09T07:00:00.000Z");
@@ -162,9 +162,12 @@ test("collector stores real API shapes and does not invent Polymarket pending ro
 
 test("a Polymarket event with pendingDeployment true is stored as pending", async () => {
   const env = createEnv();
-  await env.DB.prepare("INSERT INTO meta (key, value) VALUES ('polymarket_flip', 'listed')").bind().run();
+  const listedNow = NOW + 15 * 60 * 1000;
+  assert.equal(polymarketListedSlot(listedNow), true);
   const urls = [];
-  await runCollection(env, { nowMs: NOW, fetchImpl: router(urls), sleep: async () => {} });
+  await runCollection(env, { nowMs: listedNow, fetchImpl: router(urls), sleep: async () => {} });
+  const flip = await env.DB.prepare("SELECT value FROM meta WHERE key = 'polymarket_flip'").bind().first();
+  assert.equal(flip, null);
   const row = await env.DB.prepare(
     "SELECT status, upstream_status FROM markets WHERE id = 'polymarket:9002'",
   ).bind().first();

@@ -24,6 +24,18 @@
       "head_sampling_rate": 1
     }
   },
+  // Free Workers rate limiting. 20 reads per minute per hashed client.
+  // The Worker also keeps an in-memory cap so a missing binding still limits.
+  "ratelimits": [
+    {
+      "name": "READ_LIMIT",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ],
   "vars": {
     "ALLOWED_ORIGIN": "https://yeung0516.github.io",
     // Public Gamma tag slug "recurring" (verified 2026-12-09). Not a secret.
@@ -41,6 +53,9 @@
       "migrations_dir": "migrations"
     }
   ]
-  // Optional manual refresh. Never put the value in this file or in HTML:
+  // Optional manual refresh, and the DeepL Free key already stored on
+  // yeung0516-translator as DEEPL_API_KEY. Never put either value in this
+  // file or in HTML. At deploy time:
+  //   npx wrangler secret put DEEPL_API_KEY
   //   npx wrangler secret put REFRESH_TOKEN
 }

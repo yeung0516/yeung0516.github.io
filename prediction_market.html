@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://*.workers.dev http://localhost:8787 http://127.0.0.1:8787; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Prediction markets</title>
+<title>預測市場</title>
 <style>
   :root {
     color-scheme: light;
@@ -27,24 +27,24 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    font: 16px/1.5 "Segoe UI", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
   }
-  header, main, footer { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+  header, main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
   header { padding: 28px 0 8px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   h1 { margin: 0 0 8px; font-size: 1.8rem; letter-spacing: -0.02em; }
   h1 span { color: var(--accent); }
   .lede, .meta { margin: 0 0 8px; color: var(--muted); }
   .meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .note, .panel, .status {
+  .panel, .status {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 12px;
   }
-  .note { padding: 12px 14px; margin: 16px 0; }
-  .panel { padding: 14px; margin-bottom: 14px; }
+  .panel { padding: 14px; margin: 16px 0; }
   form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
-  input, select, button {
+  input, select, button, summary {
     font: inherit;
     color: var(--ink);
     background: #fff;
@@ -52,142 +52,306 @@
     border-radius: 8px;
     padding: 8px 10px;
   }
-  input:focus, select:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input:focus, select:focus, button:focus, summary:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  details.multi { position: relative; }
+  details.multi summary { list-style: none; cursor: pointer; }
+  details.multi summary::-webkit-details-marker { display: none; }
+  .multi-panel {
+    position: absolute;
+    z-index: 3;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px;
+    max-height: 220px;
+    overflow: auto;
+    box-shadow: 0 8px 20px rgba(28, 40, 51, 0.08);
+  }
+  .multi-panel label { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); padding: 4px; }
   .check { flex-direction: row; align-items: center; gap: 8px; align-self: end; }
-  .check input { width: 1.1rem; height: 1.1rem; }
-  .actions { display: flex; align-items: end; }
+  .check input, .multi-panel input { width: 1.1rem; height: 1.1rem; }
+  .actions { display: flex; align-items: end; gap: 8px; }
   button {
     background: var(--accent);
     color: #fff;
     border-color: var(--accent);
     cursor: pointer;
   }
-  button:hover { background: #0c5b73; }
+  button.secondary, #langToggle { background: #fff; color: var(--accent); }
+  button:hover { background: #0c5b73; color: #fff; }
+  button.secondary:hover, #langToggle:hover { background: var(--accent-soft); color: var(--accent); }
   .summary { margin: 0 0 10px; color: var(--muted); }
   .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
   table { width: 100%; border-collapse: collapse; min-width: 860px; }
   caption { text-align: left; padding: 12px 14px 0; font-weight: 650; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); background: #f8fbfc; }
+  th { font-size: 0.78rem; letter-spacing: 0.03em; color: var(--muted); background: #f8fbfc; }
   td a { color: var(--accent); }
-  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; font-weight: 650; }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; font-weight: 650; white-space: nowrap; }
+  td a { white-space: nowrap; }
   .badge.new { background: var(--new-bg); color: var(--new); }
   .badge.pending { background: var(--pending-bg); color: var(--pending); }
   .tag { display: inline-block; margin-top: 4px; color: var(--muted); font-size: 0.78rem; }
   .status { padding: 14px; margin: 14px 0; }
   .status.error { color: var(--danger); }
-  footer { padding: 8px 0 36px; color: var(--muted); font-size: 0.9rem; }
-  footer a { color: var(--accent); }
+  .more-row { margin: 12px 0 28px; }
   @media (max-width: 800px) {
     form { grid-template-columns: 1fr 1fr; }
-    header, main, footer { width: min(1120px, calc(100% - 20px)); }
+    header, main { width: min(1120px, calc(100% - 20px)); }
   }
   @media (max-width: 560px) { form { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Prediction <span>markets</span></h1>
-  <p class="lede">One shared dataset for every visitor. Rows come from the scheduled collector, which reads the public Kalshi and Polymarket APIs.</p>
-  <p class="meta">Times shown in Hong Kong Time (<strong>Asia/Hong_Kong</strong>). Stored as UTC. <time id="clock"></time></p>
-  <p class="meta">Visitors this week: <strong id="visitorCount">—</strong>. Counted once per browser per week. The server stores the weekly total only.</p>
+  <div class="top">
+    <div>
+      <h1><span data-i18n="title">預測市場</span></h1>
+      <p class="lede" data-i18n="subtitle">最近上架同即將開市嘅預測市場</p>
+      <p class="meta"><span data-i18n="clockPrefix">香港時間</span> <time id="clock"></time></p>
+      <p class="meta"><span data-i18n="visitors">本週訪客</span> <strong id="visitorCount">—</strong></p>
+    </div>
+    <button id="langToggle" type="button">English</button>
+  </div>
 </header>
 <main>
-  <p class="note" id="pendingNote">Polymarket rows are marked pending only when a public Gamma response sets pendingDeployment or deploying to true. If that list is empty, the public feed did not include those markets.</p>
   <section class="panel">
     <form id="filters">
-      <label>Platform
-        <select id="platform" name="platform">
-          <option value="all">Kalshi and Polymarket</option>
-          <option value="kalshi">Kalshi</option>
-          <option value="polymarket">Polymarket</option>
+      <label><span data-i18n="window">顯示範圍</span>
+        <select id="window" name="window">
+          <option value="2" selected>最近兩日</option>
+          <option value="7">最近七日</option>
+          <option value="14">最近十四日</option>
+          <option value="all">全部日期</option>
         </select>
       </label>
-      <label>Status
-        <select id="status" name="status">
-          <option value="all">New and pending</option>
-          <option value="new">New</option>
-          <option value="pending">Pending go-live</option>
-        </select>
+      <div>
+        <span class="meta" data-i18n="platform">平台</span>
+        <details class="multi" id="platformMenu">
+          <summary id="platformSummary">全部</summary>
+          <div class="multi-panel" id="platform"></div>
+        </details>
+      </div>
+      <div>
+        <span class="meta" data-i18n="status">狀態</span>
+        <details class="multi" id="statusMenu">
+          <summary id="statusSummary">全部</summary>
+          <div class="multi-panel" id="status"></div>
+        </details>
+      </div>
+      <div>
+        <span class="meta" data-i18n="category">類別</span>
+        <details class="multi" id="categoryMenu">
+          <summary id="categorySummary">全部</summary>
+          <div class="multi-panel" id="category"></div>
+        </details>
+      </div>
+      <div>
+        <span class="meta" data-i18n="duration">市場為期</span>
+        <details class="multi" id="durationMenu">
+          <summary id="durationSummary">全部</summary>
+          <div class="multi-panel" id="duration"></div>
+        </details>
+      </div>
+      <label><span data-i18n="search">搜尋</span>
+        <input id="q" name="q" type="search" maxlength="80" autocomplete="off">
       </label>
-      <label>Category
-        <select id="category" name="category">
-          <option value="">All categories</option>
-        </select>
+      <label><span data-i18n="listedFrom">上架由</span>
+        <input id="listedFrom" name="listedFrom" type="date">
       </label>
-      <label>Search
-        <input id="q" name="q" type="search" maxlength="80" autocomplete="off" placeholder="Title, ticker, or series">
-      </label>
-      <label>Listed from
-        <input id="listedFrom" name="listedFrom" type="date" aria-describedby="dateHint">
-      </label>
-      <label>Listed to
+      <label><span data-i18n="listedTo">上架至</span>
         <input id="listedTo" name="listedTo" type="date">
       </label>
-      <label>Go-live from
+      <label><span data-i18n="openFrom">開市由</span>
         <input id="openFrom" name="openFrom" type="date">
       </label>
-      <label>Go-live to
+      <label><span data-i18n="openTo">開市至</span>
         <input id="openTo" name="openTo" type="date">
       </label>
-      <label>Sort
+      <label><span data-i18n="sort">排序</span>
         <select id="sort" name="sort">
-          <option value="open_at">Go-live time</option>
-          <option value="listed_at">Listed time</option>
-          <option value="platform">Platform</option>
-          <option value="category">Category</option>
-          <option value="title">Title</option>
+          <option value="open_at">開市時間</option>
+          <option value="listed_at">上架時間</option>
+          <option value="platform">平台</option>
+          <option value="category">類別</option>
+          <option value="title">名稱</option>
         </select>
       </label>
-      <label>Direction
+      <label><span data-i18n="direction">方向</span>
         <select id="dir" name="dir">
-          <option value="asc">Ascending</option>
-          <option value="desc">Descending</option>
+          <option value="asc">由早到晚</option>
+          <option value="desc">由晚到早</option>
         </select>
       </label>
       <label class="check">
         <input id="hideRecurring" name="hideRecurring" type="checkbox" checked>
-        Hide recurring short-horizon series
+        <span data-i18n="hideRecurring">隱藏短期重複系列</span>
+      </label>
+      <label class="check">
+        <input id="excludeSports" name="excludeSports" type="checkbox">
+        <span data-i18n="excludeSports">排除體育</span>
       </label>
       <div class="actions">
-        <button id="reset" type="button">Reset filters</button>
+        <button id="reset" class="secondary" type="button">重設</button>
       </div>
     </form>
-    <p id="dateHint" class="meta">Date filters use Hong Kong calendar dates. Settings stay in this browser.</p>
   </section>
   <p class="summary" id="summaryLine"></p>
   <div class="table-wrap">
     <table>
-      <caption>Shared market list</caption>
+      <caption data-i18n="caption">市場</caption>
       <thead>
         <tr>
-          <th scope="col">Platform</th>
-          <th scope="col">Title</th>
-          <th scope="col">Category</th>
-          <th scope="col">Status</th>
-          <th scope="col">Listed (HKT)</th>
-          <th scope="col">Go-live (HKT)</th>
-          <th scope="col">Closes (HKT)</th>
-          <th scope="col">Link</th>
+          <th scope="col" data-i18n="colPlatform">平台</th>
+          <th scope="col" data-i18n="colTitle">名稱</th>
+          <th scope="col" data-i18n="colCategory">類別</th>
+          <th scope="col" data-i18n="colStatus">狀態</th>
+          <th scope="col" data-i18n="colListed">上架（香港時間）</th>
+          <th scope="col" data-i18n="colOpen">開市（香港時間）</th>
+          <th scope="col" data-i18n="colClose">截止（香港時間）</th>
+          <th scope="col" data-i18n="colLink">連結</th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
-  <p class="status" id="state" role="status"></p>
+  <p class="more-row"><button id="more" class="secondary" type="button" hidden>載入更多</button></p>
+  <p class="status" id="state" role="status" hidden></p>
 </main>
-<footer>
-  <p>Kalshi “pending” means the public events feed returned the event with <code>status=unopened</code> (initialized, before <code>open_time</code>). Kalshi “new” means an active market created or opened within the last 14 days. Polymarket “new” means <code>createdAt</code> is within 14 days. Polymarket “pending” is used only for <code>pendingDeployment</code> or <code>deploying</code>.</p>
-  <p>The collector is scheduled every 15 minutes once the Worker is deployed. Recurring short-horizon series stay in the dataset; hiding them is a setting on this browser. <a href="prediction-market-worker/README.md">Deploy notes</a>.</p>
-</footer>
 <script>
 const WORKER_URL = "https://prediction-markets.yeunghy0516.workers.dev";
 const STORAGE_KEY = "prediction-market-filters-v1";
 const VISIT_KEY = "prediction-market-visit-week";
+const LANG_KEY = "prediction-market-lang";
+const STRINGS = {
+  "zh-HK": {
+    title: "預測市場",
+    subtitle: "最近上架同即將開市嘅預測市場",
+    clockPrefix: "香港時間",
+    visitors: "本週訪客",
+    window: "顯示範圍",
+    platform: "平台",
+    status: "狀態",
+    category: "類別",
+    duration: "市場為期",
+    search: "搜尋",
+    searchPlaceholder: "名稱、代號或系列",
+    listedFrom: "上架由",
+    listedTo: "上架至",
+    openFrom: "開市由",
+    openTo: "開市至",
+    sort: "排序",
+    direction: "方向",
+    recurringTag: "重複",
+    hideRecurring: "隱藏短期重複系列",
+    excludeSports: "排除體育",
+    reset: "重設",
+    more: "載入更多",
+    all: "全部",
+    window2: "最近兩日",
+    window7: "最近七日",
+    window14: "最近十四日",
+    windowAll: "全部日期",
+    new: "新",
+    pending: "待開市",
+    sortOpen: "開市時間",
+    sortListed: "上架時間",
+    sortPlatform: "平台",
+    sortCategory: "類別",
+    sortTitle: "名稱",
+    asc: "由早到晚",
+    desc: "由晚到早",
+    under1: "少過 1 日",
+    d17: "1 至 7 日",
+    d730: "7 至 30 日",
+    d3090: "30 至 90 日",
+    over90: "超過 90 日",
+    unknown: "未有期限",
+    caption: "市場",
+    colPlatform: "平台",
+    colTitle: "名稱",
+    colCategory: "類別",
+    colStatus: "狀態",
+    colListed: "上架（香港時間）",
+    colOpen: "開市（香港時間）",
+    colClose: "截止（香港時間）",
+    colLink: "連結",
+    marketPage: "市場頁面",
+    showing: "顯示 {n} 個市場",
+    loading: "載入緊…",
+    empty: "呢個範圍未有市場",
+    failed: "載入唔到資料",
+    tooMany: "要求太多，請稍後再試",
+  },
+  en: {
+    title: "Prediction markets",
+    subtitle: "Recently listed markets and markets about to open",
+    clockPrefix: "Hong Kong Time",
+    visitors: "Visitors this week",
+    window: "Show",
+    platform: "Platform",
+    status: "Status",
+    category: "Category",
+    duration: "Market duration",
+    search: "Search",
+    searchPlaceholder: "Title, ticker, or series",
+    listedFrom: "Listed from",
+    listedTo: "Listed to",
+    openFrom: "Go-live from",
+    openTo: "Go-live to",
+    sort: "Sort",
+    direction: "Direction",
+    recurringTag: "Recurring",
+    hideRecurring: "Hide recurring short-horizon series",
+    excludeSports: "Exclude sports",
+    reset: "Reset",
+    more: "Load more",
+    all: "All",
+    window2: "Last 2 days",
+    window7: "Last 7 days",
+    window14: "Last 14 days",
+    windowAll: "All dates",
+    new: "New",
+    pending: "Pending go-live",
+    sortOpen: "Go-live time",
+    sortListed: "Listed time",
+    sortPlatform: "Platform",
+    sortCategory: "Category",
+    sortTitle: "Title",
+    asc: "Earliest first",
+    desc: "Latest first",
+    under1: "Under 1 day",
+    d17: "1 to 7 days",
+    d730: "7 to 30 days",
+    d3090: "30 to 90 days",
+    over90: "Over 90 days",
+    unknown: "Unknown",
+    caption: "Markets",
+    colPlatform: "Platform",
+    colTitle: "Title",
+    colCategory: "Category",
+    colStatus: "Status",
+    colListed: "Listed (HKT)",
+    colOpen: "Go-live (HKT)",
+    colClose: "Closes (HKT)",
+    colLink: "Link",
+    marketPage: "Market page",
+    showing: "Showing {n} markets",
+    loading: "Loading…",
+    empty: "No markets in this range",
+    failed: "The list could not be loaded",
+    tooMany: "Too many requests. Try again shortly.",
+  },
+};
 const DEFAULT_FILTERS = {
-  platform: "all",
-  status: "all",
-  category: "",
+  platforms: [],
+  statuses: [],
+  categories: [],
+  durations: [],
+  excludeSports: false,
   q: "",
   listedFrom: "",
   listedTo: "",
@@ -196,12 +360,195 @@ const DEFAULT_FILTERS = {
   sort: "open_at",
   dir: "asc",
   hideRecurring: true,
+  window: "2",
 };
+const DURATION_OPTIONS = [
+  ["under_1d", "under1"],
+  ["1_7d", "d17"],
+  ["7_30d", "d730"],
+  ["30_90d", "d3090"],
+  ["over_90d", "over90"],
+  ["unknown", "unknown"],
+];
 
-const fields = ["platform", "status", "category", "q", "listedFrom", "listedTo", "openFrom", "openTo", "sort", "dir", "hideRecurring"];
+let lang = loadLang();
 let filters = loadFilters();
-let dataset = [];
 let summary = null;
+let dataset = [];
+let serverMode = false;
+let nextCursor = "";
+let requestSerial = 0;
+let categories = [];
+
+function t(key) {
+  return (STRINGS[lang] && STRINGS[lang][key]) || STRINGS["zh-HK"][key] || key;
+}
+
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch (error) { return null; }
+}
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch (error) { /* private mode */ }
+}
+function storageRemove(key) {
+  try { localStorage.removeItem(key); } catch (error) { /* private mode */ }
+}
+
+function loadLang() {
+  const stored = storageGet(LANG_KEY);
+  return stored === "en" ? "en" : "zh-HK";
+}
+
+function asList(value, allowed) {
+  const list = Array.isArray(value) ? value : (typeof value === "string" && value && value !== "all" ? [value] : []);
+  return list.filter((item, index) => allowed.includes(item) && list.indexOf(item) === index);
+}
+
+function sanitize(parsed) {
+  const next = { ...DEFAULT_FILTERS, platforms: [], statuses: [], categories: [], durations: [] };
+  if (!parsed || typeof parsed !== "object") return next;
+  next.platforms = asList(parsed.platforms || parsed.platform, ["kalshi", "polymarket"]);
+  next.statuses = asList(parsed.statuses || parsed.status, ["new", "pending"]);
+  next.durations = asList(parsed.durations, ["under_1d", "1_7d", "7_30d", "30_90d", "over_90d", "unknown"]);
+  const categorySource = Array.isArray(parsed.categories) ? parsed.categories : (parsed.category ? [parsed.category] : []);
+  next.categories = categorySource.filter((item) => typeof item === "string" && item.length <= 80).slice(0, 12);
+  if (["open_at", "listed_at", "platform", "category", "title"].includes(parsed.sort)) next.sort = parsed.sort;
+  if (["asc", "desc"].includes(parsed.dir)) next.dir = parsed.dir;
+  if (["2", "7", "14", "all"].includes(parsed.window)) next.window = parsed.window;
+  if (typeof parsed.q === "string" && parsed.q.length <= 80) next.q = parsed.q;
+  for (const key of ["listedFrom", "listedTo", "openFrom", "openTo"]) {
+    if (typeof parsed[key] === "string" && (/^\d{4}-\d{2}-\d{2}$/.test(parsed[key]) || parsed[key] === "")) next[key] = parsed[key];
+  }
+  if (typeof parsed.hideRecurring === "boolean") next.hideRecurring = parsed.hideRecurring;
+  if (typeof parsed.excludeSports === "boolean") next.excludeSports = parsed.excludeSports;
+  return next;
+}
+
+function loadFilters() {
+  const raw = storageGet(STORAGE_KEY);
+  if (!raw) return sanitize(DEFAULT_FILTERS);
+  try { return sanitize(JSON.parse(raw)); } catch (error) { return sanitize(DEFAULT_FILTERS); }
+}
+
+function saveFilters() {
+  storageSet(STORAGE_KEY, JSON.stringify(filters));
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.getAttribute("data-i18n"));
+  document.getElementById("q").placeholder = t("searchPlaceholder");
+  document.getElementById("langToggle").textContent = lang === "en" ? "繁體中文" : "English";
+  const windowSelect = document.getElementById("window");
+  const windowLabels = { 2: "window2", 7: "window7", 14: "window14", all: "windowAll" };
+  for (const option of windowSelect.options) option.textContent = t(windowLabels[option.value]);
+  const sortLabels = { open_at: "sortOpen", listed_at: "sortListed", platform: "sortPlatform", category: "sortCategory", title: "sortTitle" };
+  for (const option of document.getElementById("sort").options) option.textContent = t(sortLabels[option.value]);
+  const dirLabels = { asc: "asc", desc: "desc" };
+  for (const option of document.getElementById("dir").options) option.textContent = t(dirLabels[option.value]);
+  document.getElementById("reset").textContent = t("reset");
+  document.getElementById("more").textContent = t("more");
+  fillFixedMultis();
+  fillCategories();
+  render();
+}
+
+function fillChecks(panelId, options, selected) {
+  const panel = document.getElementById(panelId);
+  panel.replaceChildren();
+  for (const option of options) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = option.value;
+    input.checked = selected.includes(option.value);
+    const text = document.createElement("span");
+    text.textContent = option.label;
+    label.append(input, text);
+    panel.appendChild(label);
+  }
+  const summary = document.getElementById(panelId + "Summary");
+  if (!selected.length) summary.textContent = t("all");
+  else summary.textContent = options.filter((option) => selected.includes(option.value)).map((option) => option.label).join(", ");
+}
+
+function fillFixedMultis() {
+  fillChecks("platform", [
+    { value: "kalshi", label: "Kalshi" },
+    { value: "polymarket", label: "Polymarket" },
+  ], filters.platforms);
+  fillChecks("status", [
+    { value: "new", label: t("new") },
+    { value: "pending", label: t("pending") },
+  ], filters.statuses);
+  fillChecks("duration", DURATION_OPTIONS.map(([value, key]) => ({ value, label: t(key) })), filters.durations);
+}
+
+function fillCategories() {
+  const labels = new Map();
+  for (const row of dataset) {
+    if (row.category && row.categoryZh) labels.set(row.category, row.categoryZh);
+  }
+  const options = categories.map((value) => ({
+    value,
+    label: lang !== "en" && labels.get(value) ? labels.get(value) : value,
+  }));
+  for (const value of filters.categories) {
+    if (!categories.includes(value)) options.push({ value, label: value });
+  }
+  fillChecks("category", options, filters.categories);
+}
+
+function checkedValues(panelId) {
+  return [...document.querySelectorAll("#" + panelId + " input:checked")].map((input) => input.value);
+}
+
+function readForm() {
+  filters = sanitize({
+    ...filters,
+    platforms: checkedValues("platform"),
+    statuses: checkedValues("status"),
+    categories: checkedValues("category"),
+    durations: checkedValues("duration"),
+    q: document.getElementById("q").value,
+    listedFrom: document.getElementById("listedFrom").value,
+    listedTo: document.getElementById("listedTo").value,
+    openFrom: document.getElementById("openFrom").value,
+    openTo: document.getElementById("openTo").value,
+    sort: document.getElementById("sort").value,
+    dir: document.getElementById("dir").value,
+    window: document.getElementById("window").value,
+    hideRecurring: document.getElementById("hideRecurring").checked,
+    excludeSports: document.getElementById("excludeSports").checked,
+  });
+  saveFilters();
+  refreshSummaries();
+  if (serverMode) scheduleLoad(true);
+  else render();
+}
+
+function refreshSummaries() {
+  for (const id of ["platform", "status", "category", "duration"]) {
+    const labels = [...document.querySelectorAll("#" + id + " label")]
+      .filter((label) => label.querySelector("input").checked)
+      .map((label) => label.querySelector("span").textContent);
+    document.getElementById(id + "Summary").textContent = labels.length ? labels.join(", ") : t("all");
+  }
+}
+
+function writeScalarForm() {
+  document.getElementById("q").value = filters.q;
+  document.getElementById("listedFrom").value = filters.listedFrom;
+  document.getElementById("listedTo").value = filters.listedTo;
+  document.getElementById("openFrom").value = filters.openFrom;
+  document.getElementById("openTo").value = filters.openTo;
+  document.getElementById("sort").value = filters.sort;
+  document.getElementById("dir").value = filters.dir;
+  document.getElementById("window").value = filters.window;
+  document.getElementById("hideRecurring").checked = filters.hideRecurring;
+  document.getElementById("excludeSports").checked = filters.excludeSports;
+}
 
 function hongKongWeekStart(date) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -232,7 +579,7 @@ function hkDate(iso) {
 function formatHkt(iso) {
   const ms = Date.parse(iso || "");
   if (!Number.isFinite(ms)) return "—";
-  const label = new Intl.DateTimeFormat("en-GB", {
+  const label = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "zh-HK", {
     timeZone: "Asia/Hong_Kong",
     year: "numeric",
     month: "short",
@@ -241,70 +588,11 @@ function formatHkt(iso) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(ms));
-  return label + " HKT";
+  return label;
 }
 
 function tickClock() {
   document.getElementById("clock").textContent = formatHkt(new Date().toISOString());
-}
-
-function storageGet(key) {
-  try { return localStorage.getItem(key); } catch (error) { return null; }
-}
-
-function storageSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (error) { /* private mode */ }
-}
-
-function storageRemove(key) {
-  try { localStorage.removeItem(key); } catch (error) { /* private mode */ }
-}
-
-function sanitize(parsed) {
-  const next = { ...DEFAULT_FILTERS };
-  if (!parsed || typeof parsed !== "object") return next;
-  if (["all", "kalshi", "polymarket"].includes(parsed.platform)) next.platform = parsed.platform;
-  if (["all", "new", "pending"].includes(parsed.status)) next.status = parsed.status;
-  if (["open_at", "listed_at", "platform", "category", "title"].includes(parsed.sort)) next.sort = parsed.sort;
-  if (["asc", "desc"].includes(parsed.dir)) next.dir = parsed.dir;
-  if (typeof parsed.category === "string" && parsed.category.length <= 80) next.category = parsed.category;
-  if (typeof parsed.q === "string" && parsed.q.length <= 80) next.q = parsed.q;
-  for (const key of ["listedFrom", "listedTo", "openFrom", "openTo"]) {
-    if (typeof parsed[key] === "string" && (/^\d{4}-\d{2}-\d{2}$/.test(parsed[key]) || parsed[key] === "")) next[key] = parsed[key];
-  }
-  if (typeof parsed.hideRecurring === "boolean") next.hideRecurring = parsed.hideRecurring;
-  return next;
-}
-
-function loadFilters() {
-  const raw = storageGet(STORAGE_KEY);
-  if (!raw) return { ...DEFAULT_FILTERS };
-  try { return sanitize(JSON.parse(raw)); } catch (error) { return { ...DEFAULT_FILTERS }; }
-}
-
-function saveFilters() {
-  storageSet(STORAGE_KEY, JSON.stringify(filters));
-}
-
-function writeForm() {
-  for (const key of fields) {
-    const el = document.getElementById(key);
-    if (!el) continue;
-    if (el.type === "checkbox") el.checked = Boolean(filters[key]);
-    else el.value = filters[key];
-  }
-}
-
-function readForm() {
-  const next = { ...filters };
-  for (const key of fields) {
-    const el = document.getElementById(key);
-    if (!el) continue;
-    next[key] = el.type === "checkbox" ? el.checked : el.value;
-  }
-  filters = sanitize(next);
-  saveFilters();
-  render();
 }
 
 function allowedApiBase(value) {
@@ -339,11 +627,41 @@ function safeHttpUrl(value) {
   return "";
 }
 
-function matches(row) {
-  if (filters.platform !== "all" && row.platform !== filters.platform) return false;
-  if (filters.status !== "all" && row.status !== filters.status) return false;
-  if (filters.category && row.category !== filters.category) return false;
+function windowRange(windowId) {
+  if (windowId === "all") return null;
+  const days = Number(windowId);
+  const today = hkDate(new Date().toISOString());
+  const startMs = Date.parse(today + "T00:00:00+08:00") - (days - 1) * 86400000;
+  return { start: hkDate(new Date(startMs).toISOString()), end: today };
+}
+
+function durationOf(row) {
+  const open = Date.parse(row.openAt || "");
+  const close = Date.parse(row.closeAt || "");
+  if (!Number.isFinite(open) || !Number.isFinite(close)) return "unknown";
+  const days = (close - open) / 86400000;
+  if (days < 1) return "under_1d";
+  if (days < 7) return "1_7d";
+  if (days < 30) return "7_30d";
+  if (days < 90) return "30_90d";
+  return "over_90d";
+}
+
+function legacyMatches(row) {
+  if (filters.platforms.length && !filters.platforms.includes(row.platform)) return false;
+  if (filters.statuses.length && !filters.statuses.includes(row.status)) return false;
+  if (filters.categories.length && !filters.categories.includes(row.category)) return false;
+  if (filters.durations.length && !filters.durations.includes(durationOf(row))) return false;
+  if (filters.excludeSports && String(row.category || "").toLowerCase().includes("sport")) return false;
   if (filters.hideRecurring && row.recurringShort) return false;
+  const range = windowRange(filters.window);
+  if (range) {
+    const listed = hkDate(row.listedAt);
+    const open = hkDate(row.openAt);
+    const listedHit = listed && listed >= range.start && listed <= range.end;
+    const openHit = open && open >= range.start && open <= range.end;
+    if (!listedHit && !openHit) return false;
+  }
   const listed = hkDate(row.listedAt);
   const open = hkDate(row.openAt);
   if (filters.listedFrom && (!listed || listed < filters.listedFrom)) return false;
@@ -352,8 +670,7 @@ function matches(row) {
   if (filters.openTo && (!open || open > filters.openTo)) return false;
   const q = filters.q.trim().toLowerCase();
   if (!q) return true;
-  const haystack = [row.title, row.nativeId, row.seriesKey, row.category].join(" ").toLowerCase();
-  return haystack.includes(q);
+  return [row.title, row.titleZh, row.nativeId, row.seriesKey, row.category, row.categoryZh].join(" ").toLowerCase().includes(q);
 }
 
 function compareRows(a, b) {
@@ -362,60 +679,44 @@ function compareRows(a, b) {
   if (timeKey) {
     const left = a[timeKey] || "";
     const right = b[timeKey] || "";
-    if (!left && !right) return a.title.localeCompare(b.title);
+    if (!left && !right) return String(a.title).localeCompare(String(b.title));
     if (!left) return 1;
     if (!right) return -1;
-    if (left === right) return a.title.localeCompare(b.title);
+    if (left === right) return String(a.title).localeCompare(String(b.title));
     return left < right ? -sign : sign;
   }
   const key = filters.sort === "platform" ? "platform" : (filters.sort === "category" ? "category" : "title");
   const cmp = String(a[key] || "").localeCompare(String(b[key] || ""));
-  return cmp === 0 ? a.title.localeCompare(b.title) : cmp * sign;
+  return cmp === 0 ? String(a.title).localeCompare(String(b.title)) : cmp * sign;
 }
 
-function fillCategories() {
-  const select = document.getElementById("category");
-  const current = filters.category;
-  const values = [...new Set(dataset.map((row) => row.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  if (current && !values.includes(current)) values.push(current);
-  select.replaceChildren();
-  const all = document.createElement("option");
-  all.value = "";
-  all.textContent = "All categories";
-  select.appendChild(all);
-  for (const value of values) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = value;
-    select.appendChild(option);
-  }
-  select.value = current;
+function visibleRows() {
+  if (serverMode) return dataset;
+  return dataset.filter(legacyMatches).sort(compareRows);
 }
 
 function badge(status) {
   const span = document.createElement("span");
   span.className = "badge " + (status === "pending" ? "pending" : "new");
-  span.textContent = status === "pending" ? "Pending go-live" : "New";
+  span.textContent = status === "pending" ? t("pending") : t("new");
   return span;
 }
 
 function render() {
   const body = document.getElementById("rows");
   body.replaceChildren();
-  const visible = dataset.filter(matches).sort(compareRows);
-  const hidden = dataset.filter((row) => row.recurringShort).length;
-  const summaryLine = document.getElementById("summaryLine");
-  const total = summary && summary.counts ? summary.counts.all : dataset.length;
-  summaryLine.textContent = dataset.length
-    ? "Showing " + visible.length + " of " + total + " stored markets." + (filters.hideRecurring ? " " + hidden + " recurring short-horizon rows stay in the dataset and are hidden in this browser." : "")
-    : "";
-  if (!visible.length) return;
+  const visible = visibleRows();
+  const countLabel = lang === "en"
+    ? (visible.length === 1 ? "Showing 1 market" : "Showing " + visible.length + " markets")
+    : "顯示 " + visible.length + " 個市場";
+  document.getElementById("summaryLine").textContent = countLabel;
+  document.getElementById("more").hidden = !(serverMode && nextCursor);
   for (const row of visible) {
     const tr = document.createElement("tr");
     const cells = [
       row.platform === "polymarket" ? "Polymarket" : "Kalshi",
-      row.title,
-      row.category || "—",
+      displayTitle(row),
+      displayCategory(row),
       null,
       formatHkt(row.listedAt),
       formatHkt(row.openAt),
@@ -425,25 +726,25 @@ function render() {
     cells.forEach((value, index) => {
       const td = document.createElement("td");
       if (index === 1) {
-        td.textContent = row.title;
+        td.textContent = displayTitle(row);
         if (row.seriesKey) {
           const tag = document.createElement("div");
           tag.className = "tag";
-          tag.textContent = (row.recurringShort ? "Recurring · " : "") + (row.seriesFrequency ? row.seriesFrequency + " · " : "") + row.seriesKey;
+          const frequency = frequencyLabel(row.seriesFrequency);
+          tag.textContent = (row.recurringShort ? t("recurringTag") + " · " : "") + (frequency ? frequency + " · " : "") + row.seriesKey;
           td.appendChild(tag);
         }
       } else if (index === 3) {
         td.appendChild(badge(row.status));
       } else if (index === 7) {
         const href = safeHttpUrl(row.url);
-        if (!href) {
-          td.textContent = "—";
-        } else {
+        if (!href) td.textContent = "—";
+        else {
           const link = document.createElement("a");
           link.href = href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = "Market page";
+          link.textContent = t("marketPage");
           td.appendChild(link);
         }
       } else {
@@ -457,78 +758,188 @@ function render() {
 
 function setState(message, isError) {
   const el = document.getElementById("state");
-  el.textContent = message;
+  el.hidden = !message;
+  el.textContent = message || "";
   el.className = "status" + (isError ? " error" : "");
 }
 
-async function loadDataset(base) {
-  const summaryResponse = await fetch(new URL("/v1/summary", base).toString(), { headers: { accept: "application/json" } });
-  if (!summaryResponse.ok) throw new Error("The summary request failed (" + summaryResponse.status + ").");
-  summary = await summaryResponse.json();
-  if (summary.polymarketPending && summary.polymarketPending.note) {
-    document.getElementById("pendingNote").textContent = summary.polymarketPending.note;
+function marketUrl(base, cursor) {
+  const url = new URL("/v1/markets", base);
+  url.searchParams.set("limit", "100");
+  url.searchParams.set("window", filters.window);
+  url.searchParams.set("recurring", filters.hideRecurring ? "hide" : "all");
+  url.searchParams.set("sort", filters.sort);
+  url.searchParams.set("dir", filters.dir);
+  if (filters.platforms.length) url.searchParams.set("platform", filters.platforms.join(","));
+  if (filters.statuses.length) url.searchParams.set("status", filters.statuses.join(","));
+  if (filters.categories.length) url.searchParams.set("category", filters.categories.join(","));
+  if (filters.durations.length) url.searchParams.set("duration", filters.durations.join(","));
+  if (filters.excludeSports) url.searchParams.set("sports", "exclude");
+  if (filters.q) url.searchParams.set("q", filters.q);
+  if (filters.listedFrom) url.searchParams.set("listed_from", filters.listedFrom);
+  if (filters.listedTo) url.searchParams.set("listed_to", filters.listedTo);
+  if (filters.openFrom) url.searchParams.set("open_from", filters.openFrom);
+  if (filters.openTo) url.searchParams.set("open_to", filters.openTo);
+  if (cursor) url.searchParams.set("cursor", cursor);
+  if (lang !== "en") url.searchParams.set("lang", "zh-HK");
+  return url;
+}
+
+function displayTitle(row) {
+  return lang !== "en" && row.titleZh ? row.titleZh : row.title;
+}
+
+function displayCategory(row) {
+  if (!row.category) return "—";
+  return lang !== "en" && row.categoryZh ? row.categoryZh : row.category;
+}
+
+function frequencyLabel(value) {
+  const labels = {
+    fifteen_min: "15 分鐘",
+    hourly: "每小時",
+    daily: "每日",
+    weekly: "每週",
+    monthly: "每月",
+    one_off: "單次",
+    "5m": "5 分鐘",
+    "15m": "15 分鐘",
+    "1h": "每小時",
+    "4h": "4 小時",
+  };
+  if (!value || lang === "en") return value || "";
+  return labels[value] || value;
+}
+
+async function rememberVisit(base) {
+  if (!summary || !summary.visitors) return;
+  const week = summary.visitors.weekStart || hongKongWeekStart(new Date());
+  document.getElementById("visitorCount").textContent = String(summary.visitors.count);
+  if (storageGet(VISIT_KEY) === week) return;
+  const visit = await fetch(new URL("/v1/visit", base).toString(), { method: "POST" });
+  if (visit.ok || visit.status === 429) {
+    const body = await visit.json();
+    if (typeof body.count === "number") document.getElementById("visitorCount").textContent = String(body.count);
+    if (body.counted) storageSet(VISIT_KEY, body.weekStart || week);
   }
-  const week = summary.visitors && summary.visitors.weekStart ? summary.visitors.weekStart : hongKongWeekStart(new Date());
-  document.getElementById("visitorCount").textContent = summary.visitors ? String(summary.visitors.count) : "—";
-  if (storageGet(VISIT_KEY) !== week) {
-    const visit = await fetch(new URL("/v1/visit", base).toString(), { method: "POST" });
-    if (visit.ok || visit.status === 429) {
-      const body = await visit.json();
-      if (typeof body.count === "number") document.getElementById("visitorCount").textContent = String(body.count);
-      if (body.counted) storageSet(VISIT_KEY, body.weekStart || week);
-    }
-  }
+}
+
+async function loadLegacy(base) {
   const markets = [];
   let cursor = "";
-  for (let page = 0; page < 30; page += 1) {
+  for (let page = 0; page < 20; page += 1) {
     const url = new URL("/v1/markets", base);
     url.searchParams.set("limit", "400");
     url.searchParams.set("recurring", "all");
     if (cursor) url.searchParams.set("cursor", cursor);
     const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
-    if (!response.ok) throw new Error("The market list failed (" + response.status + ").");
+    if (!response.ok) throw new Error(response.status === 429 ? t("tooMany") : t("failed"));
     const body = await response.json();
     if (Array.isArray(body.markets)) markets.push(...body.markets);
-    if (!body.nextCursor) break;
+    if (!body.nextCursor || body.filtered === true) break;
     cursor = body.nextCursor;
   }
   dataset = markets;
-  fillCategories();
-  writeForm();
-  render();
-  if (!dataset.length) {
-    setState("The collector has not stored any markets yet. Rows appear after the scheduled Worker reads Kalshi and Polymarket. Nothing is filled in by hand.", false);
-  } else {
-    const when = summary.lastSuccessAt ? formatHkt(summary.lastSuccessAt) : "not yet";
-    setState("Last successful collection step: " + when + ".", false);
-  }
+  categories = [...new Set(markets.map((row) => row.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  nextCursor = "";
+  serverMode = false;
 }
 
+let loadTimer = 0;
+function scheduleLoad(reset) {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => loadServer(reset), 250);
+}
+
+async function loadServer(reset) {
+  const base = apiBase();
+  if (!base) return;
+  const serial = ++requestSerial;
+  const cursor = reset ? "" : nextCursor;
+  setState(t("loading"), false);
+  const response = await fetch(marketUrl(base, cursor).toString(), { headers: { accept: "application/json" } });
+  if (serial !== requestSerial) return;
+  if (!response.ok) {
+    setState(response.status === 429 ? t("tooMany") : t("failed"), true);
+    return;
+  }
+  const body = await response.json();
+  if (serial !== requestSerial) return;
+  const page = Array.isArray(body.markets) ? body.markets : [];
+  dataset = reset ? page : dataset.concat(page);
+  nextCursor = body.nextCursor || "";
+  serverMode = true;
+  const found = page.map((row) => row.category).filter(Boolean);
+  categories = [...new Set(categories.concat(found))].sort((a, b) => a.localeCompare(b));
+  fillCategories();
+  render();
+  setState(dataset.length ? "" : t("empty"), false);
+}
+
+async function loadDataset(base) {
+  const summaryResponse = await fetch(new URL("/v1/summary", base).toString(), { headers: { accept: "application/json" } });
+  if (!summaryResponse.ok) throw new Error(summaryResponse.status === 429 ? t("tooMany") : t("failed"));
+  summary = await summaryResponse.json();
+  if (summary.categories) categories = summary.categories.slice();
+  await rememberVisit(base);
+  const first = await fetch(marketUrl(base, "").toString(), { headers: { accept: "application/json" } });
+  if (!first.ok) throw new Error(first.status === 429 ? t("tooMany") : t("failed"));
+  const body = await first.json();
+  if (body && body.filtered === true) {
+    serverMode = true;
+    dataset = Array.isArray(body.markets) ? body.markets : [];
+    nextCursor = body.nextCursor || "";
+    const found = dataset.map((row) => row.category).filter(Boolean);
+    categories = [...new Set(categories.concat(found))].sort((a, b) => a.localeCompare(b));
+  } else {
+    await loadLegacy(base);
+  }
+  fillCategories();
+  render();
+  setState(visibleRows().length ? "" : t("empty"), false);
+}
+
+document.getElementById("langToggle").addEventListener("click", () => {
+  lang = lang === "en" ? "zh-HK" : "en";
+  storageSet(LANG_KEY, lang);
+  applyLanguage();
+  if (serverMode) scheduleLoad(true);
+});
 document.getElementById("filters").addEventListener("submit", (event) => event.preventDefault());
 document.getElementById("filters").addEventListener("input", readForm);
 document.getElementById("filters").addEventListener("change", readForm);
 document.getElementById("reset").addEventListener("click", () => {
-  filters = { ...DEFAULT_FILTERS };
+  filters = sanitize(DEFAULT_FILTERS);
   storageRemove(STORAGE_KEY);
+  writeScalarForm();
+  fillFixedMultis();
   fillCategories();
-  writeForm();
-  render();
+  if (serverMode) scheduleLoad(true);
+  else render();
+});
+document.getElementById("more").addEventListener("click", () => {
+  if (serverMode && nextCursor) loadServer(false);
+});
+document.addEventListener("click", (event) => {
+  for (const menu of document.querySelectorAll("details.multi[open]")) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
 });
 
+applyLanguage();
+writeScalarForm();
 tickClock();
 setInterval(tickClock, 30000);
-writeForm();
-render();
 
 const base = apiBase();
 if (!base) {
-  setState("The Worker URL is not set, so this page has no rows. After deploy, set WORKER_URL in this file to the workers.dev origin, or open the page with ?api=http://localhost:8787 while wrangler dev is running.", false);
+  setState(t("failed"), true);
 } else {
-  setState("Loading the shared dataset…", false);
+  setState(t("loading"), false);
   loadDataset(base).catch((error) => {
     dataset = [];
     render();
-    setState(error && error.message ? error.message : "The dataset could not be loaded.", true);
+    setState(error && error.message ? error.message : t("failed"), true);
   });
 }
 </script>

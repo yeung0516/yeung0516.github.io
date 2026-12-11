@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import { classifyKalshiUnopenedEvent } from "../src/classify.js";
 import worker from "../src/index.js";
+import { resetReadBuckets } from "../src/http.js";
 import { saveIdentities } from "../src/store.js";
 import { createEnv } from "./helpers.js";
+
+beforeEach(() => resetReadBuckets());
 
 function request(path, init = {}) {
   return new Request(`https://worker.example${path}`, {
@@ -32,7 +35,7 @@ async function seed(env) {
 test("markets response uses the public shape and Hong Kong timezone label", async () => {
   const env = createEnv();
   await seed(env);
-  const response = await worker.fetch(request("/v1/markets?limit=50"), env);
+  const response = await worker.fetch(request("/v1/markets?limit=50&window=all"), env);
   const body = await response.json();
 
   assert.equal(response.status, 200);
@@ -111,9 +114,9 @@ test("invalid query parameters are rejected", async () => {
 test("text search and category filters are parameterized", async () => {
   const env = createEnv();
   await seed(env);
-  const found = await worker.fetch(request("/v1/markets?q=one-off&category=Financials"), env);
+  const found = await worker.fetch(request("/v1/markets?q=one-off&category=Financials&window=all"), env);
   assert.equal((await found.json()).count, 1);
-  const missed = await worker.fetch(request("/v1/markets?q=%25"), env);
+  const missed = await worker.fetch(request("/v1/markets?q=%25&window=all"), env);
   assert.equal((await missed.json()).count, 0);
   const badCategory = await worker.fetch(request("/v1/markets?category=%3Cscript%3E"), env);
   assert.equal(badCategory.status, 400);
@@ -148,6 +151,49 @@ test("a visit increments the weekly aggregate once per network per hour", async 
   assert.equal(stored.results.length, 1);
   const abuse = await env.DB.prepare("SELECT bucket FROM abuse_windows").bind().all();
   assert.equal(abuse.results.every((row) => !row.bucket.includes("203.0.113")), true);
+});
+
+test("the default window keeps the last two Hong Kong days", async () => {
+  const env = createEnv();
+  const recent = new Date().toISOString();
+  const stale = new Date(Date.now() - 10 * 86400000).toISOString();
+  const far = new Date(Date.now() + 200 * 86400000).toISOString();
+  const insert = `
+    INSERT INTO markets (
+      id, platform, native_id, title, category, status, url,
+      series_key, series_frequency, recurring_short, upstream_status, content_hash,
+      catalog_generation, seen_on_events, active, first_seen_at, updated_at, recent_at,
+      listed_at, open_at, close_at
+    ) VALUES (?, 'kalshi', ?, ?, ?, 'new', 'https://kalshi.com/markets/a/b',
+      '', '', 0, '', 'abc', 0, 1, 1, ?, ?, ?, ?, ?, ?)
+  `;
+  await env.DB.prepare(insert).bind("kalshi:FRESH", "FRESH", "Fresh market", "Crypto", recent, recent, recent, recent, recent, far).run();
+  await env.DB.prepare(insert).bind("kalshi:STALE", "STALE", "Old market", "Sports", stale, stale, stale, stale, null, null).run();
+  const body = await (await worker.fetch(request("/v1/markets"), env)).json();
+  assert.equal(body.filtered, true);
+  assert.equal(body.window, "2");
+  assert.deepEqual(body.markets.map((row) => row.id), ["kalshi:FRESH"]);
+
+  const hiddenSports = await (await worker.fetch(request("/v1/markets?window=all&sports=exclude"), env)).json();
+  assert.deepEqual(hiddenSports.markets.map((row) => row.id), ["kalshi:FRESH"]);
+
+  const both = await (await worker.fetch(request("/v1/markets?window=all&platform=kalshi,polymarket"), env)).json();
+  assert.equal(both.count, 2);
+
+  const shortOnly = await (await worker.fetch(request("/v1/markets?window=all&duration=under_1d"), env)).json();
+  assert.equal(shortOnly.count, 0);
+  const longOnly = await (await worker.fetch(request("/v1/markets?window=all&duration=over_90d,unknown"), env)).json();
+  assert.equal(longOnly.count, 2);
+});
+
+test("one client cannot keep reading past the per-minute cap", async () => {
+  const env = createEnv();
+  for (let i = 0; i < 20; i += 1) {
+    const response = await worker.fetch(request("/v1/health"), env);
+    assert.equal(response.status, 200);
+  }
+  const blocked = await worker.fetch(request("/v1/health"), env);
+  assert.equal(blocked.status, 429);
 });
 
 test("visit posts without the site origin are rejected", async () => {
