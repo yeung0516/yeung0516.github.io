@@ -47,12 +47,12 @@ INSERT OR IGNORE INTO markets (
 const UPDATE_IDENTITY_SQL = `
 UPDATE markets SET
   title = ?,
-  category = ?,
+  category = CASE WHEN ? != '' THEN ? ELSE markets.category END,
   status = ?,
   url = ?,
   series_key = ?,
-  series_frequency = ?,
-  recurring_short = ?,
+  series_frequency = CASE WHEN ? != '' THEN ? ELSE markets.series_frequency END,
+  recurring_short = CASE WHEN ? != '' THEN ? ELSE markets.recurring_short END,
   upstream_status = ?,
   content_hash = ?,
   seen_on_events = ?,
@@ -152,14 +152,16 @@ function bindUpdateIdentity(db, row, nowIso) {
   const close = nullify(row.closeAt);
   const seen = row.seenOnEvents ? 1 : 0;
   const hash = identityHash(row);
+  const category = row.category || "";
+  const frequency = row.seriesFrequency || "";
   return db.prepare(UPDATE_IDENTITY_SQL).bind(
     row.title,
-    row.category || "",
+    category, category,
     row.status,
     row.url,
     row.seriesKey || "",
-    row.seriesFrequency || "",
-    row.recurringShort ? 1 : 0,
+    frequency, frequency,
+    frequency, row.recurringShort ? 1 : 0,
     row.upstreamStatus || "",
     hash,
     seen,
@@ -177,8 +179,34 @@ function bindUpdateIdentity(db, row, nowIso) {
   );
 }
 
+async function applyKnownSeries(db, rows) {
+  const need = rows.filter((row) => row?.seriesKey && (!row.category || !row.seriesFrequency));
+  if (!need.length) return;
+  const tickers = [...new Set(need.map((row) => row.seriesKey))];
+  const result = await db.prepare(
+    `SELECT ticker, category, frequency FROM series_meta WHERE platform = 'kalshi' AND ticker IN (${tickers.map(() => "?").join(",")})`,
+  ).bind(...tickers).all();
+  const known = new Map(rowsOf(result).map((row) => [row.ticker, row]));
+  for (const row of need) {
+    const meta = known.get(row.seriesKey);
+    if (!meta) continue;
+    if (!row.category && meta.category) row.category = meta.category;
+    if (!row.seriesFrequency && meta.frequency) {
+      row.seriesFrequency = String(meta.frequency).toLowerCase();
+      row.recurringShort = kalshiRecurringShort({
+        frequency: row.seriesFrequency,
+        seriesTicker: row.seriesKey,
+        category: row.category || "",
+        openAt: row.openAt,
+        closeAt: row.closeAt,
+      });
+    }
+  }
+}
+
 export async function saveIdentities(db, rows, nowIso, generation) {
   const ready = rows.filter((row) => row?.id && row.title);
+  await applyKnownSeries(db, ready);
   // Update first so a brand-new id is inserted once and not updated again.
   const updated = await runBatches(db, ready.map((row) => bindUpdateIdentity(db, row, nowIso)));
   const inserted = await runBatches(db, ready.map((row) => bindInsertIdentity(db, row, nowIso, generation)));
@@ -234,6 +262,7 @@ function bindUpdateTimes(db, row, nowIso) {
 
 export async function saveTimes(db, rows, nowIso) {
   const ready = rows.filter((row) => row?.id && row.title);
+  await applyKnownSeries(db, ready);
   const updated = await runBatches(db, ready.map((row) => bindUpdateTimes(db, row, nowIso)));
   const inserted = await runBatches(db, ready.map((row) => bindInsertTimes(db, row, nowIso)));
   return updated + inserted;
@@ -277,28 +306,56 @@ export async function takeSeriesQueue(db, limit) {
   return take;
 }
 
-export async function saveSeries(db, series, nowIso) {
-  await db.prepare(`
-    INSERT INTO series_meta (platform, ticker, category, frequency, title, fetched_at)
-    VALUES ('kalshi', ?, ?, ?, ?, ?)
-    ON CONFLICT(platform, ticker) DO UPDATE SET
-      category = excluded.category,
-      frequency = excluded.frequency,
-      title = excluded.title,
-      fetched_at = excluded.fetched_at
-    WHERE series_meta.category IS NOT excluded.category
-       OR series_meta.frequency IS NOT excluded.frequency
-       OR series_meta.title IS NOT excluded.title
-  `).bind(series.ticker, series.category || "", series.frequency || "", series.title || "", nowIso).run();
+function seriesSyncKey(ticker) {
+  return `series_sync:${ticker}`;
+}
 
+function seriesStamp(series) {
+  return [series.category || "", series.frequency || "", series.title || ""].join("\n");
+}
+
+export async function saveSeriesBatch(db, list, nowIso) {
+  const pending = [];
+  for (const series of list || []) {
+    if (!series?.ticker) continue;
+    const stamp = seriesStamp(series);
+    if ((await getMeta(db, seriesSyncKey(series.ticker))) === stamp) continue;
+    pending.push({ series, stamp });
+  }
+  if (!pending.length) return 0;
+
+  for (const item of pending) {
+    const series = item.series;
+    await db.prepare(`
+      INSERT INTO series_meta (platform, ticker, category, frequency, title, fetched_at)
+      VALUES ('kalshi', ?, ?, ?, ?, ?)
+      ON CONFLICT(platform, ticker) DO UPDATE SET
+        category = excluded.category,
+        frequency = excluded.frequency,
+        title = excluded.title,
+        fetched_at = excluded.fetched_at
+      WHERE series_meta.category IS NOT excluded.category
+         OR series_meta.frequency IS NOT excluded.frequency
+         OR series_meta.title IS NOT excluded.title
+    `).bind(series.ticker, series.category || "", series.frequency || "", series.title || "", nowIso).run();
+  }
+
+  // series_key is not indexed. One active-market scan covers every series
+  // fetched in this wake, including a first-time sports series.
+  const tickers = pending.map((item) => item.series.ticker);
+  const byTicker = new Map(pending.map((item) => [item.series.ticker, item.series]));
   const result = await db.prepare(`
     SELECT id, platform, native_id, title, category, status, url, series_key,
            upstream_status, listed_at, open_at, close_at, series_frequency, recurring_short
     FROM markets
-    WHERE platform = 'kalshi' AND series_key = ? AND active = 1
-  `).bind(series.ticker).all();
+    WHERE platform = 'kalshi' AND active = 1
+      AND series_key IN (${tickers.map(() => "?").join(",")})
+  `).bind(...tickers).all();
+
   const statements = [];
   for (const row of rowsOf(result)) {
+    const series = byTicker.get(row.series_key);
+    if (!series) continue;
     const category = row.category || series.category || "";
     const frequency = (series.frequency || "").toLowerCase();
     const recurringShort = kalshiRecurringShort({
@@ -327,6 +384,12 @@ export async function saveSeries(db, series, nowIso) {
     `).bind(category, frequency, recurringShort ? 1 : 0, hash, nowIso, row.id, hash, frequency, recurringShort ? 1 : 0));
   }
   await runBatches(db, statements);
+  for (const item of pending) await setMeta(db, seriesSyncKey(item.series.ticker), item.stamp);
+  return statements.length;
+}
+
+export async function saveSeries(db, series, nowIso) {
+  return saveSeriesBatch(db, [series], nowIso);
 }
 
 export async function readCrawl(db, feed) {
@@ -451,22 +514,22 @@ export async function applyDropped(db, rows, nowIso) {
 }
 
 export async function expireNewMarkets(db, { recurringBefore, otherBefore, pendingBefore, expirePolymarketPending }, nowIso) {
+  // One scan of active markets. The three retention rules are unchanged:
+  // recurring new rows, other new rows, and stale Polymarket pending rows.
   await db.prepare(`
     UPDATE markets SET active = 0, updated_at = ?
-    WHERE active = 1 AND status = 'new' AND recurring_short = 1
-      AND listed_at IS NOT NULL AND listed_at < ?
-  `).bind(nowIso, recurringBefore).run();
-  await db.prepare(`
-    UPDATE markets SET active = 0, updated_at = ?
-    WHERE active = 1 AND status = 'new' AND recurring_short = 0
-      AND listed_at IS NOT NULL AND listed_at < ?
-  `).bind(nowIso, otherBefore).run();
-  if (expirePolymarketPending) {
-    await db.prepare(`
-      UPDATE markets SET active = 0, updated_at = ?
-      WHERE platform = 'polymarket' AND status = 'pending' AND active = 1 AND updated_at < ?
-    `).bind(nowIso, pendingBefore).run();
-  }
+    WHERE active = 1 AND (
+      (status = 'new' AND recurring_short = 1 AND listed_at IS NOT NULL AND listed_at < ?)
+      OR (status = 'new' AND recurring_short = 0 AND listed_at IS NOT NULL AND listed_at < ?)
+      OR (? = 1 AND platform = 'polymarket' AND status = 'pending' AND updated_at < ?)
+    )
+  `).bind(
+    nowIso,
+    recurringBefore,
+    otherBefore,
+    expirePolymarketPending ? 1 : 0,
+    pendingBefore,
+  ).run();
 }
 
 export async function acquireLease(db, expiryMs, nowMs) {

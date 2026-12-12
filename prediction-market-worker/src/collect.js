@@ -36,7 +36,7 @@ import {
   releaseLease,
   saveIdentities,
   saveSeenPage,
-  saveSeries,
+  saveSeriesBatch,
   saveTimes,
   takeSeriesQueue,
   writeCrawl,
@@ -274,41 +274,45 @@ async function collectSeries(deps) {
   const discovered = [...deps.missingSeries].filter((ticker) => ticker && !deps.seriesMap.has(ticker));
   if (discovered.length) await enqueueSeries(deps.db, discovered);
   const tickers = await takeSeriesQueue(deps.db, SERIES_LOOKUPS_PER_RUN);
-  let saved = 0;
+  const ready = [];
+  let failure = null;
   for (const ticker of tickers) {
     const url = `${KALSHI_API}/series/${encodeURIComponent(ticker)}`;
     const result = await fetchJson(url, deps);
-    if (result.error === "http_429") throw new RateLimited();
+    if (result.error === "http_429") {
+      failure = { rateLimited: true };
+      break;
+    }
     if (result.error && result.status >= 500) {
-      await writeCrawl(deps.db, "kalshi_series", {
-        last_http_status: result.status,
-        last_error: result.error,
-      }, deps.nowIso);
-      return { ok: false, error: result.error, httpStatus: result.status, rows: saved };
+      failure = { error: result.error, status: result.status };
+      break;
     }
     const series = result.data?.series || {};
-    await saveSeries(deps.db, {
+    const row = {
       ticker,
       category: typeof series.category === "string" ? series.category : "",
       frequency: typeof series.frequency === "string" ? series.frequency : "",
       title: typeof series.title === "string" ? series.title : "",
+    };
+    ready.push(row);
+    if (deps.seriesMap) deps.seriesMap.set(ticker, row);
+  }
+  // Both lookups in this wake share one active-market scan.
+  if (ready.length) await saveSeriesBatch(deps.db, ready, deps.nowIso);
+  if (failure?.rateLimited) throw new RateLimited();
+  if (failure) {
+    await writeCrawl(deps.db, "kalshi_series", {
+      last_http_status: failure.status,
+      last_error: failure.error,
     }, deps.nowIso);
-    if (deps.seriesMap) {
-      deps.seriesMap.set(ticker, {
-        ticker,
-        category: series.category || "",
-        frequency: series.frequency || "",
-        title: series.title || "",
-      });
-    }
-    saved += 1;
+    return { ok: false, error: failure.error, httpStatus: failure.status, rows: ready.length };
   }
   await writeCrawl(deps.db, "kalshi_series", {
     last_http_status: tickers.length ? 200 : null,
     last_error: null,
     last_success_at: deps.nowIso,
   }, deps.nowIso);
-  return { ok: true, rows: saved };
+  return { ok: true, rows: ready.length };
 }
 
 export async function runCollection(env, options = {}) {

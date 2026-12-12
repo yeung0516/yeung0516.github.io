@@ -233,10 +233,11 @@ async function visitorCount(db, weekStart) {
 }
 
 async function summary(db) {
+  // One scan of active markets produces both the counts and the category list.
   const grouped = rowsOf(await db.prepare(`
-    SELECT platform, status, recurring_short, COUNT(*) AS n
+    SELECT platform, status, recurring_short, category, COUNT(*) AS n
     FROM markets WHERE active = 1
-    GROUP BY platform, status, recurring_short
+    GROUP BY platform, status, recurring_short, category
   `).bind().all());
   const counts = {
     all: 0,
@@ -250,6 +251,7 @@ async function summary(db) {
     polymarketNew: 0,
     polymarketPending: 0,
   };
+  const categorySet = new Set();
   for (const row of grouped) {
     const n = Number(row.n);
     counts.all += n;
@@ -262,13 +264,9 @@ async function summary(db) {
     if (row.platform === "kalshi" && row.status === "pending") counts.kalshiPending += n;
     if (row.platform === "polymarket" && row.status === "new") counts.polymarketNew += n;
     if (row.platform === "polymarket" && row.status === "pending") counts.polymarketPending += n;
+    if (row.category) categorySet.add(row.category);
   }
-  const categories = rowsOf(await db.prepare(`
-    SELECT category FROM markets
-    WHERE active = 1 AND category != ''
-    GROUP BY category
-    ORDER BY category
-  `).bind().all()).map((row) => row.category);
+  const categories = [...categorySet].sort();
   const feeds = {};
   let lastSuccessAt = null;
   for (const feed of await listFeeds(db)) {
@@ -399,9 +397,14 @@ async function markets(env, url) {
     LIMIT ? OFFSET ?
   `).bind(...binds, limit, offset).all();
   let marketsPage = rowsOf(result).map(publicMarket);
-  if (lang === "zh-HK") marketsPage = await localizeMarkets(env, marketsPage);
+  let translationPending = false;
+  if (lang === "zh-HK") {
+    marketsPage = await localizeMarkets(env, marketsPage);
+    translationPending = Boolean(marketsPage.translationPending);
+  }
   const nextCursor = marketsPage.length === limit ? String(offset + marketsPage.length) : null;
   return {
+    translationPending,
     body: {
       timezone: "Asia/Hong_Kong",
       filtered: true,
@@ -476,7 +479,7 @@ async function cachedGet(request, origin, produce) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const response = await produce();
-  if (response.status === 200) {
+  if (response.status === 200 && response.headers.get("cache-control") !== "no-store") {
     const headers = new Headers(response.headers);
     headers.set("cache-control", "public, max-age=120");
     const stored = new Response(response.clone().body, { status: 200, headers });
@@ -528,7 +531,8 @@ export async function handleRequest(request, env) {
       return cachedGet(request, decision.cors, async () => {
         const result = await markets(env, url);
         if (result.error) return json(result.error, 400, decision.cors);
-        return json(result.body, 200, decision.cors, "public, max-age=120");
+        const cacheControl = result.translationPending ? "no-store" : "public, max-age=120";
+        return json(result.body, 200, decision.cors, cacheControl);
       });
     }
     if (url.pathname === "/v1/visit" && request.method === "POST") {
