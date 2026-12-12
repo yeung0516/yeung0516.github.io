@@ -277,7 +277,18 @@ export async function takeSeriesQueue(db, limit) {
   return take;
 }
 
+function seriesSyncKey(ticker) {
+  return `series_sync:${ticker}`;
+}
+
+function seriesStamp(series) {
+  return [series.category || "", series.frequency || "", series.title || ""].join("\n");
+}
+
 export async function saveSeries(db, series, nowIso) {
+  const stamp = seriesStamp(series);
+  const key = seriesSyncKey(series.ticker);
+  if ((await getMeta(db, key)) === stamp) return 0;
   await db.prepare(`
     INSERT INTO series_meta (platform, ticker, category, frequency, title, fetched_at)
     VALUES ('kalshi', ?, ?, ?, ?, ?)
@@ -327,6 +338,8 @@ export async function saveSeries(db, series, nowIso) {
     `).bind(category, frequency, recurringShort ? 1 : 0, hash, nowIso, row.id, hash, frequency, recurringShort ? 1 : 0));
   }
   await runBatches(db, statements);
+  await setMeta(db, key, stamp);
+  return statements.length;
 }
 
 export async function readCrawl(db, feed) {
@@ -451,22 +464,22 @@ export async function applyDropped(db, rows, nowIso) {
 }
 
 export async function expireNewMarkets(db, { recurringBefore, otherBefore, pendingBefore, expirePolymarketPending }, nowIso) {
+  // One scan of active markets. The three retention rules are unchanged:
+  // recurring new rows, other new rows, and stale Polymarket pending rows.
   await db.prepare(`
     UPDATE markets SET active = 0, updated_at = ?
-    WHERE active = 1 AND status = 'new' AND recurring_short = 1
-      AND listed_at IS NOT NULL AND listed_at < ?
-  `).bind(nowIso, recurringBefore).run();
-  await db.prepare(`
-    UPDATE markets SET active = 0, updated_at = ?
-    WHERE active = 1 AND status = 'new' AND recurring_short = 0
-      AND listed_at IS NOT NULL AND listed_at < ?
-  `).bind(nowIso, otherBefore).run();
-  if (expirePolymarketPending) {
-    await db.prepare(`
-      UPDATE markets SET active = 0, updated_at = ?
-      WHERE platform = 'polymarket' AND status = 'pending' AND active = 1 AND updated_at < ?
-    `).bind(nowIso, pendingBefore).run();
-  }
+    WHERE active = 1 AND (
+      (status = 'new' AND recurring_short = 1 AND listed_at IS NOT NULL AND listed_at < ?)
+      OR (status = 'new' AND recurring_short = 0 AND listed_at IS NOT NULL AND listed_at < ?)
+      OR (? = 1 AND platform = 'polymarket' AND status = 'pending' AND updated_at < ?)
+    )
+  `).bind(
+    nowIso,
+    recurringBefore,
+    otherBefore,
+    expirePolymarketPending ? 1 : 0,
+    pendingBefore,
+  ).run();
 }
 
 export async function acquireLease(db, expiryMs, nowMs) {

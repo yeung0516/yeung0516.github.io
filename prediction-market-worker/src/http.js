@@ -233,10 +233,11 @@ async function visitorCount(db, weekStart) {
 }
 
 async function summary(db) {
+  // One scan of active markets produces both the counts and the category list.
   const grouped = rowsOf(await db.prepare(`
-    SELECT platform, status, recurring_short, COUNT(*) AS n
+    SELECT platform, status, recurring_short, category, COUNT(*) AS n
     FROM markets WHERE active = 1
-    GROUP BY platform, status, recurring_short
+    GROUP BY platform, status, recurring_short, category
   `).bind().all());
   const counts = {
     all: 0,
@@ -250,6 +251,7 @@ async function summary(db) {
     polymarketNew: 0,
     polymarketPending: 0,
   };
+  const categorySet = new Set();
   for (const row of grouped) {
     const n = Number(row.n);
     counts.all += n;
@@ -262,13 +264,9 @@ async function summary(db) {
     if (row.platform === "kalshi" && row.status === "pending") counts.kalshiPending += n;
     if (row.platform === "polymarket" && row.status === "new") counts.polymarketNew += n;
     if (row.platform === "polymarket" && row.status === "pending") counts.polymarketPending += n;
+    if (row.category) categorySet.add(row.category);
   }
-  const categories = rowsOf(await db.prepare(`
-    SELECT category FROM markets
-    WHERE active = 1 AND category != ''
-    GROUP BY category
-    ORDER BY category
-  `).bind().all()).map((row) => row.category);
+  const categories = [...categorySet].sort();
   const feeds = {};
   let lastSuccessAt = null;
   for (const feed of await listFeeds(db)) {
