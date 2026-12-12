@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { expireNewMarkets, saveSeries } from "../src/store.js";
+import { expireNewMarkets, saveIdentities, saveSeries, saveSeriesBatch } from "../src/store.js";
 import { createEnv } from "./helpers.js";
 
 const NOW = "2026-12-11T12:00:00.000Z";
@@ -126,4 +126,111 @@ test("a repeat series fetch does not scan markets again", async () => {
   assert.equal(changed.series_frequency, "one_off");
   assert.equal(changed.recurring_short, 0);
   assert.equal(changed.updated_at, "2026-12-11T14:00:00.000Z");
+});
+
+function countSeriesScans(db) {
+  let scans = 0;
+  const orig = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    if (/FROM markets/i.test(sql) && /series_key IN/.test(sql)) scans += 1;
+    return orig(sql);
+  };
+  return () => scans;
+}
+
+test("two first-time series share one active-market scan", async () => {
+  const env = createEnv();
+  await insertMarket(env.DB, {
+    id: "kalshi:KXNBAPTSLEADER-1",
+    seriesKey: "KXNBAPTSLEADER",
+    title: "Points leader",
+    listedAt: NOW,
+  });
+  await insertMarket(env.DB, {
+    id: "kalshi:KXEPLSCORE-1",
+    seriesKey: "KXEPLSCORE",
+    title: "Score",
+    listedAt: NOW,
+  });
+  await insertMarket(env.DB, {
+    id: "kalshi:KXOTHER-1",
+    seriesKey: "KXOTHER",
+    title: "Other",
+    listedAt: NOW,
+  });
+  const scans = countSeriesScans(env.DB);
+  const updated = await saveSeriesBatch(env.DB, [
+    { ticker: "KXNBAPTSLEADER", category: "Sports", frequency: "custom", title: "NBA points" },
+    { ticker: "KXEPLSCORE", category: "Sports", frequency: "custom", title: "EPL score" },
+  ], NOW);
+  assert.equal(scans(), 1);
+  assert.equal(updated, 2);
+  const nba = await env.DB.prepare("SELECT category, series_frequency FROM markets WHERE id = 'kalshi:KXNBAPTSLEADER-1'").bind().first();
+  const epl = await env.DB.prepare("SELECT category FROM markets WHERE id = 'kalshi:KXEPLSCORE-1'").bind().first();
+  const other = await env.DB.prepare("SELECT category, series_frequency FROM markets WHERE id = 'kalshi:KXOTHER-1'").bind().first();
+  assert.equal(nba.category, "Sports");
+  assert.equal(nba.series_frequency, "custom");
+  assert.equal(epl.category, "Sports");
+  assert.equal(other.category, "");
+  assert.equal(other.series_frequency, "");
+});
+
+function identityRow(id, seriesKey, extra = {}) {
+  return {
+    id,
+    platform: "kalshi",
+    nativeId: id.slice("kalshi:".length),
+    title: extra.title || "Later market",
+    category: extra.category || "",
+    status: "pending",
+    listedAt: NOW,
+    openAt: NOW,
+    closeAt: "2026-12-20T00:00:00.000Z",
+    url: "https://kalshi.com/markets/example",
+    seriesKey,
+    seriesFrequency: extra.seriesFrequency || "",
+    recurringShort: false,
+    upstreamStatus: "unopened",
+    seenOnEvents: 1,
+  };
+}
+
+test("a stamped series still fills a later empty category without another scan", async () => {
+  const env = createEnv();
+  await insertMarket(env.DB, {
+    id: "kalshi:KXNBAPTSLEADER-1",
+    seriesKey: "KXNBAPTSLEADER",
+    category: "Sports",
+    seriesFrequency: "custom",
+    title: "Points leader",
+    listedAt: NOW,
+  });
+  await saveSeries(env.DB, {
+    ticker: "KXNBAPTSLEADER",
+    category: "Sports",
+    frequency: "custom",
+    title: "NBA points",
+  }, NOW);
+
+  const scans = countSeriesScans(env.DB);
+  await saveIdentities(env.DB, [
+    identityRow("kalshi:KXNBAPTSLEADER-2", "KXNBAPTSLEADER"),
+  ], "2026-12-11T15:00:00.000Z", 1);
+  assert.equal(scans(), 0);
+  const inserted = await env.DB.prepare(
+    "SELECT category, series_frequency FROM markets WHERE id = 'kalshi:KXNBAPTSLEADER-2'",
+  ).bind().first();
+  assert.equal(inserted.category, "Sports");
+  assert.equal(inserted.series_frequency, "custom");
+
+  await env.DB.prepare("DELETE FROM series_meta WHERE ticker = 'KXNBAPTSLEADER'").bind().run();
+  await saveIdentities(env.DB, [
+    identityRow("kalshi:KXNBAPTSLEADER-1", "KXNBAPTSLEADER", { title: "Points leader renamed" }),
+  ], "2026-12-11T16:00:00.000Z", 1);
+  const kept = await env.DB.prepare(
+    "SELECT category, series_frequency, title FROM markets WHERE id = 'kalshi:KXNBAPTSLEADER-1'",
+  ).bind().first();
+  assert.equal(kept.title, "Points leader renamed");
+  assert.equal(kept.category, "Sports");
+  assert.equal(kept.series_frequency, "custom");
 });
