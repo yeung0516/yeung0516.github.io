@@ -33,24 +33,7 @@ jobs:
 
       - name: Commit and push
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/hk_bus_routes.json data/hk_traffic_speeds.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "Update HK map data $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-            # Retry loop: handles a concurrent push from another workflow run
-            # or a sibling scheduled workflow (airport/stocks) reaching main first.
-            for attempt in 1 2 3; do
-              git pull --rebase origin main
-              git push origin main && { echo "Pushed on attempt $attempt"; break; }
-              if [ "$attempt" -lt 3 ]; then
-                echo "Push rejected (attempt $attempt/3); re-syncing in $((attempt * 5))s..."
-                sleep $((attempt * 5))
-              else
-                echo "Push failed after 3 attempts"
-                exit 1
-              fi
-            done
-          fi
+          bash scripts/push_generated_data.sh \
+            "Update HK map data $(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            data/hk_bus_routes.json \
+            data/hk_traffic_speeds.json
