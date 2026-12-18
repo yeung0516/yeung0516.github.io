@@ -35,13 +35,7 @@ jobs:
 
       - name: Commit and push
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/airport_bus_routes.json data/airport_traffic_speeds.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "Update airport bus map data $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-            git pull --rebase
-            git push
-          fi
+          bash scripts/push_generated_data.sh \
+            "Update airport bus map data $(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            data/airport_bus_routes.json \
+            data/airport_traffic_speeds.json
