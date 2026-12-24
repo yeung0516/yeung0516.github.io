@@ -33,7 +33,7 @@ function insertMarket(db, row) {
   ).run();
 }
 
-test("expiry still applies each retention rule in one update", async () => {
+test("expiry still applies each retention rule after the split updates", async () => {
   const env = createEnv();
   await insertMarket(env.DB, {
     id: "kalshi:recur",
@@ -194,6 +194,55 @@ function identityRow(id, seriesKey, extra = {}) {
     seenOnEvents: 1,
   };
 }
+
+async function planOf(db, sql) {
+  const rows = await db.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind().all();
+  return rows.results.map((row) => row.detail).join(" | ");
+}
+
+test("collector scans use the partial indexes instead of every active row", async () => {
+  const env = createEnv();
+  const series = await planOf(env.DB, `
+    SELECT id FROM markets INDEXED BY idx_markets_active_kalshi_series
+    WHERE platform = 'kalshi' AND active = 1 AND series_key IN ('KXBTC15M','KXETH15M')
+  `);
+  const pending = await planOf(env.DB, `
+    SELECT id FROM markets INDEXED BY idx_markets_active_pending
+    WHERE platform = 'kalshi' AND status = 'pending' AND active = 1 AND seen_on_events = 1
+  `);
+  const recur = await planOf(env.DB, `
+    UPDATE markets INDEXED BY idx_markets_active_new_listed
+    SET active = 0, updated_at = '2026-12-11T12:00:00.000Z'
+    WHERE active = 1 AND status = 'new' AND recurring_short = 1
+      AND listed_at < '2026-12-10T12:00:00.000Z'
+  `);
+  const once = await planOf(env.DB, `
+    UPDATE markets INDEXED BY idx_markets_active_new_listed
+    SET active = 0, updated_at = '2026-12-11T12:00:00.000Z'
+    WHERE active = 1 AND status = 'new' AND recurring_short = 0
+      AND listed_at < '2026-11-27T12:00:00.000Z'
+  `);
+  const poly = await planOf(env.DB, `
+    UPDATE markets INDEXED BY idx_markets_active_pending
+    SET active = 0, updated_at = '2026-12-11T12:00:00.000Z'
+    WHERE active = 1 AND platform = 'polymarket' AND status = 'pending'
+      AND updated_at < '2026-12-04T12:00:00.000Z'
+  `);
+  const list = await planOf(env.DB, `
+    SELECT id FROM markets
+    WHERE active = 1 AND recent_at >= '2026-12-10T00:00:00.000Z' AND recent_at < '2026-12-12T00:00:00.000Z'
+    LIMIT 50
+  `);
+  assert.match(series, /idx_markets_active_kalshi_series/);
+  assert.match(pending, /idx_markets_active_pending/);
+  assert.match(recur, /idx_markets_active_new_listed/);
+  assert.match(once, /idx_markets_active_new_listed/);
+  assert.match(poly, /idx_markets_active_pending/);
+  assert.match(list, /idx_markets_active_recent/);
+  assert.doesNotMatch(series, /idx_markets_active_recent/);
+  assert.doesNotMatch(pending, /idx_markets_active_recent/);
+  assert.doesNotMatch(recur, /idx_markets_active_recent/);
+});
 
 test("a stamped series still fills a later empty category without another scan", async () => {
   const env = createEnv();

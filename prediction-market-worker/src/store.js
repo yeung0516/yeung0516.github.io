@@ -340,14 +340,15 @@ export async function saveSeriesBatch(db, list, nowIso) {
     `).bind(series.ticker, series.category || "", series.frequency || "", series.title || "", nowIso).run();
   }
 
-  // series_key is not indexed. One active-market scan covers every series
-  // fetched in this wake, including a first-time sports series.
+  // One lookup covers every series fetched in this wake, including a
+  // first-time sports series. INDEXED BY keeps the planner on the partial
+  // series index even when sqlite_stat is missing.
   const tickers = pending.map((item) => item.series.ticker);
   const byTicker = new Map(pending.map((item) => [item.series.ticker, item.series]));
   const result = await db.prepare(`
     SELECT id, platform, native_id, title, category, status, url, series_key,
            upstream_status, listed_at, open_at, close_at, series_frequency, recurring_short
-    FROM markets
+    FROM markets INDEXED BY idx_markets_active_kalshi_series
     WHERE platform = 'kalshi' AND active = 1
       AND series_key IN (${tickers.map(() => "?").join(",")})
   `).bind(...tickers).all();
@@ -454,7 +455,7 @@ export async function listActivePending(db) {
            open_at AS openAt, close_at AS closeAt, url, series_key AS seriesKey,
            series_frequency AS seriesFrequency, recurring_short AS recurringShort,
            upstream_status AS upstreamStatus
-    FROM markets
+    FROM markets INDEXED BY idx_markets_active_pending
     WHERE platform = 'kalshi' AND status = 'pending' AND active = 1
       AND seen_on_events = 1
   `).bind().all();
@@ -514,22 +515,28 @@ export async function applyDropped(db, rows, nowIso) {
 }
 
 export async function expireNewMarkets(db, { recurringBefore, otherBefore, pendingBefore, expirePolymarketPending }, nowIso) {
-  // One scan of active markets. The three retention rules are unchanged:
-  // recurring new rows, other new rows, and stale Polymarket pending rows.
+  // Split so each retention rule can use its partial index. The rules are
+  // unchanged: recurring new rows, other new rows, and stale Polymarket
+  // pending rows. listed_at < cutoff already excludes a null listed_at.
   await db.prepare(`
-    UPDATE markets SET active = 0, updated_at = ?
-    WHERE active = 1 AND (
-      (status = 'new' AND recurring_short = 1 AND listed_at IS NOT NULL AND listed_at < ?)
-      OR (status = 'new' AND recurring_short = 0 AND listed_at IS NOT NULL AND listed_at < ?)
-      OR (? = 1 AND platform = 'polymarket' AND status = 'pending' AND updated_at < ?)
-    )
-  `).bind(
-    nowIso,
-    recurringBefore,
-    otherBefore,
-    expirePolymarketPending ? 1 : 0,
-    pendingBefore,
-  ).run();
+    UPDATE markets INDEXED BY idx_markets_active_new_listed
+    SET active = 0, updated_at = ?
+    WHERE active = 1 AND status = 'new' AND recurring_short = 1
+      AND listed_at < ?
+  `).bind(nowIso, recurringBefore).run();
+  await db.prepare(`
+    UPDATE markets INDEXED BY idx_markets_active_new_listed
+    SET active = 0, updated_at = ?
+    WHERE active = 1 AND status = 'new' AND recurring_short = 0
+      AND listed_at < ?
+  `).bind(nowIso, otherBefore).run();
+  if (!expirePolymarketPending) return;
+  await db.prepare(`
+    UPDATE markets INDEXED BY idx_markets_active_pending
+    SET active = 0, updated_at = ?
+    WHERE active = 1 AND platform = 'polymarket' AND status = 'pending'
+      AND updated_at < ?
+  `).bind(nowIso, pendingBefore).run();
 }
 
 export async function acquireLease(db, expiryMs, nowMs) {
