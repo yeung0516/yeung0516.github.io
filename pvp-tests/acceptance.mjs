@@ -1,0 +1,269 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+};
+
+function startServer() {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    const path = url.pathname === "/" ? "/pvp.html" : url.pathname;
+    try {
+      const body = await readFile(join(root, path));
+      res.writeHead(200, { "Content-Type": mime[extname(path)] || "application/octet-stream" });
+      res.end(body);
+    } catch {
+      res.writeHead(404);
+      res.end("missing");
+    }
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+async function run() {
+  const server = await startServer();
+  const { port } = server.address();
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+    args: ["--no-sandbox"],
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const url = `http://127.0.0.1:${port}/pvp.html?fast=1`;
+  await page.goto(url, { waitUntil: "networkidle" });
+
+  assert.equal(await page.getAttribute("html", "data-api-base"), "https://cloud-carnival-pvp.yeunghy0516.workers.dev");
+  assert.equal(await page.$("#btBtn"), null);
+  assert.equal(await page.$("#btNote"), null);
+  const homeHtml = await page.content();
+  assert.doesNotMatch(homeHtml, /Bluetooth|藍牙/);
+  const homeShot = join(root, "pvp-tests/home-mobile.png");
+  await page.screenshot({ path: homeShot, fullPage: true });
+
+  await page.click("#practiceBtn");
+  assert.match(await page.textContent("#homeNote"), /name|名字/i);
+  await page.fill("#username", "Mei");
+  await page.click("#langBtn");
+  await page.waitForFunction(() => document.documentElement.lang === "zh-Hant");
+  assert.match(await page.textContent("[data-i18n=title]"), /雲朵嘉年華/);
+  await page.click("#langBtn");
+  await page.waitForFunction(() => document.documentElement.lang === "en");
+  await page.click("#muteBtn");
+  assert.match(await page.textContent("#muteBtn"), /off|關/);
+  await page.click("#muteBtn");
+
+  await page.click("#practiceBtn");
+  await page.waitForSelector("#screenWait:not(.hidden)");
+  assert.equal(await page.textContent("#playerCount"), "1");
+  const waitingShot = join(root, "pvp-tests/waiting-mobile.png");
+  await page.screenshot({ path: waitingShot, fullPage: true });
+
+  await page.click("#startBtn");
+  await page.waitForSelector("#screenGame:not(.hidden)");
+  await page.waitForFunction(() => document.getElementById("gameTitle").textContent.includes("Star"));
+  const spread = await page.evaluate(() => window.__pvpTest.starSpread());
+  assert.equal(spread.count >= 6, true);
+  assert.equal(spread.maxY - spread.minY > 80, true);
+  assert.equal(spread.maxY > spread.height * 0.45, true);
+  const starShot = join(root, "pvp-tests/star-pop-mobile.png");
+  await page.screenshot({ path: starShot, fullPage: true });
+  for (let i = 0; i < 6; i += 1) {
+    await page.evaluate(() => window.__pvpTest.tapStar());
+    await page.waitForTimeout(80);
+  }
+  await page.waitForSelector("#screenScore:not(.hidden)", { timeout: 8000 });
+  const starScore = Number(await page.textContent("#scoreList span:last-child"));
+  assert.equal(starScore > 0, true);
+
+  await page.click("#nextBtn");
+  await page.waitForSelector("#drumPad:not(.hidden)");
+  for (let i = 0; i < 8; i += 1) {
+    await page.click("#drumPad");
+    await page.waitForTimeout(70);
+  }
+  const drumShot = join(root, "pvp-tests/drum-dash-mobile.png");
+  await page.screenshot({ path: drumShot, fullPage: true });
+  await page.waitForSelector("#screenScore:not(.hidden)", { timeout: 8000 });
+  await page.click("#nextBtn");
+  await page.waitForSelector("#screenBoard:not(.hidden)");
+  assert.match(await page.textContent("#boardList"), /Mei/);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url, { waitUntil: "networkidle" });
+  await page.fill("#username", "Mei");
+  await page.click("#boardBtn");
+  await page.waitForSelector("#screenBoard:not(.hidden)");
+
+  const offlineOnline = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await offlineOnline.goto(url, { waitUntil: "networkidle" });
+  await offlineOnline.fill("#username", "Mei");
+  await offlineOnline.click("#onlineBtn");
+  await offlineOnline.waitForFunction(() => /Practice and nearby still work|練習和附近/.test(document.getElementById("homeNote").textContent));
+  await offlineOnline.click("#nearbyBtn");
+  await offlineOnline.waitForSelector("#screenNearby:not(.hidden)");
+  assert.equal(await offlineOnline.$("#btBtn"), null);
+  assert.match(await offlineOnline.textContent("#screenNearby"), /Wi-Fi|熱點|hotspot/);
+
+  const online = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await online.goto(url, { waitUntil: "networkidle" });
+  await online.fill("#username", "Mei");
+  await online.evaluate(() => {
+    window.__pvpTest.state.me = "p1";
+    window.__pvpTest.state.username = "Mei";
+    window.__pvpTest.state.socket = { send() {} };
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "waiting",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 0 },
+          { id: "p2", username: "Bo", score: 0 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#screenWait:not(.hidden)");
+  assert.equal(await online.textContent("#playerCount"), "2");
+
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "start",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 0 },
+          { id: "p2", username: "Bo", score: 0 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#screenGame:not(.hidden)");
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        readyCount: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  assert.equal(await online.isVisible("#screenGame"), true);
+  assert.equal(await online.isVisible("#screenWait"), false);
+
+  await online.evaluate(() => window.__pvpTest.state.scores = { p1: { "star-pop": 40 } });
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+    document.getElementById("screenGame").classList.add("hidden");
+    document.getElementById("screenScore").classList.remove("hidden");
+    window.__pvpTest.state.mode = "score";
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  const scoreText = await online.textContent("#scoreList");
+  assert.match(scoreText, /Bo/);
+  assert.match(scoreText, /70/);
+
+  await online.click("#nextBtn");
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "ready",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        readyCount: 1,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  assert.equal(await online.isVisible("#screenScore"), true);
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "advance",
+      room: {
+        phase: "playing",
+        gameIndex: 1,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#drumPad:not(.hidden)");
+
+  const nearby = await online.evaluate(async () => {
+    const session = await import("/pvp/nearby-session.js");
+    const host = session.createHostSession("Mei");
+    const guests = [session.createGuestSession("Mei"), session.createGuestSession("Mei"), session.createGuestSession("Mei")];
+    guests.forEach((guest, index) => {
+      const accepted = session.hostAcceptHello(host, guest.username, `guest-${index + 1}`);
+      session.guestApplyWelcome(guest, accepted.welcome);
+      guests.forEach((item) => session.guestApplyRoster(item, accepted.roster));
+    });
+    session.applyNearbyScore(host, { type: "score", id: "guest-1", gameId: "star-pop", score: 40 });
+    session.applyNearbyScore(host, { type: "score", id: "guest-1", gameId: "star-pop", score: 40 });
+    session.applyNearbyScore(host, { type: "score", id: "guest-2", gameId: "star-pop", score: 70 });
+    const ready = ["host", "guest-1", "guest-2", "guest-3"].map((id) => session.markNearbyReady(host, id));
+    return {
+      ids: guests.map((guest) => guest.me),
+      guestRoster: guests[0].players.length,
+      guest1: session.nearbyRoster(host).find((player) => player.id === "guest-1").score,
+      guest2: session.nearbyRoster(host).find((player) => player.id === "guest-2").score,
+      advancedEarly: ready[2].advanced,
+      advancedLast: ready[3].advanced,
+    };
+  });
+  assert.deepEqual(nearby.ids, ["guest-1", "guest-2", "guest-3"]);
+  assert.equal(nearby.guestRoster, 4);
+  assert.equal(nearby.guest1, 40);
+  assert.equal(nearby.guest2, 70);
+  assert.equal(nearby.advancedEarly, false);
+  assert.equal(nearby.advancedLast, true);
+
+  await browser.close();
+  server.close();
+  console.log("acceptance ok", { homeShot, waitingShot, starShot, drumShot });
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

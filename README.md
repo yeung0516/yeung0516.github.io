@@ -113,6 +113,9 @@ InBody body-composition dashboard. Data is embedded in the page as a series of I
 ### 📸 [Instagram Stats](instagram.html)
 Public Instagram stats dashboard for Cloud-Robe Chronicles (@bestdeal_hk_1121): profile counts, the next scheduled post, upcoming posts, recent posts, and engagement totals. A number is shown only when the public feed includes it. The page reads a public JSON feed from a Cloudflare Worker (`https://instagram-stats.yeunghy0516.workers.dev/stats`); it does not log in to Instagram.
 
+### ☁️ [Cloud Carnival](pvp.html)
+Phase 1 real-time mini-game party for phones, tablets, and desktop. Players pick a session name, wait in a cartoon room, and play two original games: Star Pop and Drum Dash. English and Traditional Chinese can be switched at any time. Practice and nearby QR or pasted-code play work from the static page. Online rooms and the rolling 7-day leaderboard use the Cloudflare Worker in [`pvp-worker/`](pvp-worker/README.md). The page points at `https://cloud-carnival-pvp.yeunghy0516.workers.dev`. That Worker is not deployed until review.
+
 ### 🚗 [Plate Lottery Simulator](plate.html)
 Simulator for mainland China small-passenger-vehicle licence-plate (小客車指標) draws. Tap to start a 5-second roll, which randomly generates five plate numbers (prefixes include 京, 沪, 粤, and 津, followed by one letter and digits) to pick from and confirm. A simulation only; it is not connected to any official lottery.
 
@@ -133,6 +136,7 @@ Private residential investment memo for One Victoria Cove (首岸, Phase 2, Hung
 - [`worker/`](worker/) — Cloudflare Worker proxy for the DeepL translator (`Translate.html`); see the deployment section below.
 - [`crisis-worker/`](crisis-worker/) — Cloudflare Worker behind `Crisis.html`, with D1/KV storage, tests, and a research folder (`research/`, including the panel data and weighting model). See [`crisis-worker/README.md`](crisis-worker/README.md).
 - [`prediction-market-worker/`](prediction-market-worker/) — Cloudflare Worker behind `prediction_market.html`, with D1 storage and tests. See [`prediction-market-worker/README.md`](prediction-market-worker/README.md).
+- [`pvp.html`](pvp.html), [`pvp/`](pvp/), and [`pvp-worker/`](pvp-worker/) — Cloud Carnival phase 1 game page, offline cache, tests, and the undeployed match Worker. See [`pvp-worker/README.md`](pvp-worker/README.md).
 - [`atlas-ii/`](atlas-ii/index.html), [`one-victoria-cove/`](one-victoria-cove/index.html), [`hkia-lounge-cost/`](hkia-lounge-cost/index.html) — self-contained sub-sites, each with its own `index.html` (and `sources.html` for the two property memos).
 - [`.github/workflows/`](.github/workflows/) — GitHub Pages deployment plus the scheduled data refreshers; see the workflows table below.
 

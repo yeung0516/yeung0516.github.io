@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="https://cloud-carnival-pvp.yeunghy0516.workers.dev">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dff4ff">
+  <title>Cloud Carnival</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☁️</text></svg>">
+  <link rel="stylesheet" href="pvp/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="36" r="20" fill="#ffd27a"/>
+          <circle cx="24" cy="32" r="3" fill="#23405a"/>
+          <circle cx="40" cy="32" r="3" fill="#23405a"/>
+          <path d="M24 42c4 5 12 5 16 0" stroke="#23405a" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="32" cy="16" rx="16" ry="8" fill="#fff"/>
+        </svg>
+        <span data-i18n="title">Cloud Carnival</span>
+      </div>
+      <div class="chip-row">
+        <button class="chip" id="langBtn" type="button">繁中</button>
+        <button class="chip" id="muteBtn" type="button">Sound on</button>
+      </div>
+    </header>
+
+    <section class="card" id="screenHome">
+      <h1 data-i18n="title">Cloud Carnival</h1>
+      <p class="sub" data-i18n="subtitle">Tap, pop, drum. Play with friends.</p>
+      <div class="game-picks" aria-hidden="true">
+        <div class="pick"><span>⭐</span><strong data-i18n="starPop">Star Pop</strong></div>
+        <div class="pick"><span>🥁</span><strong data-i18n="drumDash">Drum Dash</strong></div>
+      </div>
+      <label for="username" data-i18n="username">Your name</label>
+      <input id="username" type="text" maxlength="12" autocomplete="nickname" enterkeyhint="done">
+      <p class="hint" data-i18n="usernameHint">Any name. Same names are OK.</p>
+      <div class="stack">
+        <button class="btn btn-coral" id="practiceBtn" type="button" data-i18n="playPractice">Practice</button>
+        <button class="btn btn-teal" id="onlineBtn" type="button" data-i18n="playOnline">Play online</button>
+        <button class="btn btn-lilac" id="nearbyBtn" type="button" data-i18n="playNearby">Nearby</button>
+        <button class="btn btn-gold" id="boardBtn" type="button" data-i18n="leaderboard">Top 7 days</button>
+      </div>
+      <p class="hint" id="homeNote"></p>
+    </section>
+
+    <section class="hidden" id="screenWait">
+      <div class="hud">
+        <div class="pill"><span data-i18n="waiting">Waiting room</span></div>
+        <div class="pill"><span data-i18n="players">Players</span>: <span id="playerCount">1</span>/5</div>
+      </div>
+      <div class="stage">
+        <canvas class="playfield" id="waitCanvas" width="360" height="420"></canvas>
+      </div>
+      <p class="hint" id="waitHint"></p>
+      <div class="stack">
+        <button class="btn btn-coral" id="startBtn" type="button" data-i18n="start">Start</button>
+        <button class="btn btn-lilac hidden" id="addGuestBtn" type="button" data-i18n="addPlayer">Add player</button>
+        <button class="btn btn-ghost" id="waitBackBtn" type="button" data-i18n="back">Back</button>
+      </div>
+    </section>
+
+    <section class="hidden" id="screenGame">
+      <div class="hud">
+        <div class="pill" id="gameTitle">Star Pop</div>
+        <div class="pill"><span data-i18n="time">Time</span>: <span id="timeLeft">20</span></div>
+        <div class="pill"><span data-i18n="score">Score</span>: <span id="liveScore">0</span></div>
+      </div>
+      <p class="hint" id="gameHint"></p>
+      <div class="stage" id="starStage">
+        <canvas class="playfield" id="gameCanvas" width="360" height="420"></canvas>
+      </div>
+      <button class="drum-pad hidden" id="drumPad" type="button">🥁</button>
+    </section>
+
+    <section class="card hidden" id="screenScore">
+      <h1 data-i18n="score">Score</h1>
+      <ol class="board" id="scoreList"></ol>
+      <p class="hint" id="scoreHint"></p>
+      <div class="stack">
+        <button class="btn btn-coral" id="nextBtn" type="button" data-i18n="next">Next</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="screenBoard">
+      <h1 data-i18n="leaderboard">Top 7 days</h1>
+      <ol class="board" id="boardList"></ol>
+      <p class="hint" id="boardEmpty" data-i18n="emptyBoard">No scores yet.</p>
+      <div class="stack">
+        <button class="btn btn-ghost" id="boardBackBtn" type="button" data-i18n="back">Back</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="screenNearby">
+      <h1 data-i18n="nearbyTitle">Nearby play</h1>
+      <p class="sub" data-i18n="nearbyHint">No internet needed after this page is saved.</p>
+      <p class="note" data-i18n="flight">On a plane: load this page first.</p>
+      <div class="stack">
+        <button class="btn btn-coral" id="hostNearbyBtn" type="button" data-i18n="hostNearby">Host a room</button>
+        <button class="btn btn-teal" id="joinNearbyBtn" type="button" data-i18n="joinNearby">Join a room</button>
+        <button class="btn btn-ghost" id="nearbyBackBtn" type="button" data-i18n="back">Back</button>
+      </div>
+      <div id="nearbyWork" class="hidden">
+        <canvas class="qr" id="qrCanvas" width="260" height="260"></canvas>
+        <video class="video hidden" id="scanVideo" playsinline></video>
+        <textarea id="signalBox" rows="3" placeholder="code"></textarea>
+        <div class="stack">
+          <button class="btn btn-gold" id="copyCodeBtn" type="button" data-i18n="copyCode">Copy code</button>
+          <button class="btn btn-teal" id="applyCodeBtn" type="button" data-i18n="scanOrPaste">Scan or paste the code</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="pvp/vendor/qrcode.js"></script>
+  <script src="pvp/vendor/jsQR.js"></script>
+  <script type="module" src="pvp/app.js"></script>
+</body>
+</html>
