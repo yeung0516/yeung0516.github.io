@@ -2,11 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 import { LOBBY_SHARDS, SCORE_BROADCAST_MS, lobbyShardFor, rollingLeaderboard, sanitizeUsername } from "../../pvp/rules.js";
 import {
   addLeaderboardEntry,
-  advanceRoom,
   createRoom,
   findOpenRoom,
   joinRoom,
   leaveRoom,
+  markReady,
   publicRoom,
   startRoom,
   submitScore,
@@ -154,10 +154,15 @@ export class GameRoom extends DurableObject {
       this.broadcast({ type: "room", room: publicRoom(this.room) }, true);
       return;
     }
-    if (payload.type === "advance") {
-      advanceRoom(this.room);
+    if (payload.type === "advance" || payload.type === "ready") {
+      const result = markReady(this.room, attachment.playerId);
+      if (!result.ok) return;
       await this.persist();
-      this.broadcast({ type: "room", room: publicRoom(this.room) });
+      if (!result.advanced) {
+        this.broadcast({ type: "ready", room: publicRoom(this.room) });
+        return;
+      }
+      this.broadcast({ type: "advance", room: publicRoom(this.room) });
       if (this.room.phase === "results") {
         await this.publishScores();
       }

@@ -86,6 +86,131 @@ async function run() {
   await page.click("#boardBtn");
   await page.waitForSelector("#screenBoard:not(.hidden)");
 
+  const online = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await online.goto(url, { waitUntil: "networkidle" });
+  await online.fill("#username", "Mei");
+  await online.evaluate(() => {
+    window.__pvpTest.state.me = "p1";
+    window.__pvpTest.state.username = "Mei";
+    window.__pvpTest.state.socket = { send() {} };
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "waiting",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 0 },
+          { id: "p2", username: "Bo", score: 0 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#screenWait:not(.hidden)");
+  assert.equal(await online.textContent("#playerCount"), "2");
+
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "start",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 0 },
+          { id: "p2", username: "Bo", score: 0 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#screenGame:not(.hidden)");
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        readyCount: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  assert.equal(await online.isVisible("#screenGame"), true);
+  assert.equal(await online.isVisible("#screenWait"), false);
+
+  await online.evaluate(() => window.__pvpTest.state.scores = { p1: { "star-pop": 40 } });
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+    document.getElementById("screenGame").classList.add("hidden");
+    document.getElementById("screenScore").classList.remove("hidden");
+    window.__pvpTest.state.mode = "score";
+    window.__pvpTest.handleSocketPayload({
+      type: "room",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  const scoreText = await online.textContent("#scoreList");
+  assert.match(scoreText, /Bo/);
+  assert.match(scoreText, /70/);
+
+  await online.click("#nextBtn");
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "ready",
+      room: {
+        phase: "playing",
+        gameIndex: 0,
+        readyCount: 1,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  assert.equal(await online.isVisible("#screenScore"), true);
+  await online.evaluate(() => {
+    window.__pvpTest.handleSocketPayload({
+      type: "advance",
+      room: {
+        phase: "playing",
+        gameIndex: 1,
+        players: [
+          { id: "p1", username: "Mei", score: 40 },
+          { id: "p2", username: "Bo", score: 70 },
+        ],
+      },
+    });
+  });
+  await online.waitForSelector("#drumPad:not(.hidden)");
+
+  const seats = await online.evaluate(() => ({
+    four: window.__pvpTest.canAcceptNearbyGuest(3),
+    five: window.__pvpTest.canAcceptNearbyGuest(4),
+    seats: window.__pvpTest.nearbySeatCount(4),
+  }));
+  assert.equal(seats.four, true);
+  assert.equal(seats.five, false);
+  assert.equal(seats.seats, 5);
+
   await browser.close();
   server.close();
   console.log("acceptance ok", { waitingShot, starShot, drumShot });

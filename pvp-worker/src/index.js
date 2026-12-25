@@ -1,6 +1,6 @@
 import { sanitizeUsername } from "../../pvp/rules.js";
 import { allowedOrigin, corsHeaders, json } from "./cors.js";
-import { shardName } from "./durable.js";
+import { matchLobbyName } from "./room-logic.js";
 
 export { GameRoom, Leaderboard, LobbyShard } from "./durable.js";
 
@@ -32,8 +32,7 @@ export default {
         const body = await request.json().catch(() => ({}));
         const username = sanitizeUsername(body.username);
         if (!username) return json({ message: "Name required." }, 400, origin);
-        const ip = request.headers.get("CF-Connecting-IP") || "local";
-        const lobby = env.LOBBY.getByName(shardName(`${username}:${ip}`));
+        const lobby = env.LOBBY.getByName(matchLobbyName());
         const assigned = await lobby.assign(username);
         if (!assigned.ok) return json({ message: assigned.reason || "full" }, 409, origin);
         return json(

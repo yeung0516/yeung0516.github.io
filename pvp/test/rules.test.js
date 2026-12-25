@@ -14,11 +14,15 @@ import {
   scoreStarPop,
 } from "../rules.js";
 import { languagePackComplete, otherLang, t } from "../i18n.js";
-import { bluetoothStatus, packSignal, unpackSignal } from "../nearby.js";
+import { bluetoothStatus, canAcceptNearbyGuest, nearbySeatCount, nearbySlotsLeft, packSignal, unpackSignal } from "../nearby.js";
+import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from "../sync.js";
 import {
   addLeaderboardEntry,
+  assignToSharedRooms,
   createRoom,
   joinRoom,
+  markReady,
+  matchLobbyName,
   startRoom,
   submitScore,
 } from "../../pvp-worker/src/room-logic.js";
@@ -97,6 +101,63 @@ test("room scores are capped before the match total", () => {
 test("lobby shards stay inside the configured shard count", () => {
   const shard = lobbyShardFor("mei:1.1.1.1");
   assert.equal(shard >= 0 && shard < 8, true);
+});
+
+test("matchmaking uses one shared lobby so different names can meet", () => {
+  assert.equal(matchLobbyName(), "open");
+  assert.notEqual(matchLobbyName(), "Mei:1.1.1.1");
+  const rooms = [];
+  const first = assignToSharedRooms(rooms, { id: "p1", username: "Mei" });
+  const second = assignToSharedRooms(rooms, { id: "p2", username: "Bo" });
+  assert.equal(first.room.id, second.room.id);
+  assert.equal(second.room.players.length, 2);
+  for (let i = 3; i <= 5; i += 1) assignToSharedRooms(rooms, { id: `p${i}`, username: `P${i}` });
+  const sixth = assignToSharedRooms(rooms, { id: "p6", username: "Zed" });
+  assert.notEqual(sixth.room.id, first.room.id);
+});
+
+test("score broadcasts do not force the waiting room during play", () => {
+  assert.equal(shouldShowWaitingRoom("playing", "game"), false);
+  assert.equal(shouldShowWaitingRoom("playing", "score"), false);
+  assert.equal(shouldShowWaitingRoom("waiting", "wait"), true);
+  assert.equal(shouldShowWaitingRoom("waiting", "game"), false);
+});
+
+test("opponent scores come from the room roster", () => {
+  const roster = rosterFromRoom(
+    { players: [{ id: "a", username: "Mei", score: 40 }, { id: "b", username: "Bo", score: 70 }] },
+    ["#fff", "#000"],
+  );
+  const rows = scoreRows(roster, "a", { "star-pop": 40 });
+  assert.equal(rows[0].username, "Bo");
+  assert.equal(rows[0].total, 70);
+  assert.equal(rows[1].total, 40);
+});
+
+test("advances wait until every player is ready", () => {
+  const room = createRoom("ready");
+  joinRoom(room, { id: "a", username: "Mei" });
+  joinRoom(room, { id: "b", username: "Bo" });
+  startRoom(room);
+  const first = markReady(room, "a");
+  assert.equal(first.advanced, false);
+  assert.equal(room.gameIndex, 0);
+  const second = markReady(room, "b");
+  assert.equal(second.advanced, true);
+  assert.equal(room.gameIndex, 1);
+  markReady(room, "a");
+  const done = markReady(room, "b");
+  assert.equal(done.advanced, true);
+  assert.equal(room.phase, "results");
+  assert.equal(nextGameAction(room), "results");
+});
+
+test("nearby play allows up to 5 seats and then stops", () => {
+  assert.equal(nearbySlotsLeft(0), 4);
+  assert.equal(canAcceptNearbyGuest(3), true);
+  assert.equal(canAcceptNearbyGuest(4), false);
+  assert.equal(nearbySeatCount(4), 5);
+  assert.equal(nearbySeatCount(9), 5);
 });
 
 test("nearby helpers report iPhone Bluetooth as unavailable", async () => {

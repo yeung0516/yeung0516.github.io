@@ -45,6 +45,9 @@ export const STRINGS = {
     flight: "On a plane: load this page first. Nearby needs Wi-Fi or a hotspot.",
     winner: "Winner",
     time: "Time",
+    addPlayer: "Add player",
+    waitOthers: "Waiting for friends…",
+    nearbySeats: "Nearby seats",
   },
   "zh-Hant": {
     title: "雲朵嘉年華",
@@ -90,6 +93,9 @@ export const STRINGS = {
     flight: "在飛機上：請先載入此頁。附近模式需要 Wi-Fi 或熱點。",
     winner: "優勝",
     time: "時間",
+    addPlayer: "再加一位",
+    waitOthers: "等待朋友…",
+    nearbySeats: "附近座位",
   },
 };
 

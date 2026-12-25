@@ -2,10 +2,12 @@ import { createAudio } from "./audio.js";
 import { languagePackComplete, normalizeLang, otherLang, t } from "./i18n.js";
 import {
   bluetoothStatus,
+  canAcceptNearbyGuest,
   canUseNearbyWebrtc,
   createPeer,
   decodeQrFromImageData,
   drawQr,
+  nearbySeatCount,
   packSignal,
   sendJson,
   unpackSignal,
@@ -26,6 +28,7 @@ import {
   scoreDrumDash,
   scoreStarPop,
 } from "./rules.js";
+import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from "./sync.js";
 
 const COLORS = ["#ffb703", "#2fbfa8", "#8b74e8", "#ff7a59", "#4ea8de"];
 const STORE_LANG = "pvp-lang";
@@ -49,6 +52,7 @@ const state = {
   nearby: null,
   socket: null,
   room: null,
+  readySent: false,
 };
 
 const els = {
@@ -61,6 +65,8 @@ const els = {
   username: document.getElementById("username"),
   playerCount: document.getElementById("playerCount"),
   waitCanvas: document.getElementById("waitCanvas"),
+  waitHint: document.getElementById("waitHint"),
+  addGuestBtn: document.getElementById("addGuestBtn"),
   gameCanvas: document.getElementById("gameCanvas"),
   drumPad: document.getElementById("drumPad"),
   starStage: document.getElementById("starStage"),
@@ -69,6 +75,7 @@ const els = {
   timeLeft: document.getElementById("timeLeft"),
   liveScore: document.getElementById("liveScore"),
   scoreList: document.getElementById("scoreList"),
+  scoreHint: document.getElementById("scoreHint"),
   boardList: document.getElementById("boardList"),
   boardEmpty: document.getElementById("boardEmpty"),
   homeNote: document.getElementById("homeNote"),
@@ -115,7 +122,7 @@ function requireName() {
 }
 
 function localPlayers() {
-  return [{ id: "local", username: state.username, color: COLORS[0] }];
+  return [{ id: state.me || "local", username: state.username, color: COLORS[0], score: 0 }];
 }
 
 function drawStar(ctx, x, y, r) {
@@ -149,6 +156,11 @@ function drawBlob(ctx, x, y, color, label, bob) {
   ctx.arc(-8, -4, 3, 0, Math.PI * 2);
   ctx.arc(8, -4, 3, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#ff8fab";
+  ctx.beginPath();
+  ctx.ellipse(-14, 4, 4, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(14, 4, 4, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = "#23405a";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -161,33 +173,64 @@ function drawBlob(ctx, x, y, color, label, bob) {
   ctx.restore();
 }
 
+function drawMeadow(ctx, canvas, now) {
+  ctx.fillStyle = "#8fd6ff";
+  ctx.fillRect(0, 0, canvas.width, 190);
+  ctx.fillStyle = "#ffe08a";
+  ctx.beginPath();
+  ctx.arc(300, 48, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.ellipse(70, 50, 36, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(210, 78, 42, 18, 0, 0, Math.PI * 2);
+  ctx.ellipse(150, 36, 28, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#b7e38a";
+  ctx.beginPath();
+  ctx.ellipse(80, 230, 120, 40, 0, 0, Math.PI * 2);
+  ctx.ellipse(280, 240, 140, 46, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c8f0a8";
+  ctx.fillRect(0, 210, canvas.width, 210);
+  ctx.fillStyle = "#f7d48a";
+  ctx.fillRect(118, 300, 124, 54);
+  ctx.fillStyle = "#ff8fab";
+  for (let i = 0; i < 7; i += 1) {
+    const x = 24 + i * 48;
+    const y = 360 + Math.sin(now / 400 + i) * 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff4b0";
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff8fab";
+  }
+}
+
 let waitAnim = 0;
+let waitWalkers = [];
 function startWaitingRoom(players) {
   state.players = players;
   els.playerCount.textContent = String(players.length);
   show("wait");
+  els.addGuestBtn.classList.toggle("hidden", !(state.nearby?.role === "host" && canAcceptNearbyGuest(state.nearby.guests.length)));
   cancelAnimationFrame(waitAnim);
   const canvas = els.waitCanvas;
   const ctx = canvas.getContext("2d");
-  const walkers = players.map((player, index) => ({
+  waitWalkers = players.map((player, index) => ({
     ...player,
-    x: 50 + index * 60,
-    y: 250 + (index % 2) * 30,
+    x: 50 + index * 58,
+    y: 250 + (index % 2) * 28,
     vx: index % 2 ? 0.6 : -0.5,
     color: player.color || COLORS[index % COLORS.length],
   }));
   const tick = (now) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#8fd6ff";
-    ctx.fillRect(0, 0, canvas.width, 180);
-    ctx.fillStyle = "#c8f0a8";
-    ctx.fillRect(0, 180, canvas.width, 240);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.ellipse(70, 50, 36, 16, 0, 0, Math.PI * 2);
-    ctx.ellipse(250, 70, 42, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    walkers.forEach((walker, index) => {
+    drawMeadow(ctx, canvas, now);
+    waitWalkers.forEach((walker, index) => {
       walker.x += walker.vx;
       if (walker.x < 36 || walker.x > canvas.width - 36) walker.vx *= -1;
       drawBlob(ctx, walker.x, walker.y, walker.color, walker.username, Math.sin(now / 240 + index) * 4);
@@ -271,6 +314,10 @@ function playStarPop() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#9fe0ff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ffe08a";
+    ctx.beginPath();
+    ctx.arc(310, 42, 22, 0, Math.PI * 2);
+    ctx.fill();
     items.forEach((item) => {
       item.y += item.vy;
       if (item.storm) {
@@ -357,55 +404,101 @@ function playDrumDash() {
   raf = requestAnimationFrame(loop);
 }
 
-function currentGame() {
-  return MINI_GAMES[state.gameIndex];
-}
-
 function startMatch() {
   stopWaitingRoom();
   state.gameIndex = 0;
+  state.readySent = false;
   state.scores[state.me] = {};
   show("game");
   setLive(0);
   playStarPop();
 }
 
+function playCurrentGame() {
+  stopWaitingRoom();
+  state.readySent = false;
+  show("game");
+  setLive(0);
+  if (state.gameIndex === 0) playStarPop();
+  else playDrumDash();
+}
+
+function broadcastNearby(payload) {
+  if (!state.nearby) return;
+  if (state.nearby.role === "host") {
+    state.nearby.guests.forEach((guest) => sendJson(guest.channel, payload));
+    return;
+  }
+  sendJson(state.nearby.channel, payload);
+}
+
 function finishGame(gameId, score) {
   state.scores[state.me] = state.scores[state.me] || {};
   state.scores[state.me][gameId] = score;
+  const mine = state.players.find((player) => player.id === state.me);
+  if (mine) mine.score = matchTotal(state.scores[state.me]);
   if (state.socket) {
     state.socket.send(JSON.stringify({ type: "score", gameId, score }));
   }
-  if (state.nearby?.channel) {
-    sendJson(state.nearby.channel, { type: "score", username: state.username, gameId, score });
-  }
+  broadcastNearby({ type: "score", id: state.me, username: state.username, gameId, score });
   renderScores();
   show("score");
 }
 
 function renderScores() {
-  const rows = state.players.map((player) => {
-    const total = player.id === state.me ? matchTotal(state.scores[state.me] || {}) : player.score || 0;
-    return { username: player.username, total };
-  }).sort((a, b) => b.total - a.total);
+  const rows = scoreRows(state.players, state.me, state.scores[state.me] || {});
   els.scoreList.innerHTML = rows.map((row) => `<li><span>${escapeHtml(row.username)}</span><span>${row.total}</span></li>`).join("");
   const last = state.gameIndex >= MINI_GAMES.length - 1;
   document.getElementById("nextBtn").textContent = t(state.lang, last ? "again" : "next");
 }
 
+function applyRoom(room, type) {
+  state.room = room;
+  state.players = rosterFromRoom(room, COLORS);
+  els.playerCount.textContent = String(state.players.length);
+  if (shouldShowWaitingRoom(room.phase, state.mode) || (room.phase === "waiting" && state.mode === "wait")) {
+    startWaitingRoom(state.players);
+  }
+  if (state.mode === "score") {
+    renderScores();
+    if (room.readyCount) els.scoreHint.textContent = t(state.lang, "waitOthers");
+  }
+  if (type === "start") startMatch();
+  if (type === "advance") {
+    state.gameIndex = room.gameIndex;
+    const action = nextGameAction(room);
+    if (action === "results") {
+      saveLocalScore(matchTotal(state.scores[state.me] || {}));
+      audio.win();
+      openBoard();
+    } else if (action === "play") {
+      playCurrentGame();
+    }
+  }
+}
+
+function handleSocketPayload(payload) {
+  if (!payload) return;
+  if (payload.room) applyRoom(payload.room, payload.type);
+  else if (payload.type === "start") startMatch();
+}
+
 function nextAfterScore() {
-  if (state.gameIndex < MINI_GAMES.length - 1) {
-    state.gameIndex += 1;
-    show("game");
-    setLive(0);
-    playDrumDash();
-    if (state.socket) state.socket.send(JSON.stringify({ type: "advance" }));
+  if (state.socket || state.nearby) {
+    if (state.readySent) return;
+    state.readySent = true;
+    els.scoreHint.textContent = t(state.lang, "waitOthers");
+    if (state.socket) state.socket.send(JSON.stringify({ type: "ready" }));
+    if (state.nearby) handleNearbyReady(state.me);
     return;
   }
-  const total = matchTotal(state.scores[state.me] || {});
-  saveLocalScore(total);
+  if (state.gameIndex < MINI_GAMES.length - 1) {
+    state.gameIndex += 1;
+    playCurrentGame();
+    return;
+  }
+  saveLocalScore(matchTotal(state.scores[state.me] || {}));
   audio.win();
-  if (state.socket) state.socket.send(JSON.stringify({ type: "advance" }));
   openBoard();
 }
 
@@ -480,15 +573,9 @@ async function startOnline() {
   const socket = new WebSocket(wsUrl);
   state.socket = socket;
   socket.onmessage = (event) => {
-    const payload = JSON.parse(event.data);
-    if (payload.room) {
-      state.room = payload.room;
-      const players = payload.room.players.map((player, index) => ({ ...player, color: COLORS[index % COLORS.length] }));
-      if (state.mode === "wait" || payload.type === "room") startWaitingRoom(players);
-      if (payload.type === "start") startMatch();
-    }
+    handleSocketPayload(JSON.parse(event.data));
   };
-  startWaitingRoom((data.room.players || []).map((player, index) => ({ ...player, color: COLORS[index % COLORS.length] })));
+  startWaitingRoom(rosterFromRoom(data.room, COLORS));
 }
 
 async function showNearby() {
@@ -497,26 +584,53 @@ async function showNearby() {
   els.nearbyWork.classList.add("hidden");
 }
 
+function nearbyRoster() {
+  const guests = (state.nearby?.guests || []).map((guest, index) => ({
+    id: guest.id,
+    username: guest.username,
+    color: COLORS[(index + 1) % COLORS.length],
+    score: guest.score || 0,
+  }));
+  return localPlayers().concat(guests);
+}
+
+async function makeHostOffer() {
+  if (!canAcceptNearbyGuest(state.nearby?.guests.length || 0)) {
+    els.waitHint.textContent = t(state.lang, "full");
+    return;
+  }
+  const pc = await createPeer((message) => handleNearbyMessage(message), () => {});
+  const channel = pc.createDataChannel("carnival");
+  const pending = { pc, channel, id: `guest-${(state.nearby?.guests.length || 0) + 1}` };
+  channel.onopen = () => {
+    sendJson(channel, { type: "hello-host", username: state.username });
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitIce(pc);
+  const code = await packSignal({
+    kind: "offer",
+    sdp: pc.localDescription,
+    username: state.username,
+    seat: nearbySeatCount(state.nearby?.guests.length || 0),
+  });
+  state.nearby = state.nearby || { role: "host", guests: [], ready: [] };
+  state.nearby.role = "host";
+  state.nearby.pending = pending;
+  els.nearbyWork.classList.remove("hidden");
+  els.signalBox.value = code;
+  drawQr(els.qrCanvas, code);
+  show("nearby");
+}
+
 async function hostNearby() {
   if (!canUseNearbyWebrtc()) {
     els.btNote.textContent = t(state.lang, "flight");
     return;
   }
-  els.nearbyWork.classList.remove("hidden");
-  const peers = [];
-  const pc = await createPeer((message) => handleNearbyMessage(message), () => {});
-  const channel = pc.createDataChannel("carnival");
-  channel.onopen = () => {
-    state.nearby = { role: "host", pc, channel, peers };
-    startWaitingRoom(localPlayers().concat(peers));
-  };
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await waitIce(pc);
-  const code = await packSignal({ kind: "offer", sdp: pc.localDescription, username: state.username });
-  els.signalBox.value = code;
-  drawQr(els.qrCanvas, code);
-  state.nearby = { role: "host-wait", pc, channel, peers };
+  state.me = "host";
+  state.nearby = { role: "host", guests: [], ready: [], pending: null };
+  await makeHostOffer();
 }
 
 async function joinNearby() {
@@ -529,7 +643,7 @@ async function applyNearbyCode() {
   const payload = await unpackSignal(els.signalBox.value);
   if (payload.kind === "offer") {
     const pc = await createPeer((message) => handleNearbyMessage(message), (status) => {
-      if (status === "connected") startWaitingRoom(localPlayers());
+      if (status === "connected") startWaitingRoom(nearbyRoster());
     });
     await pc.setRemoteDescription(payload.sdp);
     const answer = await pc.createAnswer();
@@ -539,25 +653,90 @@ async function applyNearbyCode() {
     els.signalBox.value = code;
     drawQr(els.qrCanvas, code);
     pc.ondatachannel = (event) => {
-      state.nearby = { role: "guest", pc, channel: event.channel, peers: [] };
+      state.me = "guest";
+      state.nearby = { role: "guest", pc, channel: event.channel, guests: [], ready: [] };
       event.channel.onopen = () => sendJson(event.channel, { type: "hello", username: state.username });
     };
     return;
   }
-  if (payload.kind === "answer" && state.nearby?.pc) {
-    await state.nearby.pc.setRemoteDescription(payload.sdp);
+  if (payload.kind === "answer" && state.nearby?.pending?.pc) {
+    await state.nearby.pending.pc.setRemoteDescription(payload.sdp);
   }
 }
 
+function handleNearbyReady(playerId) {
+  if (state.nearby?.role === "guest") {
+    sendJson(state.nearby.channel, { type: "ready", id: playerId });
+    return;
+  }
+  if (state.nearby?.role !== "host") return;
+  state.nearby.ready = state.nearby.ready || [];
+  if (!state.nearby.ready.includes(playerId)) state.nearby.ready.push(playerId);
+  const needed = 1 + state.nearby.guests.length;
+  if (state.nearby.ready.length < needed) {
+    els.scoreHint.textContent = t(state.lang, "waitOthers");
+    broadcastNearby({ type: "ready-wait", readyCount: state.nearby.ready.length });
+    return;
+  }
+  state.nearby.ready = [];
+  if (state.gameIndex < MINI_GAMES.length - 1) {
+    state.gameIndex += 1;
+    broadcastNearby({ type: "advance", gameIndex: state.gameIndex, phase: "playing" });
+    playCurrentGame();
+    return;
+  }
+  broadcastNearby({ type: "advance", gameIndex: state.gameIndex, phase: "results" });
+  saveLocalScore(matchTotal(state.scores[state.me] || {}));
+  audio.win();
+  openBoard();
+}
+
 function handleNearbyMessage(message) {
-  if (message.type === "hello" && state.nearby?.role.startsWith("host")) {
-    state.nearby.peers.push({ id: message.username, username: message.username });
-    startWaitingRoom(localPlayers().concat(state.nearby.peers));
+  if (message.type === "hello" && state.nearby?.role === "host") {
+    if (!canAcceptNearbyGuest(state.nearby.guests.length)) return;
+    const pending = state.nearby.pending;
+    if (!pending) return;
+    state.nearby.guests.push({
+      id: pending.id,
+      username: message.username,
+      pc: pending.pc,
+      channel: pending.channel,
+      score: 0,
+    });
+    state.nearby.pending = null;
+    startWaitingRoom(nearbyRoster());
+    return;
+  }
+  if (message.type === "hello-host" && state.nearby?.role === "guest") {
+    startWaitingRoom(localPlayers());
+    return;
   }
   if (message.type === "start") startMatch();
   if (message.type === "score") {
-    const player = state.players.find((item) => item.username === message.username);
+    const player = state.players.find((item) => item.id === message.id || item.username === message.username);
     if (player) player.score = (player.score || 0) + capScore(message.gameId, message.score);
+    if (state.nearby?.role === "host") {
+      const guest = state.nearby.guests.find((item) => item.id === message.id || item.username === message.username);
+      if (guest) guest.score = (guest.score || 0) + capScore(message.gameId, message.score);
+      broadcastNearby(message);
+    }
+    if (state.mode === "score") renderScores();
+  }
+  if (message.type === "ready" && state.nearby?.role === "host") {
+    handleNearbyReady(message.id);
+  }
+  if (message.type === "ready-wait") {
+    els.scoreHint.textContent = t(state.lang, "waitOthers");
+  }
+  if (message.type === "advance") {
+    state.gameIndex = message.gameIndex;
+    if (message.phase === "results") {
+      saveLocalScore(matchTotal(state.scores[state.me] || {}));
+      audio.win();
+      openBoard();
+    } else {
+      playCurrentGame();
+    }
   }
 }
 
@@ -624,11 +803,14 @@ function bind() {
   document.getElementById("boardBtn").onclick = openBoard;
   document.getElementById("startBtn").onclick = () => {
     if (state.socket) state.socket.send(JSON.stringify({ type: "start" }));
-    else if (state.nearby?.channel) {
-      sendJson(state.nearby.channel, { type: "start" });
+    else if (state.nearby?.role === "host") {
+      broadcastNearby({ type: "start" });
       startMatch();
+    } else if (state.nearby?.role === "guest") {
+      els.waitHint.textContent = t(state.lang, "waitHost");
     } else startMatch();
   };
+  els.addGuestBtn.onclick = () => makeHostOffer().catch(() => {});
   document.getElementById("waitBackBtn").onclick = () => {
     stopWaitingRoom();
     show("home");
@@ -665,6 +847,10 @@ window.__pvpTest = {
   languagePackComplete,
   startPractice,
   startMatch,
+  handleSocketPayload,
+  handleNearbyMessage,
+  nearbySeatCount,
+  canAcceptNearbyGuest,
   tapStar() {},
   tapDrum() {},
 };

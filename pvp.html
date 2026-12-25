@@ -50,8 +50,10 @@
       <div class="stage">
         <canvas class="playfield" id="waitCanvas" width="360" height="420"></canvas>
       </div>
+      <p class="hint" id="waitHint"></p>
       <div class="stack">
         <button class="btn btn-coral" id="startBtn" type="button" data-i18n="start">Start</button>
+        <button class="btn btn-lilac hidden" id="addGuestBtn" type="button" data-i18n="addPlayer">Add player</button>
         <button class="btn btn-ghost" id="waitBackBtn" type="button" data-i18n="back">Back</button>
       </div>
     </section>
@@ -72,6 +74,7 @@
     <section class="card hidden" id="screenScore">
       <h1 data-i18n="score">Score</h1>
       <ol class="board" id="scoreList"></ol>
+      <p class="hint" id="scoreHint"></p>
       <div class="stack">
         <button class="btn btn-coral" id="nextBtn" type="button" data-i18n="next">Next</button>
       </div>

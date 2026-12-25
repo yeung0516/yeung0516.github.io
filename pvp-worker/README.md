@@ -10,7 +10,7 @@ This Worker is **not deployed** by the pull request. Deploy only after review.
 - SQLite Durable Objects: `LobbyShard`, `GameRoom`, `Leaderboard`
 - No D1, KV, cron, or secrets
 
-Rooms are sharded: 8 lobby objects assign players into match objects of at most 5. Score broadcasts are capped at 4 Hz. The leaderboard object stores scores and drops rows older than 7 days.
+Matchmaking uses one shared open lobby so waiting players with different names land in the same room, up to 5. Extra lobby shard helpers remain for a later scale-up, but phase 1 does not split players by username. Score broadcasts are capped at 4 Hz. Advances wait until every player in the room is ready. The leaderboard object stores scores and drops rows older than 7 days.
 
 ## Free-tier capacity
 

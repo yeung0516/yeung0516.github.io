@@ -8,6 +8,12 @@ import {
   sanitizeUsername,
 } from "../../pvp/rules.js";
 
+export const MATCH_LOBBY = "open";
+
+export function matchLobbyName() {
+  return MATCH_LOBBY;
+}
+
 export function createRoom(id) {
   return {
     id,
@@ -16,6 +22,7 @@ export function createRoom(id) {
     gameIndex: 0,
     players: [],
     scores: {},
+    ready: [],
   };
 }
 
@@ -28,6 +35,7 @@ export function publicRoom(room) {
     gameId: MINI_GAMES[room.gameIndex]?.id || null,
     playerCount: room.players.length,
     maxPlayers: MAX_PLAYERS,
+    readyCount: (room.ready || []).length,
     players: room.players.map((player) => ({
       id: player.id,
       username: player.username,
@@ -50,10 +58,12 @@ export function joinRoom(room, player) {
 export function leaveRoom(room, playerId) {
   room.players = room.players.filter((player) => player.id !== playerId);
   delete room.scores[playerId];
+  room.ready = (room.ready || []).filter((id) => id !== playerId);
   if (room.players.length === 0) {
     room.locked = false;
     room.phase = "waiting";
     room.gameIndex = 0;
+    room.ready = [];
   }
   return room;
 }
@@ -63,6 +73,7 @@ export function startRoom(room) {
   room.locked = true;
   room.phase = "playing";
   room.gameIndex = 0;
+  room.ready = [];
   return { ok: true, room };
 }
 
@@ -79,6 +90,7 @@ export function submitScore(room, playerId, gameId, score) {
 }
 
 export function advanceRoom(room) {
+  room.ready = [];
   if (room.gameIndex < MINI_GAMES.length - 1) {
     room.gameIndex += 1;
     room.phase = "playing";
@@ -86,6 +98,30 @@ export function advanceRoom(room) {
   }
   room.phase = "results";
   return room;
+}
+
+export function markReady(room, playerId) {
+  if (!room.players.some((player) => player.id === playerId)) {
+    return { ok: false, reason: "missing", advanced: false, room };
+  }
+  room.ready = room.ready || [];
+  if (!room.ready.includes(playerId)) room.ready.push(playerId);
+  const waiting = room.players.filter((player) => !room.ready.includes(player.id)).map((player) => player.id);
+  if (waiting.length > 0) {
+    return { ok: true, advanced: false, waiting, room };
+  }
+  advanceRoom(room);
+  return { ok: true, advanced: true, waiting: [], room };
+}
+
+export function assignToSharedRooms(rooms, player) {
+  let room = findOpenRoom(rooms);
+  if (!room) {
+    room = createRoom(`room-${rooms.length + 1}`);
+    rooms.push(room);
+  }
+  const joined = joinRoom(room, player);
+  return { ...joined, room };
 }
 
 export function addLeaderboardEntry(entries, entry, now = Date.now()) {

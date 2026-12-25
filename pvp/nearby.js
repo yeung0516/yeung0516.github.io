@@ -139,6 +139,14 @@ export function nearbySlotsLeft(connectedGuests) {
   return Math.max(0, MAX_PLAYERS - 1 - connectedGuests);
 }
 
+export function canAcceptNearbyGuest(connectedGuests) {
+  return nearbySlotsLeft(connectedGuests) > 0;
+}
+
+export function nearbySeatCount(connectedGuests) {
+  return Math.min(MAX_PLAYERS, 1 + Math.max(0, connectedGuests));
+}
+
 function base64UrlEncode(bytes) {
   let binary = "";
   bytes.forEach((byte) => {
