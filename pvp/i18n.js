@@ -1,0 +1,112 @@
+export const LANGS = ["en", "zh-Hant"];
+
+export const STRINGS = {
+  en: {
+    title: "Cloud Carnival",
+    subtitle: "Tap, pop, drum. Play with friends.",
+    username: "Your name",
+    usernameHint: "Any name. Same names are OK.",
+    playOnline: "Play online",
+    playPractice: "Practice",
+    playNearby: "Nearby",
+    leaderboard: "Top 7 days",
+    mute: "Sound on",
+    muted: "Sound off",
+    lang: "繁中",
+    waiting: "Waiting room",
+    players: "Players",
+    start: "Start",
+    waitHost: "Wait for start",
+    starPop: "Star Pop",
+    drumDash: "Drum Dash",
+    starHint: "Tap stars. Skip storm puffs.",
+    drumHint: "Tap the drum. Mash or keep the beat.",
+    score: "Score",
+    next: "Next",
+    again: "Play again",
+    back: "Back",
+    you: "You",
+    emptyBoard: "No scores yet.",
+    onlineNeedWorker: "Online rooms need the game server. Practice and nearby still work.",
+    nearbyTitle: "Nearby play",
+    nearbyHint: "No internet needed after this page is saved. Use the same Wi-Fi or a phone hotspot.",
+    hostNearby: "Host a room",
+    joinNearby: "Join a room",
+    scanOrPaste: "Scan or paste the code",
+    copyCode: "Copy code",
+    showAnswer: "Show answer code",
+    bluetooth: "Bluetooth",
+    bluetoothNo: "This phone browser cannot use Bluetooth.",
+    bluetoothYes: "Bluetooth is available, but phones cannot host a Bluetooth game. Use Nearby QR.",
+    cacheReady: "Saved for offline play.",
+    cacheNeed: "Open this page once with internet so it can be saved.",
+    full: "Room is full (5).",
+    connecting: "Connecting…",
+    flight: "On a plane: load this page first. Nearby needs Wi-Fi or a hotspot.",
+    winner: "Winner",
+    time: "Time",
+  },
+  "zh-Hant": {
+    title: "雲朵嘉年華",
+    subtitle: "點、拍、打鼓。和朋友一起玩。",
+    username: "你的名字",
+    usernameHint: "任何名字都可以，可以重複。",
+    playOnline: "線上對戰",
+    playPractice: "練習",
+    playNearby: "附近一起玩",
+    leaderboard: "七日排行",
+    mute: "音效開",
+    muted: "音效關",
+    lang: "EN",
+    waiting: "等候室",
+    players: "玩家人數",
+    start: "開始",
+    waitHost: "等待開始",
+    starPop: "點星星",
+    drumDash: "打鼓衝刺",
+    starHint: "點星星。不要點烏雲。",
+    drumHint: "打鼓。可連打，也可跟拍子。",
+    score: "分數",
+    next: "下一關",
+    again: "再玩一次",
+    back: "返回",
+    you: "你",
+    emptyBoard: "還沒有分數。",
+    onlineNeedWorker: "線上房間需要遊戲伺服器。練習和附近模式仍可玩。",
+    nearbyTitle: "附近一起玩",
+    nearbyHint: "這個頁面存好後，沒有網路也能玩。請連同一個 Wi-Fi 或手機熱點。",
+    hostNearby: "開房間",
+    joinNearby: "加入房間",
+    scanOrPaste: "掃描或貼上代碼",
+    copyCode: "複製代碼",
+    showAnswer: "顯示回應代碼",
+    bluetooth: "藍牙",
+    bluetoothNo: "這個手機瀏覽器不能用藍牙。",
+    bluetoothYes: "此瀏覽器有藍牙，但手機不能當藍牙遊戲主機。請用附近 QR。",
+    cacheReady: "已存好，可離線玩。",
+    cacheNeed: "請先在有網路時打開一次，才能離線使用。",
+    full: "房間已滿（5人）。",
+    connecting: "連線中…",
+    flight: "在飛機上：請先載入此頁。附近模式需要 Wi-Fi 或熱點。",
+    winner: "優勝",
+    time: "時間",
+  },
+};
+
+export function normalizeLang(value) {
+  return value === "zh-Hant" ? "zh-Hant" : "en";
+}
+
+export function t(lang, key) {
+  const pack = STRINGS[normalizeLang(lang)] || STRINGS.en;
+  return pack[key] || STRINGS.en[key] || key;
+}
+
+export function otherLang(lang) {
+  return normalizeLang(lang) === "en" ? "zh-Hant" : "en";
+}
+
+export function languagePackComplete() {
+  const keys = Object.keys(STRINGS.en);
+  return LANGS.every((lang) => keys.every((key) => typeof STRINGS[lang][key] === "string" && STRINGS[lang][key].length > 0));
+}
