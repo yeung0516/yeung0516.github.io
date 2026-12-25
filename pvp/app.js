@@ -28,6 +28,21 @@ import {
   scoreDrumDash,
   scoreStarPop,
 } from "./rules.js";
+import {
+  HOST_ID,
+  applyNearbyScore,
+  createGuestSession,
+  createHostSession,
+  guestApplyRoster,
+  guestApplyWelcome,
+  hostAcceptHello,
+  markNearbyReady,
+  nearbyRoster as sessionRoster,
+  readyMessage,
+  relayGuestIds,
+  rosterMessage,
+  scoreMessage,
+} from "./nearby-session.js";
 import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from "./sync.js";
 
 const COLORS = ["#ffb703", "#2fbfa8", "#8b74e8", "#ff7a59", "#4ea8de"];
@@ -123,6 +138,14 @@ function requireName() {
 
 function localPlayers() {
   return [{ id: state.me || "local", username: state.username, color: COLORS[0], score: 0 }];
+}
+
+function colorizeRoster(players) {
+  return (players || []).map((player, index) => ({
+    ...player,
+    color: COLORS[index % COLORS.length],
+    score: Number(player.score) || 0,
+  }));
 }
 
 function drawStar(ctx, x, y, r) {
@@ -440,7 +463,15 @@ function finishGame(gameId, score) {
   if (state.socket) {
     state.socket.send(JSON.stringify({ type: "score", gameId, score }));
   }
-  broadcastNearby({ type: "score", id: state.me, username: state.username, gameId, score });
+  if (state.nearby?.session) {
+    applyNearbyScore(state.nearby.session, scoreMessage(state.nearby.session, gameId, score));
+    if (state.nearby.role === "host") {
+      state.players = colorizeRoster(sessionRoster(state.nearby.session));
+      broadcastNearby(rosterMessage(state.nearby.session));
+    } else {
+      sendJson(state.nearby.channel, scoreMessage(state.nearby.session, gameId, score));
+    }
+  }
   renderScores();
   show("score");
 }
@@ -489,7 +520,7 @@ function nextAfterScore() {
     state.readySent = true;
     els.scoreHint.textContent = t(state.lang, "waitOthers");
     if (state.socket) state.socket.send(JSON.stringify({ type: "ready" }));
-    if (state.nearby) handleNearbyReady(state.me);
+    if (state.nearby) handleNearbyReady(state.nearby.session?.me || state.me);
     return;
   }
   if (state.gameIndex < MINI_GAMES.length - 1) {
@@ -585,13 +616,14 @@ async function showNearby() {
 }
 
 function nearbyRoster() {
-  const guests = (state.nearby?.guests || []).map((guest, index) => ({
-    id: guest.id,
-    username: guest.username,
-    color: COLORS[(index + 1) % COLORS.length],
-    score: guest.score || 0,
-  }));
-  return localPlayers().concat(guests);
+  if (state.nearby?.session) return colorizeRoster(sessionRoster(state.nearby.session));
+  return localPlayers();
+}
+
+function syncNearbyRoster() {
+  state.players = nearbyRoster();
+  if (state.mode === "wait" || state.mode === "nearby") startWaitingRoom(state.players);
+  if (state.mode === "score") renderScores();
 }
 
 async function makeHostOffer() {
@@ -601,7 +633,7 @@ async function makeHostOffer() {
   }
   const pc = await createPeer((message) => handleNearbyMessage(message), () => {});
   const channel = pc.createDataChannel("carnival");
-  const pending = { pc, channel, id: `guest-${(state.nearby?.guests.length || 0) + 1}` };
+  const pending = { pc, channel, id: `guest-${(state.nearby?.session?.guests.length || 0) + 1}` };
   channel.onopen = () => {
     sendJson(channel, { type: "hello-host", username: state.username });
   };
@@ -614,8 +646,9 @@ async function makeHostOffer() {
     username: state.username,
     seat: nearbySeatCount(state.nearby?.guests.length || 0),
   });
-  state.nearby = state.nearby || { role: "host", guests: [], ready: [] };
+  state.nearby = state.nearby || { role: "host", guests: [], ready: [], session: createHostSession(state.username) };
   state.nearby.role = "host";
+  state.nearby.session = state.nearby.session || createHostSession(state.username);
   state.nearby.pending = pending;
   els.nearbyWork.classList.remove("hidden");
   els.signalBox.value = code;
@@ -628,8 +661,8 @@ async function hostNearby() {
     els.btNote.textContent = t(state.lang, "flight");
     return;
   }
-  state.me = "host";
-  state.nearby = { role: "host", guests: [], ready: [], pending: null };
+  state.me = HOST_ID;
+  state.nearby = { role: "host", guests: [], ready: [], pending: null, session: createHostSession(state.username) };
   await makeHostOffer();
 }
 
@@ -653,8 +686,14 @@ async function applyNearbyCode() {
     els.signalBox.value = code;
     drawQr(els.qrCanvas, code);
     pc.ondatachannel = (event) => {
-      state.me = "guest";
-      state.nearby = { role: "guest", pc, channel: event.channel, guests: [], ready: [] };
+      state.nearby = {
+        role: "guest",
+        pc,
+        channel: event.channel,
+        guests: [],
+        ready: [],
+        session: createGuestSession(state.username),
+      };
       event.channel.onopen = () => sendJson(event.channel, { type: "hello", username: state.username });
     };
     return;
@@ -666,19 +705,17 @@ async function applyNearbyCode() {
 
 function handleNearbyReady(playerId) {
   if (state.nearby?.role === "guest") {
-    sendJson(state.nearby.channel, { type: "ready", id: playerId });
+    sendJson(state.nearby.channel, readyMessage(state.nearby.session));
     return;
   }
-  if (state.nearby?.role !== "host") return;
-  state.nearby.ready = state.nearby.ready || [];
-  if (!state.nearby.ready.includes(playerId)) state.nearby.ready.push(playerId);
-  const needed = 1 + state.nearby.guests.length;
-  if (state.nearby.ready.length < needed) {
+  if (state.nearby?.role !== "host" || !state.nearby.session) return;
+  const result = markNearbyReady(state.nearby.session, playerId);
+  if (!result.ok) return;
+  if (!result.advanced) {
     els.scoreHint.textContent = t(state.lang, "waitOthers");
-    broadcastNearby({ type: "ready-wait", readyCount: state.nearby.ready.length });
+    broadcastNearby({ type: "ready-wait", readyCount: result.ready.length });
     return;
   }
-  state.nearby.ready = [];
   if (state.gameIndex < MINI_GAMES.length - 1) {
     state.gameIndex += 1;
     broadcastNearby({ type: "advance", gameIndex: state.gameIndex, phase: "playing" });
@@ -693,32 +730,50 @@ function handleNearbyReady(playerId) {
 
 function handleNearbyMessage(message) {
   if (message.type === "hello" && state.nearby?.role === "host") {
-    if (!canAcceptNearbyGuest(state.nearby.guests.length)) return;
+    if (!canAcceptNearbyGuest(state.nearby.session.guests.length)) return;
     const pending = state.nearby.pending;
     if (!pending) return;
+    const accepted = hostAcceptHello(state.nearby.session, message.username, pending.id);
+    if (!accepted.ok) return;
     state.nearby.guests.push({
-      id: pending.id,
-      username: message.username,
+      id: accepted.guest.id,
+      username: accepted.guest.username,
       pc: pending.pc,
       channel: pending.channel,
       score: 0,
     });
     state.nearby.pending = null;
-    startWaitingRoom(nearbyRoster());
+    sendJson(pending.channel, accepted.welcome);
+    state.nearby.guests.forEach((guest) => sendJson(guest.channel, accepted.roster));
+    syncNearbyRoster();
+    return;
+  }
+  if (message.type === "welcome" && state.nearby?.role === "guest") {
+    guestApplyWelcome(state.nearby.session, message);
+    state.me = state.nearby.session.me;
+    return;
+  }
+  if (message.type === "roster" && state.nearby?.role === "guest") {
+    guestApplyRoster(state.nearby.session, message);
+    syncNearbyRoster();
     return;
   }
   if (message.type === "hello-host" && state.nearby?.role === "guest") {
-    startWaitingRoom(localPlayers());
     return;
   }
   if (message.type === "start") startMatch();
-  if (message.type === "score") {
-    const player = state.players.find((item) => item.id === message.id || item.username === message.username);
-    if (player) player.score = (player.score || 0) + capScore(message.gameId, message.score);
-    if (state.nearby?.role === "host") {
-      const guest = state.nearby.guests.find((item) => item.id === message.id || item.username === message.username);
-      if (guest) guest.score = (guest.score || 0) + capScore(message.gameId, message.score);
-      broadcastNearby(message);
+  if (message.type === "score" && state.nearby?.session) {
+    const applied = applyNearbyScore(state.nearby.session, message);
+    if (!applied.ok) return;
+    if (state.nearby.role === "host") {
+      state.players = colorizeRoster(sessionRoster(state.nearby.session));
+      const roster = rosterMessage(state.nearby.session);
+      relayGuestIds(state.nearby.session, message.id).forEach((guestId) => {
+        const guest = state.nearby.guests.find((item) => item.id === guestId);
+        sendJson(guest?.channel, roster);
+      });
+      const sender = state.nearby.guests.find((item) => item.id === message.id);
+      sendJson(sender?.channel, roster);
     }
     if (state.mode === "score") renderScores();
   }

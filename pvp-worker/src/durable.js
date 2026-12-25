@@ -39,6 +39,7 @@ export class LobbyShard extends DurableObject {
   }
 
   remember(room) {
+    if (!room?.id) return;
     this.ctx.storage.sql.exec(
       `INSERT INTO rooms (id, locked, player_count, updated_at)
        VALUES (?, ?, ?, ?)
@@ -51,20 +52,33 @@ export class LobbyShard extends DurableObject {
   }
 
   async assign(username) {
-    const open = findOpenRoom(
+    const openRooms = findOpenRoom(
       this.listRooms().map((row) => ({
         id: row.id,
         locked: Boolean(row.locked),
         players: Array.from({ length: row.player_count }),
       })),
     );
-    const roomId = open?.id || crypto.randomUUID();
-    const stub = this.env.GAME_ROOM.getByName(roomId);
-    const assigned = await stub.assignPlayer(username);
-    if (!assigned.ok && assigned.reason === "full") {
-      this.remember({ id: roomId, locked: true, playerCount: 5 });
-      return this.assign(username);
+    const candidates = [];
+    if (openRooms) candidates.push(openRooms.id);
+    for (const row of this.listRooms()) {
+      if (!row.locked && !candidates.includes(row.id)) candidates.push(row.id);
     }
+    for (const roomId of candidates) {
+      const assigned = await this.env.GAME_ROOM.getByName(roomId).assignPlayer(username);
+      if (assigned?.ok && assigned.room) {
+        this.remember(assigned.room);
+        return assigned;
+      }
+      this.remember({
+        id: roomId,
+        locked: true,
+        playerCount: assigned?.room?.playerCount || 5,
+      });
+    }
+    const roomId = crypto.randomUUID();
+    const assigned = await this.env.GAME_ROOM.getByName(roomId).assignPlayer(username);
+    if (!assigned?.ok || !assigned.room) return assigned || { ok: false, reason: "assign" };
     this.remember(assigned.room);
     return assigned;
   }

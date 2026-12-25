@@ -202,14 +202,34 @@ async function run() {
   });
   await online.waitForSelector("#drumPad:not(.hidden)");
 
-  const seats = await online.evaluate(() => ({
-    four: window.__pvpTest.canAcceptNearbyGuest(3),
-    five: window.__pvpTest.canAcceptNearbyGuest(4),
-    seats: window.__pvpTest.nearbySeatCount(4),
-  }));
-  assert.equal(seats.four, true);
-  assert.equal(seats.five, false);
-  assert.equal(seats.seats, 5);
+  const nearby = await online.evaluate(async () => {
+    const session = await import("/pvp/nearby-session.js");
+    const host = session.createHostSession("Mei");
+    const guests = [session.createGuestSession("Mei"), session.createGuestSession("Mei"), session.createGuestSession("Mei")];
+    guests.forEach((guest, index) => {
+      const accepted = session.hostAcceptHello(host, guest.username, `guest-${index + 1}`);
+      session.guestApplyWelcome(guest, accepted.welcome);
+      guests.forEach((item) => session.guestApplyRoster(item, accepted.roster));
+    });
+    session.applyNearbyScore(host, { type: "score", id: "guest-1", gameId: "star-pop", score: 40 });
+    session.applyNearbyScore(host, { type: "score", id: "guest-1", gameId: "star-pop", score: 40 });
+    session.applyNearbyScore(host, { type: "score", id: "guest-2", gameId: "star-pop", score: 70 });
+    const ready = ["host", "guest-1", "guest-2", "guest-3"].map((id) => session.markNearbyReady(host, id));
+    return {
+      ids: guests.map((guest) => guest.me),
+      guestRoster: guests[0].players.length,
+      guest1: session.nearbyRoster(host).find((player) => player.id === "guest-1").score,
+      guest2: session.nearbyRoster(host).find((player) => player.id === "guest-2").score,
+      advancedEarly: ready[2].advanced,
+      advancedLast: ready[3].advanced,
+    };
+  });
+  assert.deepEqual(nearby.ids, ["guest-1", "guest-2", "guest-3"]);
+  assert.equal(nearby.guestRoster, 4);
+  assert.equal(nearby.guest1, 40);
+  assert.equal(nearby.guest2, 70);
+  assert.equal(nearby.advancedEarly, false);
+  assert.equal(nearby.advancedLast, true);
 
   await browser.close();
   server.close();
