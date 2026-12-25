@@ -22,6 +22,11 @@ test("the migration creates empty tables and does not seed markets", () => {
   assert.match(reduction, /recent_at/);
   assert.match(reduction, /idx_markets_active_recent/);
   assert.doesNotMatch(reduction, /INSERT INTO markets/i);
+  const reads = readFileSync(new URL("../migrations/0004_reads.sql", import.meta.url), "utf8");
+  assert.match(reads, /idx_markets_active_new_listed/);
+  assert.match(reads, /idx_markets_active_kalshi_series/);
+  assert.match(reads, /idx_markets_active_pending/);
+  assert.doesNotMatch(reads, /INSERT INTO markets/i);
 });
 
 test("the page has no embedded market rows, secrets, or direct upstream calls", () => {

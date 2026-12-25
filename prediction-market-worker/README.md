@@ -55,7 +55,7 @@ That is at most 8 upstream GETs, or 9 if one 429 is retried. The free plan allow
 Why 15 minutes, not a tighter cron:
 
 - [Workers limits](https://developers.cloudflare.com/workers/platform/limits/): 100,000 requests/day, 10 ms CPU, 50 subrequests, and **5 cron triggers per account**. `crisis-indicator` already uses one (`17 */8 * * *`). This Worker uses one more.
-- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) on the free plan: 5 million rows read/day, **100,000 rows written/day**, 5 GB. A catalog pass used to rewrite every current Kalshi event (a generation bump on the market row). That upsert rewrote the row and both secondary indexes, about 57,000 of the 80,258 rows written on 2026-12-10. The collector now records the seen set in `meta` and updates a market only when its public fields change. `recent_at` is set once, at insert. Expiry is one update of active markets, not three. The two series lookups in one wake share one active-market scan, including a first-time series. A later market of a series already stored is filled from `series_meta` on that write, and an identity update does not clear a category that is already set. See the pull request notes for the rows-read estimate.
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) on the free plan: 5 million rows read/day, **100,000 rows written/day**, 5 GB. A catalog pass used to rewrite every current Kalshi event (a generation bump on the market row). That upsert rewrote the row and both secondary indexes, about 57,000 of the 80,258 rows written on 2026-12-10. The collector now records the seen set in `meta` and updates a market only when its public fields change. `recent_at` is set once, at insert. Expiry is three updates, one per retention rule, each matching a partial index on the active rows that rule can touch. The two series lookups in one wake share one indexed lookup of those series keys, including a first-time series. The finished unopened-event pass reads active Kalshi pending rows through a partial pending index. A later market of a series already stored is filled from `series_meta` on that write, and an identity update does not clear a category that is already set. `0004_reads.sql` must be applied before the Worker that names those indexes is deployed. See the pull request notes for the rows-read estimate.
 - [Kalshi rate limits](https://docs.kalshi.com/getting_started/rate_limits): authenticated tiers are documented; unauthenticated public requests have a separate budget and should back off on `429`. Kalshi does not publish a numeric public quota. Market responses are cached for a short `max-age`. A 1-minute cron would multiply D1 writes and spend another account cron slot without a documented rate-limit reason to poll that often.
 - Polymarket Gamma `/events` is a public API. Published summaries of the current limit put it around 500 requests per 10 seconds. This Worker sends one Polymarket GET per wake.
 
@@ -108,7 +108,7 @@ Do these in order. Steps 1, 5, and 6 are done in the Cloudflare dashboard or by 
    ```
 
 4. Replace both `database_id` and `preview_database_id` in [`wrangler.jsonc`](wrangler.jsonc). The `00000000-0000-0000-0000-000000000000` values are placeholders so the file parses. They are not a database.
-5. Apply the migrations to the remote database, including `0002_writes.sql` before deploying the Worker that reads `recent_at`. The `0002` backfill sets `recent_at` once per existing row. The dashboard can also run the SQL files in the D1 console.
+5. Apply the migrations to the remote database, including `0002_writes.sql` before deploying the Worker that reads `recent_at`, and `0004_reads.sql` before deploying the Worker that names the partial collector indexes. The `0002` backfill sets `recent_at` once per existing row. `0004` builds three partial indexes and runs `ANALYZE`. Apply `0004` shortly after 00:00 UTC if that day's rows written are already high: building the indexes writes one row per indexed active market, and the free plan allows 100,000 rows written per day. The dashboard can also run the SQL files in the D1 console.
 
    ```bash
    npx wrangler d1 migrations apply prediction-markets --remote
@@ -145,6 +145,8 @@ npm test
 npx wrangler d1 migrations apply prediction-markets --local
 npm run dev
 ```
+
+`0004_reads.sql` has to be on the local database before `wrangler dev` runs a collection. The collector queries name those indexes.
 
 Open the HTML with a local static server and `?api=http://localhost:8787`. The first cron does not run until something calls the collector. With the secret in `.dev.vars` (gitignored):
 
