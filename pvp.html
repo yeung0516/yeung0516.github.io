@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-api-base="">
+<html lang="en" data-api-base="https://cloud-carnival-pvp.yeunghy0516.workers.dev">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,6 +30,10 @@
     <section class="card" id="screenHome">
       <h1 data-i18n="title">Cloud Carnival</h1>
       <p class="sub" data-i18n="subtitle">Tap, pop, drum. Play with friends.</p>
+      <div class="game-picks" aria-hidden="true">
+        <div class="pick"><span>⭐</span><strong data-i18n="starPop">Star Pop</strong></div>
+        <div class="pick"><span>🥁</span><strong data-i18n="drumDash">Drum Dash</strong></div>
+      </div>
       <label for="username" data-i18n="username">Your name</label>
       <input id="username" type="text" maxlength="12" autocomplete="nickname" enterkeyhint="done">
       <p class="hint" data-i18n="usernameHint">Any name. Same names are OK.</p>
@@ -93,11 +97,9 @@
       <h1 data-i18n="nearbyTitle">Nearby play</h1>
       <p class="sub" data-i18n="nearbyHint">No internet needed after this page is saved.</p>
       <p class="note" data-i18n="flight">On a plane: load this page first.</p>
-      <p class="note" id="btNote"></p>
       <div class="stack">
         <button class="btn btn-coral" id="hostNearbyBtn" type="button" data-i18n="hostNearby">Host a room</button>
         <button class="btn btn-teal" id="joinNearbyBtn" type="button" data-i18n="joinNearby">Join a room</button>
-        <button class="btn btn-ghost" id="btBtn" type="button" data-i18n="bluetooth">Bluetooth</button>
         <button class="btn btn-ghost" id="nearbyBackBtn" type="button" data-i18n="back">Back</button>
       </div>
       <div id="nearbyWork" class="hidden">

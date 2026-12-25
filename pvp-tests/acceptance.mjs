@@ -41,12 +41,25 @@ async function run() {
   const url = `http://127.0.0.1:${port}/pvp.html?fast=1`;
   await page.goto(url, { waitUntil: "networkidle" });
 
+  assert.equal(await page.getAttribute("html", "data-api-base"), "https://cloud-carnival-pvp.yeunghy0516.workers.dev");
+  assert.equal(await page.$("#btBtn"), null);
+  assert.equal(await page.$("#btNote"), null);
+  const homeHtml = await page.content();
+  assert.doesNotMatch(homeHtml, /Bluetooth|藍牙/);
+  const homeShot = join(root, "pvp-tests/home-mobile.png");
+  await page.screenshot({ path: homeShot, fullPage: true });
+
+  await page.click("#practiceBtn");
+  assert.match(await page.textContent("#homeNote"), /name|名字/i);
   await page.fill("#username", "Mei");
   await page.click("#langBtn");
   await page.waitForFunction(() => document.documentElement.lang === "zh-Hant");
   assert.match(await page.textContent("[data-i18n=title]"), /雲朵嘉年華/);
   await page.click("#langBtn");
   await page.waitForFunction(() => document.documentElement.lang === "en");
+  await page.click("#muteBtn");
+  assert.match(await page.textContent("#muteBtn"), /off|關/);
+  await page.click("#muteBtn");
 
   await page.click("#practiceBtn");
   await page.waitForSelector("#screenWait:not(.hidden)");
@@ -57,12 +70,16 @@ async function run() {
   await page.click("#startBtn");
   await page.waitForSelector("#screenGame:not(.hidden)");
   await page.waitForFunction(() => document.getElementById("gameTitle").textContent.includes("Star"));
+  const spread = await page.evaluate(() => window.__pvpTest.starSpread());
+  assert.equal(spread.count >= 6, true);
+  assert.equal(spread.maxY - spread.minY > 80, true);
+  assert.equal(spread.maxY > spread.height * 0.45, true);
+  const starShot = join(root, "pvp-tests/star-pop-mobile.png");
+  await page.screenshot({ path: starShot, fullPage: true });
   for (let i = 0; i < 6; i += 1) {
     await page.evaluate(() => window.__pvpTest.tapStar());
     await page.waitForTimeout(80);
   }
-  const starShot = join(root, "pvp-tests/star-pop-mobile.png");
-  await page.screenshot({ path: starShot, fullPage: true });
   await page.waitForSelector("#screenScore:not(.hidden)", { timeout: 8000 });
   const starScore = Number(await page.textContent("#scoreList span:last-child"));
   assert.equal(starScore > 0, true);
@@ -85,6 +102,16 @@ async function run() {
   await page.fill("#username", "Mei");
   await page.click("#boardBtn");
   await page.waitForSelector("#screenBoard:not(.hidden)");
+
+  const offlineOnline = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await offlineOnline.goto(url, { waitUntil: "networkidle" });
+  await offlineOnline.fill("#username", "Mei");
+  await offlineOnline.click("#onlineBtn");
+  await offlineOnline.waitForFunction(() => /Practice and nearby still work|練習和附近/.test(document.getElementById("homeNote").textContent));
+  await offlineOnline.click("#nearbyBtn");
+  await offlineOnline.waitForSelector("#screenNearby:not(.hidden)");
+  assert.equal(await offlineOnline.$("#btBtn"), null);
+  assert.match(await offlineOnline.textContent("#screenNearby"), /Wi-Fi|熱點|hotspot/);
 
   const online = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await online.goto(url, { waitUntil: "networkidle" });
@@ -233,7 +260,7 @@ async function run() {
 
   await browser.close();
   server.close();
-  console.log("acceptance ok", { waitingShot, starShot, drumShot });
+  console.log("acceptance ok", { homeShot, waitingShot, starShot, drumShot });
 }
 
 run().catch((error) => {

@@ -63,6 +63,8 @@ test("language packs cover English and Traditional Chinese", () => {
   assert.equal(t("zh-Hant", "title"), "雲朵嘉年華");
   assert.equal(otherLang("en"), "zh-Hant");
   assert.equal(t("zh-Hant", "starHint").includes("星星"), true);
+  assert.equal(t("en", "bluetooth"), "bluetooth");
+  assert.equal(t("zh-Hant", "bluetooth"), "bluetooth");
 });
 
 test("leaderboard keeps only the rolling 7-day window", () => {

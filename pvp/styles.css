@@ -93,6 +93,25 @@ button, input {
 h1 { font-size: 28px; line-height: 1.15; }
 .sub { color: var(--muted); margin: 8px 0 16px; }
 
+.game-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f4fbff;
+  border-radius: 16px;
+  padding: 10px 12px;
+  font-weight: 800;
+}
+
+.pick span { font-size: 22px; }
+
 label { display: block; font-weight: 800; margin-bottom: 6px; }
 .hint { color: var(--muted); font-size: 14px; margin-top: 6px; }
 
@@ -151,12 +170,12 @@ canvas.playfield {
 .drum-pad {
   width: min(240px, 70vw);
   height: min(240px, 70vw);
-  margin: 12px auto;
+  margin: 18px auto 8px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff 0%, #ffd27a 28%, #ff8a4c 100%);
-  box-shadow: 0 12px 0 #e36b32, var(--shadow);
+  box-shadow: 0 12px 0 #e36b32, 0 0 0 10px #ffe7a8, var(--shadow);
   color: #7a3414;
-  font-size: 28px;
+  font-size: 42px;
 }
 
 .board {

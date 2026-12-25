@@ -30,8 +30,8 @@ A realistic free-tier target is dozens of concurrent rooms, not thousands. The a
 2. From `pvp-worker/`, run `npm install`.
 3. Run `npx wrangler login`.
 4. Run `npx wrangler deploy`.
-5. Copy the `https://cloud-carnival-pvp.<subdomain>.workers.dev` URL.
-6. Set `data-api-base` on [`pvp.html`](../pvp.html) to that URL, or open `pvp.html?api=https://...` while testing.
+5. Confirm the deployed URL is `https://cloud-carnival-pvp.yeunghy0516.workers.dev`.
+6. [`pvp.html`](../pvp.html) already sets `data-api-base` to that URL. If the Worker is unreachable, the page keeps practice and nearby play available.
 7. Merge the static page only after unit and acceptance tests pass. GitHub Pages publishes `pvp.html` on the next `main` deploy.
 
 No API key is required.

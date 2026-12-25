@@ -1,7 +1,6 @@
 import { createAudio } from "./audio.js";
 import { languagePackComplete, normalizeLang, otherLang, t } from "./i18n.js";
 import {
-  bluetoothStatus,
   canAcceptNearbyGuest,
   canUseNearbyWebrtc,
   createPeer,
@@ -96,7 +95,6 @@ const els = {
   homeNote: document.getElementById("homeNote"),
   langBtn: document.getElementById("langBtn"),
   muteBtn: document.getElementById("muteBtn"),
-  btNote: document.getElementById("btNote"),
   nearbyWork: document.getElementById("nearbyWork"),
   qrCanvas: document.getElementById("qrCanvas"),
   signalBox: document.getElementById("signalBox"),
@@ -121,19 +119,34 @@ function applyLang() {
   });
   els.langBtn.textContent = t(state.lang, "lang");
   els.muteBtn.textContent = t(state.lang, audio.isMuted() ? "muted" : "mute");
-  const bt = bluetoothStatus();
-  els.btNote.textContent = t(state.lang, bt.supported ? "bluetoothYes" : "bluetoothNo");
+  if (state.mode === "game") {
+    els.gameTitle.textContent = t(state.lang, state.gameIndex === 0 ? "starPop" : "drumDash");
+    els.gameHint.textContent = t(state.lang, state.gameIndex === 0 ? "starHint" : "drumHint");
+  }
 }
 
 function requireName() {
   const name = sanitizeUsername(els.username.value);
   if (!isValidUsername(name)) {
+    els.homeNote.textContent = t(state.lang, "nameNeeded");
     els.username.focus();
     return "";
   }
   state.username = name;
   els.username.value = name;
+  sessionStorage.setItem("pvp-name", name);
   return name;
+}
+
+function fitCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(320, Math.round(rect.width || canvas.width));
+  const height = Math.max(420, Math.round(rect.height || canvas.height));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return { width, height };
 }
 
 function localPlayers() {
@@ -242,11 +255,12 @@ function startWaitingRoom(players) {
   els.addGuestBtn.classList.toggle("hidden", !(state.nearby?.role === "host" && canAcceptNearbyGuest(state.nearby.guests.length)));
   cancelAnimationFrame(waitAnim);
   const canvas = els.waitCanvas;
+  const size = fitCanvas(canvas);
   const ctx = canvas.getContext("2d");
   waitWalkers = players.map((player, index) => ({
     ...player,
     x: 50 + index * 58,
-    y: 250 + (index % 2) * 28,
+    y: size.height - 170 + (index % 2) * 28,
     vx: index % 2 ? 0.6 : -0.5,
     color: player.color || COLORS[index % COLORS.length],
   }));
@@ -274,6 +288,7 @@ function setLive(score) {
 
 function playStarPop() {
   const canvas = els.gameCanvas;
+  const size = fitCanvas(canvas);
   const ctx = canvas.getContext("2d");
   const rng = mulberry32(Date.now() % 100000);
   const items = [];
@@ -289,18 +304,20 @@ function playStarPop() {
 
   function spawn() {
     items.push({
-      x: 30 + rng() * (canvas.width - 60),
-      y: -20,
-      vy: 1.4 + rng() * 1.4,
+      x: 28 + rng() * (size.width - 56),
+      y: 48 + rng() * (size.height - 96),
       storm: rng() < 0.22,
-      r: 18,
+      r: 20,
+      born: performance.now(),
     });
   }
 
+  for (let i = 0; i < 7; i += 1) spawn();
+
   function pointer(event) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((event.clientY - rect.top) / rect.height) * canvas.height;
+    const x = ((event.clientX - rect.left) / rect.width) * size.width;
+    const y = ((event.clientY - rect.top) / rect.height) * size.height;
     for (let i = items.length - 1; i >= 0; i -= 1) {
       const item = items[i];
       const dx = item.x - x;
@@ -318,6 +335,7 @@ function playStarPop() {
           audio.pop();
         }
         setLive(scoreStarPop({ hits, storms, comboBonus }));
+        spawn();
         break;
       }
     }
@@ -330,31 +348,38 @@ function playStarPop() {
     const elapsed = now - started;
     const left = Math.max(0, GAME_TIME - elapsed);
     els.timeLeft.textContent = String(Math.ceil(left / 1000));
-    if (now > spawnAt) {
+    if (now > spawnAt && items.length < 8) {
       spawn();
       spawnAt = now + (FAST ? 180 : 420);
     }
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, size.width, size.height);
     ctx.fillStyle = "#9fe0ff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, size.width, size.height);
     ctx.fillStyle = "#ffe08a";
     ctx.beginPath();
-    ctx.arc(310, 42, 22, 0, Math.PI * 2);
+    ctx.arc(size.width - 48, 42, 22, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(70, 46, 34, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(size.width * 0.55, 70, 40, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c8f0a8";
+    ctx.fillRect(0, size.height - 54, size.width, 54);
     items.forEach((item) => {
-      item.y += item.vy;
       if (item.storm) {
         ctx.fillStyle = "#8aa0b8";
         ctx.beginPath();
-        ctx.ellipse(item.x, item.y, 20, 14, 0, 0, Math.PI * 2);
+        ctx.ellipse(item.x, item.y, 22, 15, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        drawStar(ctx, item.x, item.y, 16);
+        drawStar(ctx, item.x, item.y, 18);
       }
     });
     for (let i = items.length - 1; i >= 0; i -= 1) {
-      if (items[i].y > canvas.height + 30) items.splice(i, 1);
+      if (now - items[i].born > (FAST ? 900 : 1800)) items.splice(i, 1);
     }
+    while (items.length < 7) spawn();
     if (left <= 0) {
       canvas.onpointerdown = null;
       finishGame("star-pop", capScore("star-pop", scoreStarPop({ hits, storms, comboBonus })));
@@ -370,7 +395,18 @@ function playStarPop() {
     if (!target) return;
     hits += 1;
     combo += 1;
+    items.splice(items.indexOf(target), 1);
     setLive(scoreStarPop({ hits, storms, comboBonus }));
+  };
+  window.__pvpTest.starSpread = () => {
+    const stars = items.filter((item) => !item.storm);
+    const ys = stars.map((item) => item.y);
+    return {
+      count: items.length,
+      minY: ys.length ? Math.min(...ys) : 0,
+      maxY: ys.length ? Math.max(...ys) : 0,
+      height: size.height,
+    };
   };
   window.__pvpTest.stopLoop = () => cancelAnimationFrame(raf);
 }
@@ -547,25 +583,30 @@ function readLocalBoard() {
   }
 }
 
-async function openBoard() {
-  show("board");
-  let entries = rollingLeaderboard(readLocalBoard());
-  const base = apiBase();
-  if (base) {
-    try {
-      const response = await fetch(`${base.replace(/\/$/, "")}/leaderboard`);
-      if (response.ok) {
-        const data = await response.json();
-        entries = rollingLeaderboard(data.entries || []);
-      }
-    } catch {
-      // Keep the local rolling board when the Worker is offline.
-    }
-  }
+function renderBoard(entries) {
   els.boardEmpty.classList.toggle("hidden", entries.length > 0);
   els.boardList.innerHTML = entries
     .map((entry, index) => `<li><span>${index + 1}. ${escapeHtml(entry.username)}</span><span>${entry.score}</span></li>`)
     .join("");
+}
+
+async function openBoard() {
+  show("board");
+  renderBoard(rollingLeaderboard(readLocalBoard()));
+  const base = apiBase();
+  if (!base) return;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const response = await fetch(`${base.replace(/\/$/, "")}/leaderboard`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (response.ok) {
+      const data = await response.json();
+      renderBoard(rollingLeaderboard(data.entries || []));
+    }
+  } catch {
+    // Keep the local rolling board when the Worker is offline.
+  }
 }
 
 function escapeHtml(text) {
@@ -588,13 +629,17 @@ async function startOnline() {
   }
   audio.unlock();
   els.homeNote.textContent = t(state.lang, "connecting");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
   const response = await fetch(`${base.replace(/\/$/, "")}/match`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: state.username }),
+    signal: controller.signal,
   });
+  clearTimeout(timer);
   if (!response.ok) {
-    els.homeNote.textContent = t(state.lang, "full");
+    els.homeNote.textContent = t(state.lang, response.status === 409 ? "full" : "onlineNeedWorker");
     return;
   }
   const data = await response.json();
@@ -603,6 +648,9 @@ async function startOnline() {
   const wsUrl = `${base.replace(/^http/, "ws").replace(/\/$/, "")}${data.wsPath}`;
   const socket = new WebSocket(wsUrl);
   state.socket = socket;
+  socket.onerror = () => {
+    els.homeNote.textContent = t(state.lang, "onlineNeedWorker");
+  };
   socket.onmessage = (event) => {
     handleSocketPayload(JSON.parse(event.data));
   };
@@ -658,7 +706,7 @@ async function makeHostOffer() {
 
 async function hostNearby() {
   if (!canUseNearbyWebrtc()) {
-    els.btNote.textContent = t(state.lang, "flight");
+    els.homeNote.textContent = t(state.lang, "flight");
     return;
   }
   state.me = HOST_ID;
@@ -825,20 +873,6 @@ async function startScanner() {
   }
 }
 
-async function tryBluetooth() {
-  const status = bluetoothStatus();
-  els.btNote.textContent = t(state.lang, status.supported ? "bluetoothYes" : "bluetoothNo");
-  if (!status.supported) return;
-  try {
-    await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: ["battery_service"],
-    });
-  } catch {
-    // User cancel or no phone-to-phone GATT server. Nearby QR remains the working path.
-  }
-}
-
 async function registerWorker() {
   if (!navigator.serviceWorker) return;
   try {
@@ -883,7 +917,6 @@ function bind() {
       els.signalBox.select();
     }
   };
-  document.getElementById("btBtn").onclick = tryBluetooth;
   els.langBtn.onclick = () => {
     state.lang = otherLang(state.lang);
     localStorage.setItem(STORE_LANG, state.lang);
@@ -911,6 +944,7 @@ window.__pvpTest = {
 };
 
 audio.setMuted(localStorage.getItem(STORE_MUTE) === "1");
+if (sessionStorage.getItem("pvp-name")) els.username.value = sessionStorage.getItem("pvp-name");
 bind();
 applyLang();
 registerWorker();
