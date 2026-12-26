@@ -40,6 +40,7 @@
       <div class="game-picks" aria-hidden="true">
         <div class="pick"><span>⭐</span><strong data-i18n="starPop">點星星</strong></div>
         <div class="pick"><span>🥁</span><strong data-i18n="drumDash">打鼓衝刺</strong></div>
+        <div class="pick"><span>🂡</span><strong data-i18n="learnCount">學21點</strong></div>
       </div>
       <label for="username" data-i18n="username">你的名字</label>
       <input id="username" type="text" maxlength="12" autocomplete="nickname" enterkeyhint="done">
@@ -49,6 +50,7 @@
         <button class="btn btn-teal" id="onlineBtn" type="button" data-i18n="playOnline">網上對戰</button>
         <button class="btn btn-lilac" id="nearbyBtn" type="button" data-i18n="playNearby">附近一起玩</button>
         <button class="btn btn-gold" id="boardBtn" type="button" data-i18n="leaderboard">七日排行</button>
+        <button class="btn btn-ghost" id="learnCountBtn" type="button" data-i18n="learnCount">學21點</button>
       </div>
       <p class="hint" id="homeNote"></p>
     </section>
@@ -100,6 +102,32 @@
       </div>
     </section>
 
+    <section class="card hidden" id="screenCount">
+      <h1 data-i18n="countTitle">學21點</h1>
+      <p class="sub" id="countIntro" data-i18n="countIntro">練習遊戲。沒有金錢。一步步學算牌。</p>
+      <div class="lesson-meta">
+        <div class="pill"><span data-i18n="level">關卡</span> <span id="countLevel">1</span>/4</div>
+        <div class="pill"><span data-i18n="cardsLeft">剩牌</span> <span id="countDeck">6</span></div>
+        <div class="pill"><span data-i18n="running">算牌</span> <span id="countRunning">0</span></div>
+      </div>
+      <p class="hint" id="countHint" data-i18n="teachHint">細牌 +1。中牌 0。大牌 -1。</p>
+      <div class="card-row" id="countCards"></div>
+      <div class="count-choices" id="countChoices">
+        <button class="btn btn-teal" id="countPlus" type="button">+1</button>
+        <button class="btn btn-gold" id="countZero" type="button">0</button>
+        <button class="btn btn-coral" id="countMinus" type="button">-1</button>
+      </div>
+      <div class="stack hidden" id="handActions">
+        <button class="btn btn-coral" id="hitBtn" type="button" data-i18n="hit">要牌</button>
+        <button class="btn btn-teal" id="standBtn" type="button" data-i18n="stand">停牌</button>
+      </div>
+      <p class="hint" id="countFeedback"></p>
+      <div class="stack">
+        <button class="btn btn-lilac hidden" id="countNextBtn" type="button" data-i18n="nextLevel">下一關</button>
+        <button class="btn btn-ghost" id="countBackBtn" type="button" data-i18n="back">返回</button>
+      </div>
+    </section>
+
     <section class="card hidden" id="screenNearby">
       <h1 data-i18n="nearbyTitle">附近一起玩</h1>
       <p class="sub" data-i18n="nearbyHint">這個頁面存好之後，沒有網絡都可以玩。請連同一個 Wi-Fi 或手機熱點。</p>
@@ -129,6 +157,16 @@
         subtitle: "Tap, pop, drum. Play with friends.",
         starPop: "Star Pop",
         drumDash: "Drum Dash",
+        learnCount: "Learn 21",
+        countTitle: "Learn 21",
+        countIntro: "A practice game. No money. Learn to count cards.",
+        level: "Level",
+        cardsLeft: "Cards",
+        running: "Count",
+        hit: "Hit",
+        stand: "Stand",
+        nextLevel: "Next level",
+        teachHint: "Small cards +1. Middle cards 0. High cards -1.",
         username: "Your name",
         usernameHint: "Any name. Same names are OK.",
         playPractice: "Practice",

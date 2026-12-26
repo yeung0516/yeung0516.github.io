@@ -100,6 +100,10 @@ h1 { font-size: 28px; line-height: 1.15; }
   margin-bottom: 16px;
 }
 
+.game-picks .pick:last-child {
+  grid-column: 1 / -1;
+}
+
 .pick {
   display: flex;
   align-items: center;
@@ -216,6 +220,44 @@ canvas.playfield {
   border-radius: 16px;
   background: #d7eefc;
   min-height: 180px;
+}
+
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.play-card {
+  width: 64px;
+  height: 88px;
+  border-radius: 12px;
+  background: #fff;
+  border: 2px solid #d5e7f5;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 22px;
+  color: #23405a;
+  box-shadow: var(--shadow);
+}
+
+.play-card.red { color: #d64545; }
+
+.count-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.lesson-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+  font-weight: 800;
 }
 
 @media (min-width: 800px) {
