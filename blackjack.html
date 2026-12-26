@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d3b2e">
+  <title>二十一點機率教室</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🂡</text></svg>">
+  <link rel="stylesheet" href="blackjack/css/styles.css">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("blackjack-lang"); } catch (e) {}
+      document.documentElement.lang = saved === "en" ? "en" : "zh-HK";
+    })();
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div>
+        <h1 data-i18n="title">二十一點機率教室</h1>
+        <p class="subtitle" data-i18n="subtitle">單人對電腦莊家。用虛擬籌碼練習勝率、爆牌率與期望值。</p>
+        <p class="edu" data-i18n="eduBanner">教育用途：只使用虛擬籌碼，不是真實金錢賭博，亦不是多人遊戲。</p>
+      </div>
+      <button class="lang-btn" id="langBtn" type="button">EN</button>
+    </header>
+
+    <section class="hud" aria-live="polite">
+      <div class="stat"><span data-i18n="bankroll">虛擬籌碼</span><strong id="bankrollValue">1000</strong></div>
+      <div class="stat"><span data-i18n="bet">注碼</span><strong id="betValue">25</strong></div>
+      <div class="stat"><span data-i18n="remaining">剩餘牌</span><strong id="remainValue">312 / 312</strong></div>
+      <div class="stat"><span data-i18n="seed">種子</span><strong id="seedValue">—</strong></div>
+    </section>
+
+    <section class="controls">
+      <div class="row">
+        <span data-i18n="decks">副牌數</span>
+        <button class="deck-btn" type="button" data-decks="1">1</button>
+        <button class="deck-btn" type="button" data-decks="2">2</button>
+        <button class="deck-btn is-on" type="button" data-decks="6">6</button>
+      </div>
+      <div class="row">
+        <span data-i18n="bet">注碼</span>
+        <button class="chip-btn" type="button" data-bet="10">10</button>
+        <button class="chip-btn is-on" type="button" data-bet="25">25</button>
+        <button class="chip-btn" type="button" data-bet="50">50</button>
+        <button class="chip-btn" type="button" data-bet="100">100</button>
+        <button class="deal-btn" id="dealBtn" type="button" data-i18n="deal">發牌</button>
+        <button class="deal-btn" id="nextBtn" type="button" data-i18n="nextHand" hidden>下一手</button>
+      </div>
+      <p class="hint" data-i18n="seedHint">可用 ?seed= 重現同一副牌。</p>
+    </section>
+
+    <section class="table" id="table">
+      <div class="seat-label">
+        <span data-i18n="dealer">莊家</span>
+        <span id="dealerTotal"></span>
+      </div>
+      <div class="cards" id="dealerCards"></div>
+
+      <div class="seat-label" style="margin-top:16px">
+        <span data-i18n="player">玩家</span>
+        <span id="playerTotal"></span>
+      </div>
+      <div class="hands" id="playerHands"></div>
+
+      <div class="actions" id="actionBar">
+        <button class="action-btn hit" id="hitBtn" type="button" data-action="hit" data-i18n="hit" disabled>要牌</button>
+        <button class="action-btn stand" id="standBtn" type="button" data-action="stand" data-i18n="stand" disabled>停牌</button>
+        <button class="action-btn double" id="doubleBtn" type="button" data-action="double" data-i18n="double" disabled>加倍</button>
+        <button class="action-btn split" id="splitBtn" type="button" data-action="split" data-i18n="split" disabled>分牌</button>
+      </div>
+    </section>
+
+    <div class="outcome-banner" id="outcomeBanner" hidden></div>
+
+    <section class="panel analysis-panel" id="analysisPanel" hidden>
+      <h2 data-i18n="analysisTitle">此步決策分析</h2>
+      <p class="hint" data-i18n="analysisHint">你行動之後，先會顯示當時每個合法選擇的勝／和／負、爆牌率與期望值。</p>
+      <p id="analysisSummary"></p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="action">行動</th>
+              <th data-i18n="win">勝</th>
+              <th data-i18n="push">和</th>
+              <th data-i18n="lose">負</th>
+              <th data-i18n="bustPct">爆牌</th>
+              <th data-i18n="ev">期望值</th>
+            </tr>
+          </thead>
+          <tbody id="analysisBody"></tbody>
+        </table>
+      </div>
+      <p class="hint" data-i18n="perUnit">每 1 單位原注</p>
+    </section>
+
+    <section class="log" id="decisionLog" hidden>
+      <h2 data-i18n="logTitle">本手決策紀錄</h2>
+      <div id="logBody"></div>
+    </section>
+
+    <section class="review round-review" id="roundReview" hidden>
+      <h2 data-i18n="reviewTitle">本手回顧</h2>
+      <div class="review-grid" id="reviewBody"></div>
+    </section>
+
+    <section class="session">
+      <h2 data-i18n="sessionTitle">練習統計</h2>
+      <div class="session-grid" id="sessionBody"></div>
+    </section>
+
+    <details class="rules">
+      <summary data-i18n="rulesTitle">賭場規則</summary>
+      <p data-i18n="rulesBody">莊家所有 17 點停牌（包括軟 17，S17）。Blackjack 賠 3:2。可選 1、2 或 6 副牌。首兩張可加倍；對子可分牌，最多四手，分牌後可加倍。A 分牌後只發一張。美式規則：莊家明牌為 A 或 10 時先檢查 Blackjack。</p>
+    </details>
+  </div>
+  <script type="module" src="blackjack/js/game.js"></script>
+</body>
+</html>
