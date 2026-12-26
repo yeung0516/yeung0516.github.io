@@ -1,4 +1,5 @@
 export const LANGS = ["en", "zh-Hant"];
+export const DEFAULT_LANG = "zh-Hant";
 
 export const STRINGS = {
   en: {
@@ -52,7 +53,7 @@ export const STRINGS = {
     subtitle: "點、拍、打鼓。和朋友一起玩。",
     username: "你的名字",
     usernameHint: "任何名字都可以，可以重複。",
-    playOnline: "線上對戰",
+    playOnline: "網上對戰",
     playPractice: "練習",
     playNearby: "附近一起玩",
     leaderboard: "七日排行",
@@ -72,10 +73,10 @@ export const STRINGS = {
     again: "再玩一次",
     back: "返回",
     you: "你",
-    emptyBoard: "還沒有分數。",
-    onlineNeedWorker: "線上房間需要遊戲伺服器。練習和附近模式仍可玩。",
+    emptyBoard: "未有分數。",
+    onlineNeedWorker: "網上房間需要遊戲伺服器。練習和附近模式仍可玩。",
     nearbyTitle: "附近一起玩",
-    nearbyHint: "這個頁面存好後，沒有網路也能玩。請連同一個 Wi-Fi 或手機熱點。",
+    nearbyHint: "這個頁面存好之後，沒有網絡都可以玩。請連同一個 Wi-Fi 或手機熱點。",
     hostNearby: "開房間",
     joinNearby: "加入房間",
     scanOrPaste: "掃描或貼上代碼",
@@ -83,11 +84,11 @@ export const STRINGS = {
     showAnswer: "顯示回應代碼",
     cacheReady: "已存好，可離線玩。",
     nameNeeded: "請先輸入名字。",
-    cacheNeed: "請先在有網路時打開一次，才能離線使用。",
+    cacheNeed: "請先在有網絡時打開一次，才能離線使用。",
     full: "房間已滿（5人）。",
     connecting: "連線中…",
     flight: "在飛機上：請先載入此頁。附近模式需要 Wi-Fi 或熱點。",
-    winner: "優勝",
+    winner: "第一",
     time: "時間",
     addPlayer: "再加一位",
     waitOthers: "等待朋友…",
@@ -96,7 +97,16 @@ export const STRINGS = {
 };
 
 export function normalizeLang(value) {
-  return value === "zh-Hant" ? "zh-Hant" : "en";
+  return value === "zh-Hant" || value === "zh-HK" ? "zh-Hant" : "en";
+}
+
+export function resolveLang(saved) {
+  if (saved === "en" || saved === "zh-Hant" || saved === "zh-HK") return normalizeLang(saved);
+  return DEFAULT_LANG;
+}
+
+export function documentLang(lang) {
+  return resolveLang(lang) === "zh-Hant" ? "zh-HK" : "en";
 }
 
 export function t(lang, key) {
