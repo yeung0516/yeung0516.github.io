@@ -43,6 +43,24 @@ import {
   scoreMessage,
 } from "./nearby-session.js";
 import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from "./sync.js";
+import {
+  answerTeach,
+  checkRunningCount,
+  choiceSeed,
+  countChoices,
+  countHint,
+  createLesson,
+  currentCard,
+  dealHand,
+  displayedRunningCount,
+  handTotal,
+  hiLoValue,
+  hitHand,
+  levelComplete,
+  nextLevelId,
+  oddsHintReady,
+  standHand,
+} from "./count21.js";
 
 const COLORS = ["#ffb703", "#2fbfa8", "#8b74e8", "#ff7a59", "#4ea8de"];
 const STORE_LANG = "pvp-lang";
@@ -51,6 +69,7 @@ const STORE_BOARD = "pvp-board";
 
 const params = new URLSearchParams(location.search);
 const FAST = params.get("fast") === "1";
+const COUNT_SEED = Number(params.get("seed") || 21);
 const GAME_TIME = FAST ? FAST_GAME_MS : GAME_MS;
 const audio = createAudio();
 
@@ -67,6 +86,7 @@ const state = {
   socket: null,
   room: null,
   readySent: false,
+  lesson: null,
 };
 
 const els = {
@@ -76,6 +96,7 @@ const els = {
   score: document.getElementById("screenScore"),
   board: document.getElementById("screenBoard"),
   nearby: document.getElementById("screenNearby"),
+  count: document.getElementById("screenCount"),
   username: document.getElementById("username"),
   playerCount: document.getElementById("playerCount"),
   waitCanvas: document.getElementById("waitCanvas"),
@@ -107,7 +128,7 @@ function apiBase() {
 
 function show(name) {
   state.mode = name;
-  for (const key of ["home", "wait", "game", "score", "board", "nearby"]) {
+  for (const key of ["home", "wait", "game", "score", "board", "nearby", "count"]) {
     els[key].classList.toggle("hidden", key !== name);
   }
 }
@@ -123,6 +144,7 @@ function applyLang() {
     els.gameTitle.textContent = t(state.lang, state.gameIndex === 0 ? "starPop" : "drumDash");
     els.gameHint.textContent = t(state.lang, state.gameIndex === 0 ? "starHint" : "drumHint");
   }
+  if (state.mode === "count") renderCountLesson();
 }
 
 function requireName() {
@@ -613,6 +635,114 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
 
+function cardHtml(card, hidden = false) {
+  if (!card) return "";
+  if (hidden) return `<div class="play-card">?</div>`;
+  const red = card.suit === "♥" || card.suit === "♦" ? " red" : "";
+  return `<div class="play-card${red}">${card.rank}${card.suit}</div>`;
+}
+
+function renderCountLesson() {
+  const lesson = state.lesson;
+  if (!lesson) return;
+  document.getElementById("countLevel").textContent = String(lesson.levelId);
+  document.getElementById("countDeck").textContent = String(Math.max(0, lesson.deck.length - lesson.seen.length));
+  document.getElementById("countRunning").textContent = displayedRunningCount(lesson);
+  const hint = document.getElementById("countHint");
+  const cards = document.getElementById("countCards");
+  const choices = document.getElementById("countChoices");
+  const hands = document.getElementById("handActions");
+  const nextBtn = document.getElementById("countNextBtn");
+  const feedback = document.getElementById("countFeedback");
+  feedback.textContent = lesson.feedback === "good" ? t(state.lang, "countGood") : lesson.feedback === "retry" ? t(state.lang, "countRetry") : "";
+  nextBtn.classList.toggle("hidden", !levelComplete(lesson));
+  nextBtn.textContent = t(state.lang, nextLevelId(lesson.levelId) ? "nextLevel" : "lessonDone");
+
+  if (lesson.kind === "teach") {
+    hint.textContent = t(state.lang, "teachHint");
+    const card = currentCard(lesson);
+    cards.classList.remove("hand-layout");
+    cards.innerHTML = card ? cardHtml(card) : lesson.seen.map((item) => cardHtml(item)).join("");
+    choices.classList.toggle("hidden", !card);
+    choices.innerHTML = `
+      <button class="btn btn-teal" data-guess="1" type="button">+1</button>
+      <button class="btn btn-gold" data-guess="0" type="button">0</button>
+      <button class="btn btn-coral" data-guess="-1" type="button">-1</button>`;
+    hands.classList.add("hidden");
+  } else if (lesson.kind === "count") {
+    hint.textContent = t(state.lang, "countAsk");
+    const card = currentCard(lesson);
+    cards.innerHTML = `${lesson.seen.map((item) => cardHtml(item)).join("")}${card ? cardHtml(card) : ""}`;
+    const expected = lesson.count + (card ? hiLoValue(card.rank) : 0);
+    const options = countChoices(expected, choiceSeed(lesson, expected));
+    choices.classList.toggle("hidden", !card);
+    choices.innerHTML = options.map((value) => `<button class="btn btn-teal" data-run="${value}" type="button">${value}</button>`).join("");
+    hands.classList.add("hidden");
+    cards.classList.remove("hand-layout");
+  } else {
+    hint.textContent = lesson.handOver ? t(state.lang, "countAsk") : t(state.lang, "handHint");
+    const dealerCards = lesson.dealer.map((card, index) => cardHtml(card, !lesson.handOver && index === 1)).join("");
+    cards.classList.add("hand-layout");
+    cards.innerHTML = `<div class="hand-block dealer-hand"><div class="hand-label">${t(state.lang, "dealer")} ${handTotal(lesson.handOver ? lesson.dealer : lesson.dealer.slice(0, 1))}</div><div class="card-row">${dealerCards}</div></div><div class="hand-block player-hand"><div class="hand-label">${t(state.lang, "you")} ${handTotal(lesson.player)}</div><div class="card-row">${lesson.player.map((card) => cardHtml(card)).join("")}</div></div>`;
+    hands.classList.toggle("hidden", lesson.handOver);
+    if (lesson.handOver && lesson.awaitingCount) {
+      const options = countChoices(lesson.count, choiceSeed(lesson, lesson.count));
+      choices.classList.remove("hidden");
+      choices.innerHTML = options.map((value) => `<button class="btn btn-teal" data-run="${value}" type="button">${value}</button>`).join("");
+    } else {
+      choices.classList.add("hidden");
+    }
+    if (lesson.handOver) {
+      const playerTotal = handTotal(lesson.player);
+      const dealerTotal = handTotal(lesson.dealer);
+      const result = playerTotal > 21 || (dealerTotal <= 21 && dealerTotal > playerTotal) ? "youLose" : playerTotal === dealerTotal ? "push" : "youWin";
+      if (oddsHintReady(lesson)) {
+        const odds = countHint(lesson.count);
+        feedback.textContent = `${t(state.lang, result)} ${t(state.lang, odds === "plus" ? "plusHint" : odds === "minus" ? "minusHint" : "evenHint")}`;
+      } else if (lesson.feedback === "retry") {
+        feedback.textContent = `${t(state.lang, result)} ${t(state.lang, "countRetry")}`;
+      } else {
+        feedback.textContent = t(state.lang, result);
+      }
+    }
+  }
+
+  choices.querySelectorAll("[data-guess]").forEach((button) => {
+    button.onclick = () => {
+      answerTeach(lesson, Number(button.dataset.guess));
+      renderCountLesson();
+    };
+  });
+  choices.querySelectorAll("[data-run]").forEach((button) => {
+    button.onclick = () => {
+      if (lesson.kind === "count") {
+        const card = currentCard(lesson);
+        const expected = lesson.count + (card ? hiLoValue(card.rank) : 0);
+        if (Number(button.dataset.run) === expected && card) {
+          lesson.seen.push(card);
+          lesson.count = expected;
+          lesson.index += 1;
+          lesson.feedback = "good";
+        } else {
+          lesson.feedback = "retry";
+        }
+      } else {
+        checkRunningCount(lesson, Number(button.dataset.run));
+      }
+      renderCountLesson();
+    };
+  });
+}
+
+function startCountLesson(levelId = 1) {
+  if (!requireName()) return;
+  audio.unlock();
+  state.lesson = createLesson(levelId, COUNT_SEED);
+  if (state.lesson.kind === "hand") dealHand(state.lesson);
+  show("count");
+  renderCountLesson();
+}
+
 async function startPractice() {
   if (!requireName()) return;
   audio.unlock();
@@ -885,6 +1015,25 @@ async function registerWorker() {
 
 function bind() {
   document.getElementById("practiceBtn").onclick = startPractice;
+  document.getElementById("learnCountBtn").onclick = () => startCountLesson(1);
+  document.getElementById("countBackBtn").onclick = () => show("home");
+  document.getElementById("hitBtn").onclick = () => {
+    hitHand(state.lesson);
+    if (handTotal(state.lesson.player) > 21) standHand(state.lesson);
+    renderCountLesson();
+  };
+  document.getElementById("standBtn").onclick = () => {
+    standHand(state.lesson);
+    renderCountLesson();
+  };
+  document.getElementById("countNextBtn").onclick = () => {
+    const next = nextLevelId(state.lesson.levelId);
+    if (!next) {
+      show("home");
+      return;
+    }
+    startCountLesson(next);
+  };
   document.getElementById("onlineBtn").onclick = () => startOnline().catch(() => {
     els.homeNote.textContent = t(state.lang, "onlineNeedWorker");
   });
@@ -941,6 +1090,39 @@ window.__pvpTest = {
   canAcceptNearbyGuest,
   tapStar() {},
   tapDrum() {},
+  startCountLesson,
+  countState() {
+    return state.lesson;
+  },
+  answerCount(value) {
+    if (!state.lesson) return;
+    if (state.lesson.kind === "teach") answerTeach(state.lesson, value);
+    else if (state.lesson.kind === "count") {
+      const card = currentCard(state.lesson);
+      const expected = state.lesson.count + (card ? hiLoValue(card.rank) : 0);
+      if (Number(value) === expected && card) {
+        state.lesson.seen.push(card);
+        state.lesson.count = expected;
+        state.lesson.index += 1;
+        state.lesson.feedback = "good";
+      }
+    } else {
+      checkRunningCount(state.lesson, value);
+    }
+    renderCountLesson();
+  },
+  hitCount: () => {
+    hitHand(state.lesson);
+    renderCountLesson();
+  },
+  standCount: () => {
+    standHand(state.lesson);
+    renderCountLesson();
+  },
+  nextCountLevel: () => {
+    const next = nextLevelId(state.lesson.levelId);
+    if (next) startCountLesson(next);
+  },
 };
 
 audio.setMuted(localStorage.getItem(STORE_MUTE) === "1");

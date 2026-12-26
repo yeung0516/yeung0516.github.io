@@ -264,6 +264,124 @@ async function run() {
   });
   await online.waitForSelector("#drumPad:not(.hidden)");
 
+  const lesson = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: "en-US",
+  });
+  await lesson.goto(`${url}&seed=21`, { waitUntil: "networkidle" });
+  await lesson.fill("#username", "Mei");
+  await lesson.click("#learnCountBtn");
+  await lesson.waitForSelector("#screenCount:not(.hidden)");
+  assert.equal(await lesson.textContent("#countLevel"), "1");
+  assert.equal(await lesson.textContent("#countDeck"), "6");
+  const firstShot = join(root, "pvp-tests/count21-level1-mobile.png");
+  await lesson.screenshot({ path: firstShot, fullPage: true });
+
+  for (let i = 0; i < 6; i += 1) {
+    await lesson.evaluate(() => {
+      const card = window.__pvpTest.countState().deck[window.__pvpTest.countState().index];
+      const rank = card.rank;
+      const value = ["2", "3", "4", "5", "6"].includes(rank) ? 1 : ["7", "8", "9"].includes(rank) ? 0 : -1;
+      window.__pvpTest.answerCount(value);
+    });
+  }
+  await lesson.click("#countNextBtn");
+  await lesson.waitForFunction(() => document.getElementById("countLevel").textContent === "2");
+  assert.equal(await lesson.textContent("#countDeck"), "12");
+  assert.equal(await lesson.textContent("#countRunning"), "?");
+
+  const answerSlots = [];
+  for (let i = 0; i < 12; i += 1) {
+    assert.equal(await lesson.textContent("#countRunning"), "?");
+    const slot = await lesson.evaluate(() => {
+      const state = window.__pvpTest.countState();
+      const card = state.deck[state.index];
+      const add = ["2", "3", "4", "5", "6"].includes(card.rank) ? 1 : ["7", "8", "9"].includes(card.rank) ? 0 : -1;
+      const expected = state.count + add;
+      const buttons = [...document.querySelectorAll("#countChoices [data-run]")].map((button) => Number(button.dataset.run));
+      window.__pvpTest.answerCount(expected);
+      return buttons.indexOf(expected);
+    });
+    answerSlots.push(slot);
+  }
+  assert.equal(answerSlots.every((slot) => slot === 1), false);
+  assert.equal(answerSlots.every((slot) => slot >= 0), true);
+  await lesson.click("#countNextBtn");
+  await lesson.waitForFunction(() => document.getElementById("countLevel").textContent === "3");
+  await lesson.click("#standBtn");
+  await lesson.waitForSelector("#countChoices:not(.hidden)");
+  assert.equal(await lesson.textContent("#countRunning"), "?");
+  const oddsLeak = /正數|負數|個數係0|Plus count|Minus count|Count is even/;
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), false);
+  assert.equal(await lesson.locator("#countCards .dealer-hand").count(), 1);
+  assert.equal(await lesson.locator("#countCards .player-hand").count(), 1);
+  const handSlots = await lesson.evaluate(() => {
+    const expected = window.__pvpTest.countState().count;
+    return [...document.querySelectorAll("#countChoices [data-run]")].map((button) => Number(button.dataset.run)).indexOf(expected);
+  });
+  assert.equal(handSlots >= 0, true);
+  const handShot = join(root, "pvp-tests/count21-level3-mobile.png");
+  await lesson.screenshot({ path: handShot, fullPage: true });
+  await lesson.evaluate(() => {
+    window.__pvpTest.answerCount(window.__pvpTest.countState().count + 5);
+  });
+  assert.equal(await lesson.textContent("#countRunning"), "?");
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), false);
+  assert.equal(await lesson.isVisible("#countNextBtn"), false);
+  await lesson.evaluate(() => {
+    window.__pvpTest.answerCount(window.__pvpTest.countState().count);
+  });
+  assert.equal(await lesson.isVisible("#countNextBtn"), true);
+  assert.notEqual(await lesson.textContent("#countRunning"), "?");
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), true);
+
+  await lesson.evaluate(() => window.__pvpTest.startCountLesson(3));
+  await lesson.waitForFunction(() => document.getElementById("countLevel").textContent === "3");
+  for (let i = 0; i < 8; i += 1) {
+    if (await lesson.locator("#countChoices:not(.hidden)").count()) break;
+    await lesson.click("#hitBtn");
+  }
+  await lesson.waitForSelector("#countChoices:not(.hidden)");
+  const bust = await lesson.evaluate(() => {
+    const state = window.__pvpTest.countState();
+    const hole = state.dealer[1];
+    const holeVisible = [...document.querySelectorAll("#countCards .dealer-hand .play-card")].some((card) => card.textContent !== "?");
+    let total = 0;
+    let aces = 0;
+    for (const card of state.player) {
+      if (card.rank === "A") {
+        aces += 1;
+        total += 11;
+      } else {
+        total += ["10", "J", "Q", "K"].includes(card.rank) ? 10 : Number(card.rank);
+      }
+    }
+    while (total > 21 && aces > 0) {
+      total -= 10;
+      aces -= 1;
+    }
+    return {
+      playerTotal: total,
+      holeSeen: state.seen.includes(hole),
+      awaitingCount: state.awaitingCount,
+      nextHidden: document.getElementById("countNextBtn").classList.contains("hidden"),
+      running: document.getElementById("countRunning").textContent,
+      holeVisible,
+      feedback: document.getElementById("countFeedback").textContent,
+    };
+  });
+  assert.equal(bust.playerTotal > 21, true);
+  assert.equal(bust.holeSeen, true);
+  assert.equal(bust.awaitingCount, true);
+  assert.equal(bust.nextHidden, true);
+  assert.equal(bust.running, "?");
+  assert.equal(bust.holeVisible, true);
+  assert.equal(oddsLeak.test(bust.feedback), false);
+  await lesson.evaluate(() => {
+    window.__pvpTest.answerCount(window.__pvpTest.countState().count);
+  });
+  assert.equal(await lesson.isVisible("#countNextBtn"), true);
+
   const nearby = await online.evaluate(async () => {
     const session = await import("/pvp/nearby-session.js");
     const host = session.createHostSession("Mei");
@@ -295,7 +413,7 @@ async function run() {
 
   await browser.close();
   server.close();
-  console.log("acceptance ok", { homeShot, waitingShot, starShot, drumShot });
+  console.log("acceptance ok", { homeShot, waitingShot, starShot, drumShot, firstShot, handShot });
 }
 
 run().catch((error) => {
