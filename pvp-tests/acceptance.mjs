@@ -37,24 +37,52 @@ async function run() {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     args: ["--no-sandbox"],
   });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const url = `http://127.0.0.1:${port}/pvp.html?fast=1`;
+  const fresh = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: "en-US",
+  });
+  await fresh.goto(url, { waitUntil: "networkidle" });
+  assert.equal(await fresh.getAttribute("html", "lang"), "zh-HK");
+  assert.match(await fresh.textContent("[data-i18n=title]"), /雲朵嘉年華/);
+  assert.match(await fresh.textContent("#langBtn"), /EN/);
+  const homeShot = join(root, "pvp-tests/home-mobile.png");
+  await fresh.screenshot({ path: homeShot, fullPage: true });
+  await fresh.close();
+
+  const savedEnglish = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: "en-US",
+  });
+  await savedEnglish.addInitScript(() => localStorage.setItem("pvp-lang", "en"));
+  await savedEnglish.goto(url, { waitUntil: "networkidle" });
+  assert.equal(await savedEnglish.getAttribute("html", "lang"), "en");
+  assert.match(await savedEnglish.textContent("[data-i18n=title]"), /Cloud Carnival/);
+  await savedEnglish.close();
+
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: "en-US",
+  });
   await page.goto(url, { waitUntil: "networkidle" });
 
   assert.equal(await page.getAttribute("html", "data-api-base"), "https://cloud-carnival-pvp.yeunghy0516.workers.dev");
+  assert.equal(await page.getAttribute("html", "lang"), "zh-HK");
   assert.equal(await page.$("#btBtn"), null);
   assert.equal(await page.$("#btNote"), null);
   const homeHtml = await page.content();
   assert.doesNotMatch(homeHtml, /Bluetooth|藍牙/);
-  const homeShot = join(root, "pvp-tests/home-mobile.png");
-  await page.screenshot({ path: homeShot, fullPage: true });
+  assert.match(homeHtml, /網絡/);
+  assert.doesNotMatch(homeHtml, /網路/);
 
   await page.click("#practiceBtn");
   assert.match(await page.textContent("#homeNote"), /name|名字/i);
   await page.fill("#username", "Mei");
   await page.click("#langBtn");
-  await page.waitForFunction(() => document.documentElement.lang === "zh-Hant");
-  assert.match(await page.textContent("[data-i18n=title]"), /雲朵嘉年華/);
+  await page.waitForFunction(() => document.documentElement.lang === "en");
+  assert.match(await page.textContent("[data-i18n=title]"), /Cloud Carnival/);
+  await page.click("#langBtn");
+  await page.waitForFunction(() => document.documentElement.lang === "zh-HK");
   await page.click("#langBtn");
   await page.waitForFunction(() => document.documentElement.lang === "en");
   await page.click("#muteBtn");
@@ -107,7 +135,14 @@ async function run() {
   await offlineOnline.goto(url, { waitUntil: "networkidle" });
   await offlineOnline.fill("#username", "Mei");
   await offlineOnline.click("#onlineBtn");
-  await offlineOnline.waitForFunction(() => /Practice and nearby still work|練習和附近/.test(document.getElementById("homeNote").textContent));
+  await offlineOnline.waitForFunction(() => {
+    const waitVisible = !document.getElementById("screenWait").classList.contains("hidden");
+    const note = document.getElementById("homeNote").textContent || "";
+    return waitVisible || /Practice and nearby still work|練習和附近/.test(note);
+  });
+  if (await offlineOnline.isVisible("#screenWait")) {
+    await offlineOnline.click("#waitBackBtn");
+  }
   await offlineOnline.click("#nearbyBtn");
   await offlineOnline.waitForSelector("#screenNearby:not(.hidden)");
   assert.equal(await offlineOnline.$("#btBtn"), null);

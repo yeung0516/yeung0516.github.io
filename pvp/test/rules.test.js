@@ -13,7 +13,7 @@ import {
   scoreDrumDash,
   scoreStarPop,
 } from "../rules.js";
-import { languagePackComplete, otherLang, t } from "../i18n.js";
+import { DEFAULT_LANG, documentLang, languagePackComplete, otherLang, resolveLang, t } from "../i18n.js";
 import { bluetoothStatus, canAcceptNearbyGuest, nearbySeatCount, nearbySlotsLeft, packSignal, unpackSignal } from "../nearby.js";
 import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from "../sync.js";
 import {
@@ -65,6 +65,15 @@ test("language packs cover English and Traditional Chinese", () => {
   assert.equal(t("zh-Hant", "starHint").includes("星星"), true);
   assert.equal(t("en", "bluetooth"), "bluetooth");
   assert.equal(t("zh-Hant", "bluetooth"), "bluetooth");
+  assert.equal(DEFAULT_LANG, "zh-Hant");
+  assert.equal(resolveLang(null), "zh-Hant");
+  assert.equal(resolveLang(""), "zh-Hant");
+  assert.equal(resolveLang("en"), "en");
+  assert.equal(resolveLang("zh-Hant"), "zh-Hant");
+  assert.equal(documentLang("zh-Hant"), "zh-HK");
+  assert.equal(t("zh-Hant", "nearbyHint").includes("網絡"), true);
+  assert.equal(t("zh-Hant", "nearbyHint").includes("網路"), false);
+  assert.equal(t("zh-Hant", "playOnline").includes("網上"), true);
 });
 
 test("leaderboard keeps only the rolling 7-day window", () => {

@@ -1,5 +1,5 @@
 import { createAudio } from "./audio.js";
-import { languagePackComplete, normalizeLang, otherLang, t } from "./i18n.js";
+import { documentLang, languagePackComplete, otherLang, resolveLang, t } from "./i18n.js";
 import {
   canAcceptNearbyGuest,
   canUseNearbyWebrtc,
@@ -55,7 +55,7 @@ const GAME_TIME = FAST ? FAST_GAME_MS : GAME_MS;
 const audio = createAudio();
 
 const state = {
-  lang: normalizeLang(localStorage.getItem(STORE_LANG) || ((navigator.language || "").startsWith("zh") ? "zh-Hant" : "en")),
+  lang: resolveLang(localStorage.getItem(STORE_LANG)),
   username: "",
   mode: "home",
   players: [],
@@ -113,7 +113,7 @@ function show(name) {
 }
 
 function applyLang() {
-  document.documentElement.lang = state.lang === "zh-Hant" ? "zh-Hant" : "en";
+  document.documentElement.lang = documentLang(state.lang);
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = t(state.lang, node.dataset.i18n);
   });
