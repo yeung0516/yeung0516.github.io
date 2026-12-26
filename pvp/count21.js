@@ -89,6 +89,32 @@ export function countHint(count) {
   return "even";
 }
 
+export function askingForRunningCount(lesson) {
+  if (!lesson) return false;
+  if (lesson.kind === "count") return lesson.index < lesson.deck.length;
+  if (lesson.kind === "hand") return Boolean(lesson.handOver && lesson.awaitingCount);
+  return false;
+}
+
+export function displayedRunningCount(lesson) {
+  if (askingForRunningCount(lesson)) return "?";
+  return String(lesson.count);
+}
+
+export function countChoices(expected, seed = 21) {
+  const values = [expected - 1, expected, expected + 1];
+  const rng = mulberry32((Number(seed) || 21) + 17);
+  for (let i = values.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+export function choiceSeed(lesson, expected) {
+  return (lesson.levelId * 1009) + (lesson.index * 97) + ((Number(expected) + 40) * 13);
+}
+
 export function createLesson(levelId = 1, seed = 21) {
   const level = levelById(levelId);
   const deck = buildDeck(level.id, seed);
@@ -145,6 +171,23 @@ export function dealHand(lesson) {
   return lesson;
 }
 
+function playerBusted(lesson) {
+  return handTotal(lesson.player) > 21;
+}
+
+function revealDealerHole(lesson) {
+  const hole = lesson.dealer[1];
+  if (!hole || lesson.seen.includes(hole)) return;
+  lesson.seen.push(hole);
+  lesson.count += hiLoValue(hole.rank);
+}
+
+function finishBust(lesson) {
+  revealDealerHole(lesson);
+  lesson.handOver = true;
+  lesson.awaitingCount = true;
+}
+
 export function hitHand(lesson) {
   if (lesson.handOver || lesson.kind !== "hand") return lesson;
   const card = lesson.deck[lesson.index];
@@ -153,14 +196,20 @@ export function hitHand(lesson) {
   lesson.seen.push(card);
   lesson.count += hiLoValue(card.rank);
   lesson.index += 1;
-  if (handTotal(lesson.player) > 21) lesson.handOver = true;
+  if (playerBusted(lesson)) finishBust(lesson);
   return lesson;
 }
 
 export function standHand(lesson) {
-  if (lesson.handOver || lesson.kind !== "hand") return lesson;
-  lesson.seen.push(lesson.dealer[1]);
-  lesson.count += hiLoValue(lesson.dealer[1].rank);
+  if (lesson.kind !== "hand") return lesson;
+  if (playerBusted(lesson)) {
+    const answered = lesson.handOver && !lesson.awaitingCount && lesson.feedback === "good";
+    if (!answered) finishBust(lesson);
+    else revealDealerHole(lesson);
+    return lesson;
+  }
+  if (lesson.handOver) return lesson;
+  revealDealerHole(lesson);
   while (handTotal(lesson.dealer) < 17) {
     const card = lesson.deck[lesson.index];
     if (!card) break;

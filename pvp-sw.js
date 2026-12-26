@@ -1,4 +1,4 @@
-const CACHE = "cloud-carnival-pvp-v6";
+const CACHE = "cloud-carnival-pvp-v7";
 const ASSETS = [
   "./pvp.html",
   "./pvp/styles.css",

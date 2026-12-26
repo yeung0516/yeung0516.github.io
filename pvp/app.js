@@ -46,10 +46,13 @@ import { nextGameAction, rosterFromRoom, scoreRows, shouldShowWaitingRoom } from
 import {
   answerTeach,
   checkRunningCount,
+  choiceSeed,
+  countChoices,
   countHint,
   createLesson,
   currentCard,
   dealHand,
+  displayedRunningCount,
   handTotal,
   hiLoValue,
   hitHand,
@@ -643,7 +646,7 @@ function renderCountLesson() {
   if (!lesson) return;
   document.getElementById("countLevel").textContent = String(lesson.levelId);
   document.getElementById("countDeck").textContent = String(Math.max(0, lesson.deck.length - lesson.seen.length));
-  document.getElementById("countRunning").textContent = String(lesson.kind === "teach" || lesson.kind === "count" ? lesson.count : lesson.count);
+  document.getElementById("countRunning").textContent = displayedRunningCount(lesson);
   const hint = document.getElementById("countHint");
   const cards = document.getElementById("countCards");
   const choices = document.getElementById("countChoices");
@@ -657,6 +660,7 @@ function renderCountLesson() {
   if (lesson.kind === "teach") {
     hint.textContent = t(state.lang, "teachHint");
     const card = currentCard(lesson);
+    cards.classList.remove("hand-layout");
     cards.innerHTML = card ? cardHtml(card) : lesson.seen.map((item) => cardHtml(item)).join("");
     choices.classList.toggle("hidden", !card);
     choices.innerHTML = `
@@ -669,17 +673,19 @@ function renderCountLesson() {
     const card = currentCard(lesson);
     cards.innerHTML = `${lesson.seen.map((item) => cardHtml(item)).join("")}${card ? cardHtml(card) : ""}`;
     const expected = lesson.count + (card ? hiLoValue(card.rank) : 0);
-    const options = [expected - 1, expected, expected + 1];
+    const options = countChoices(expected, choiceSeed(lesson, expected));
     choices.classList.toggle("hidden", !card);
     choices.innerHTML = options.map((value) => `<button class="btn btn-teal" data-run="${value}" type="button">${value}</button>`).join("");
     hands.classList.add("hidden");
+    cards.classList.remove("hand-layout");
   } else {
     hint.textContent = lesson.handOver ? t(state.lang, "countAsk") : t(state.lang, "handHint");
     const dealerCards = lesson.dealer.map((card, index) => cardHtml(card, !lesson.handOver && index === 1)).join("");
-    cards.innerHTML = `<div>${t(state.lang, "dealer")} ${handTotal(lesson.handOver ? lesson.dealer : lesson.dealer.slice(0, 1))}</div>${dealerCards}<div>${t(state.lang, "you")} ${handTotal(lesson.player)}</div>${lesson.player.map((card) => cardHtml(card)).join("")}`;
+    cards.classList.add("hand-layout");
+    cards.innerHTML = `<div class="hand-block dealer-hand"><div class="hand-label">${t(state.lang, "dealer")} ${handTotal(lesson.handOver ? lesson.dealer : lesson.dealer.slice(0, 1))}</div><div class="card-row">${dealerCards}</div></div><div class="hand-block player-hand"><div class="hand-label">${t(state.lang, "you")} ${handTotal(lesson.player)}</div><div class="card-row">${lesson.player.map((card) => cardHtml(card)).join("")}</div></div>`;
     hands.classList.toggle("hidden", lesson.handOver);
     if (lesson.handOver && lesson.awaitingCount) {
-      const options = [lesson.count - 1, lesson.count, lesson.count + 1];
+      const options = countChoices(lesson.count, choiceSeed(lesson, lesson.count));
       choices.classList.remove("hidden");
       choices.innerHTML = options.map((value) => `<button class="btn btn-teal" data-run="${value}" type="button">${value}</button>`).join("");
     } else {
