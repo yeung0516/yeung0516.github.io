@@ -58,6 +58,7 @@ import {
   hitHand,
   levelComplete,
   nextLevelId,
+  oddsHintReady,
   standHand,
 } from "./count21.js";
 
@@ -695,8 +696,14 @@ function renderCountLesson() {
       const playerTotal = handTotal(lesson.player);
       const dealerTotal = handTotal(lesson.dealer);
       const result = playerTotal > 21 || (dealerTotal <= 21 && dealerTotal > playerTotal) ? "youLose" : playerTotal === dealerTotal ? "push" : "youWin";
-      const odds = countHint(lesson.count);
-      feedback.textContent = `${t(state.lang, result)} ${t(state.lang, odds === "plus" ? "plusHint" : odds === "minus" ? "minusHint" : "evenHint")}`;
+      if (oddsHintReady(lesson)) {
+        const odds = countHint(lesson.count);
+        feedback.textContent = `${t(state.lang, result)} ${t(state.lang, odds === "plus" ? "plusHint" : odds === "minus" ? "minusHint" : "evenHint")}`;
+      } else if (lesson.feedback === "retry") {
+        feedback.textContent = `${t(state.lang, result)} ${t(state.lang, "countRetry")}`;
+      } else {
+        feedback.textContent = t(state.lang, result);
+      }
     }
   }
 

@@ -17,6 +17,7 @@ import {
   levelById,
   levelComplete,
   nextLevelId,
+  oddsHintReady,
   runningCount,
   standHand,
 } from "../count21.js";
@@ -138,6 +139,24 @@ test("a bust still reveals the hole card and asks for the count", () => {
   const checked = checkRunningCount(lesson, lesson.count);
   assert.equal(checked.ok, true);
   assert.equal(levelComplete(lesson), true);
+});
+
+test("the odds hint stays hidden until the running count is answered correctly", () => {
+  const lesson = createLesson(3, 21);
+  dealHand(lesson);
+  standHand(lesson);
+  assert.equal(lesson.awaitingCount, true);
+  assert.equal(oddsHintReady(lesson), false);
+
+  const wrong = checkRunningCount(lesson, lesson.count + 4);
+  assert.equal(wrong.ok, false);
+  assert.equal(lesson.awaitingCount, true);
+  assert.equal(oddsHintReady(lesson), false);
+
+  const right = checkRunningCount(lesson, lesson.count);
+  assert.equal(right.ok, true);
+  assert.equal(lesson.awaitingCount, false);
+  assert.equal(oddsHintReady(lesson), true);
 });
 
 test("language default stays Hong Kong Traditional Chinese", () => {

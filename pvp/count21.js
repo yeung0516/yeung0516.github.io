@@ -101,6 +101,10 @@ export function displayedRunningCount(lesson) {
   return String(lesson.count);
 }
 
+export function oddsHintReady(lesson) {
+  return Boolean(lesson && lesson.kind === "hand" && lesson.handOver && !lesson.awaitingCount);
+}
+
 export function countChoices(expected, seed = 21) {
   const values = [expected - 1, expected, expected + 1];
   const rng = mulberry32((Number(seed) || 21) + 17);

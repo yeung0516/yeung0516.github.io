@@ -311,6 +311,8 @@ async function run() {
   await lesson.click("#standBtn");
   await lesson.waitForSelector("#countChoices:not(.hidden)");
   assert.equal(await lesson.textContent("#countRunning"), "?");
+  const oddsLeak = /正數|負數|個數係0|Plus count|Minus count|Count is even/;
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), false);
   assert.equal(await lesson.locator("#countCards .dealer-hand").count(), 1);
   assert.equal(await lesson.locator("#countCards .player-hand").count(), 1);
   const handSlots = await lesson.evaluate(() => {
@@ -321,10 +323,17 @@ async function run() {
   const handShot = join(root, "pvp-tests/count21-level3-mobile.png");
   await lesson.screenshot({ path: handShot, fullPage: true });
   await lesson.evaluate(() => {
+    window.__pvpTest.answerCount(window.__pvpTest.countState().count + 5);
+  });
+  assert.equal(await lesson.textContent("#countRunning"), "?");
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), false);
+  assert.equal(await lesson.isVisible("#countNextBtn"), false);
+  await lesson.evaluate(() => {
     window.__pvpTest.answerCount(window.__pvpTest.countState().count);
   });
   assert.equal(await lesson.isVisible("#countNextBtn"), true);
   assert.notEqual(await lesson.textContent("#countRunning"), "?");
+  assert.equal(oddsLeak.test(await lesson.textContent("#countFeedback")), true);
 
   await lesson.evaluate(() => window.__pvpTest.startCountLesson(3));
   await lesson.waitForFunction(() => document.getElementById("countLevel").textContent === "3");
@@ -358,6 +367,7 @@ async function run() {
       nextHidden: document.getElementById("countNextBtn").classList.contains("hidden"),
       running: document.getElementById("countRunning").textContent,
       holeVisible,
+      feedback: document.getElementById("countFeedback").textContent,
     };
   });
   assert.equal(bust.playerTotal > 21, true);
@@ -366,6 +376,7 @@ async function run() {
   assert.equal(bust.nextHidden, true);
   assert.equal(bust.running, "?");
   assert.equal(bust.holeVisible, true);
+  assert.equal(oddsLeak.test(bust.feedback), false);
   await lesson.evaluate(() => {
     window.__pvpTest.answerCount(window.__pvpTest.countState().count);
   });
