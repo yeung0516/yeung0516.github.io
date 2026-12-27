@@ -139,25 +139,41 @@ async function playViewport(browser, baseUrl, viewport, label) {
     assert.match(holeBefore.transition, /opacity/);
     const standLegal = await page.evaluate(() => window.__BLACKJACK__.table.legalActions());
     legal.splice(0, legal.length, ...standLegal);
+    const holeRevealWatch = page.evaluate(async () => {
+      const start = performance.now();
+      let node = null;
+      while (performance.now() - start < 15000) {
+        node = document.querySelector("#dealerCards .card[data-reveal='fade']");
+        if (node) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      if (!node) return { reveal: null, animation: "", samples: [], min: 1, last: 1 };
+      const samples = [];
+      const fadeStart = performance.now();
+      while (performance.now() - fadeStart < 500) {
+        samples.push(Number(getComputedStyle(node).opacity));
+        if (samples.length > 3 && samples.at(-1) === 1 && Math.min(...samples) < 0.9) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return {
+        reveal: node.dataset.reveal,
+        animation: getComputedStyle(node).animationName,
+        samples,
+        min: Math.min(...samples),
+        last: samples.at(-1),
+      };
+    });
     await page.click("#standBtn");
-    await page.waitForSelector("#dealerCards .card[data-reveal='fade']", { timeout: 15000 });
-    const holeRevealStart = await page.$eval("#dealerCards .card[data-reveal='fade']", (node) => ({
-      reveal: node.dataset.reveal,
-      transition: getComputedStyle(node).transitionProperty,
-      className: node.className,
-    }));
-    assert.equal(holeRevealStart.reveal, "fade");
-    assert.match(holeRevealStart.transition, /opacity/);
-    await page.waitForSelector("#dealerCards .card.hole.is-revealed", { timeout: 15000 });
-    const holeReveal = await page.$eval("#dealerCards .card.hole.is-revealed", (node) => ({
-      className: node.className,
-      opacity: getComputedStyle(node).opacity,
-    }));
-    assert.match(holeReveal.className, /is-revealed/);
+    const holeRevealSamples = await holeRevealWatch;
+    assert.equal(holeRevealSamples.reveal, "fade");
+    assert.match(holeRevealSamples.animation, /hole-reveal-fade/);
+    assert.ok(holeRevealSamples.min < 0.9, `hole reveal opacity never dropped below 0.9: ${holeRevealSamples.samples.join(",")}`);
     await page.waitForFunction(() => {
       const node = document.querySelector("#dealerCards .card.hole.is-revealed");
       return node && getComputedStyle(node).opacity === "1";
     });
+    const finalOpacity = await page.$eval("#dealerCards .card.hole.is-revealed", (node) => getComputedStyle(node).opacity);
+    assert.equal(finalOpacity, "1");
   } else {
     await page.click("#standBtn").catch(() => {});
   }

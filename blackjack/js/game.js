@@ -179,10 +179,9 @@ function paintCards(container, cards, { hideHole = false, revealHole = false, po
       node.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${card.suit}</span>`;
       node.dataset.testid = "playing-card";
       node.dataset.reveal = "fade";
-      requestAnimationFrame(() => {
-        node.classList.add("is-revealed", card.color, "is-in");
-        node.classList.remove("is-revealing");
-      });
+      void node.offsetWidth;
+      node.classList.add("is-revealed", card.color, "is-in");
+      node.classList.remove("is-revealing");
     }
     if (!node.classList.contains("is-in") && !node.classList.contains("is-revealing")) {
       requestAnimationFrame(() => node.classList.add("is-in"));

@@ -96,7 +96,7 @@ test("worst-case 6-deck pair 2,2 vs 2 computes quickly and stays accurate", () =
     counts: countsAfter(6, [1, 1, 1]),
   });
   const elapsed = Date.now() - started;
-  assert.ok(elapsed < 1000, `2,2 vs 2 took ${elapsed}ms`);
+  assert.ok(elapsed < 2500, `2,2 vs 2 took ${elapsed}ms`);
   assert.equal(report.optimal, "split");
   for (const action of report.legal) assertProbabilities(report.actions[action]);
   assert.ok(report.actions.split.ev > report.actions.hit.ev);

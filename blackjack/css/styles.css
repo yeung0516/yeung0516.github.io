@@ -226,10 +226,26 @@ h1 {
   transform: translateY(-10px) scale(0.96);
 }
 
+@keyframes hole-reveal-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .card.hole.is-revealed {
   background: var(--card);
   color: var(--card-ink);
   border-color: transparent;
+  animation: hole-reveal-fade var(--fade) ease forwards;
+}
+
+body.fast .card.hole.is-revealed {
+  animation-duration: 180ms;
 }
 
 .card.hole.is-revealed .rank {
@@ -388,4 +404,5 @@ tr.is-chosen.is-optimal { background: rgba(228, 195, 106, 0.18); }
     transform: none;
   }
   .card { opacity: 1; }
+  .card.hole.is-revealed { animation: none; }
 }
