@@ -116,6 +116,9 @@ Public Instagram stats dashboard for Cloud-Robe Chronicles (@bestdeal_hk_1121): 
 ### ☁️ [Cloud Carnival](pvp.html)
 Phase 1 real-time mini-game party for phones, tablets, and desktop. Players pick a session name, wait in a cartoon room, and play two original games: Star Pop and Drum Dash. English and Traditional Chinese can be switched at any time. Practice and nearby QR or pasted-code play work from the static page. Online rooms and the rolling 7-day leaderboard use the Cloudflare Worker in [`pvp-worker/`](pvp-worker/README.md). The page points at `https://cloud-carnival-pvp.yeunghy0516.workers.dev`. That Worker is not deployed until review.
 
+### 🂡 [Blackjack Probability Lab](blackjack.html)
+Single-player educational 21-point casino game against a bot dealer. Uses virtual chips only. After each player action, the page reveals win / push / lose / bust probabilities and expected value for every legal choice, then marks the highest-EV action. Default language is Hong Kong Traditional Chinese, with an English toggle. Add `?seed=` to replay the same shoe. Static HTML/CSS/ES modules live in [`blackjack/`](blackjack/).
+
 ### 🚗 [Plate Lottery Simulator](plate.html)
 Simulator for mainland China small-passenger-vehicle licence-plate (小客車指標) draws. Tap to start a 5-second roll, which randomly generates five plate numbers (prefixes include 京, 沪, 粤, and 津, followed by one letter and digits) to pick from and confirm. A simulation only; it is not connected to any official lottery.
 
@@ -130,7 +133,7 @@ Private residential investment memo for One Victoria Cove (首岸, Phase 2, Hung
 
 ## Repository structure
 
-- Root `.html` pages: the pages listed above. `index.html` is the shuttle-bus dashboard; the other root pages are standalone single-page apps.
+- Root `.html` pages: the pages listed above. `index.html` is the shuttle-bus dashboard; the other root pages are standalone single-page apps. [`blackjack.html`](blackjack.html) and [`blackjack/`](blackjack/) are the single-player 21-point probability lab.
 - [`data/`](data/) — generated JSON snapshots read by the maps and the stock dashboard: `hk_bus_routes.json` and `hk_traffic_speeds.json` (HKMap), `airport_bus_routes.json` and `airport_traffic_speeds.json` (AirportMap), and `stocks.json` (SeekingAlpha). `shuttle_bus_schedule.json` at the root is the shuttle timetable read by `index.html`.
 - [`scripts/`](scripts/) — the Python fetchers that refresh `data/`: `fetch_hk_map_data.py`, `fetch_airport_bus_data.py`, and `fetch_stock_data.py`.
 - [`worker/`](worker/) — Cloudflare Worker proxy for the DeepL translator (`Translate.html`); see the deployment section below.
