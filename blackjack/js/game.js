@@ -1,4 +1,4 @@
-import { evaluateCards, parseSeed } from "./engine.js";
+import { describeHandTotal, evaluateCards, parseSeed } from "./engine.js";
 import { BlackjackTable } from "./play.js";
 import { BlackjackAnalyzer, evCost, formatEv, formatPct } from "./ev.js";
 import { LANG_KEY, actionLabel, resolveLang, t } from "./i18n.js";
@@ -151,11 +151,15 @@ function cardNode(card, { hidden = false, reveal = false } = {}) {
   return node;
 }
 
-function paintCards(container, cards, { hideHole = false, revealHole = false } = {}) {
-  const existing = new Map([...container.querySelectorAll(".card")].map((node) => [node.dataset.cardId, node]));
+function collectCardNodes(root) {
+  return new Map([...root.querySelectorAll(".card")].map((node) => [node.dataset.cardId, node]));
+}
+
+function paintCards(container, cards, { hideHole = false, revealHole = false, pool = null } = {}) {
+  const existing = pool || collectCardNodes(container);
   const nextIds = new Set(cards.map((card) => String(card.id)));
-  for (const [id, node] of existing) {
-    if (!nextIds.has(id)) node.remove();
+  for (const node of [...container.querySelectorAll(".card")]) {
+    if (!nextIds.has(node.dataset.cardId)) node.remove();
   }
   cards.forEach((card, index) => {
     const isHole = hideHole && index === 1;
@@ -163,27 +167,37 @@ function paintCards(container, cards, { hideHole = false, revealHole = false } =
     const shouldReveal = revealHole && index === 1;
     if (!node) {
       node = cardNode(card, { hidden: isHole, reveal: shouldReveal });
+      existing.set(String(card.id), node);
       container.appendChild(node);
       requestAnimationFrame(() => node.classList.add("is-in"));
-    } else if (shouldReveal && node.classList.contains("hole") && !node.classList.contains("is-revealed")) {
-      node.classList.add("is-revealed", card.color);
+      return;
+    }
+    if (node.parentElement !== container) container.appendChild(node);
+    if (shouldReveal && node.classList.contains("hole") && !node.classList.contains("is-revealed") && !node.classList.contains("is-revealing")) {
+      node.classList.remove("is-in");
+      node.classList.add("is-revealing");
       node.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${card.suit}</span>`;
       node.dataset.testid = "playing-card";
+      node.dataset.reveal = "fade";
+      requestAnimationFrame(() => {
+        node.classList.add("is-revealed", card.color, "is-in");
+        node.classList.remove("is-revealing");
+      });
     }
-    if (!node.classList.contains("is-in")) {
+    if (!node.classList.contains("is-in") && !node.classList.contains("is-revealing")) {
       requestAnimationFrame(() => node.classList.add("is-in"));
     }
   });
 }
 
-function totalText(cards, { hideHole = false } = {}) {
+function totalText(cards, { hideHole = false, fromSplit = false } = {}) {
   if (!cards.length) return "";
   if (hideHole) {
     const up = evaluateCards([cards[0]]);
     return `${t(lang, "total")} ${up.total} + ?`;
   }
-  const info = evaluateCards(cards);
-  if (info.blackjack) return t(lang, "blackjack");
+  const info = describeHandTotal(cards, { fromSplit });
+  if (info.naturalBlackjack) return t(lang, "blackjack");
   if (info.busted) return `${t(lang, "bust")} ${info.total}`;
   return `${info.soft ? t(lang, "soft") : t(lang, "hard")} ${info.total}`;
 }
@@ -211,7 +225,7 @@ function showAnalysis(entry) {
       action === report.optimal ? `<span class="tag">${t(lang, "optimal")}</span>` : "",
     ].join("");
     return `<tr class="${classes}" data-action="${action}">
-      <td>${actionLabel(lang, action)}${tags}</td>
+      <td><div class="action-cell"><span class="action-name">${actionLabel(lang, action)}</span>${tags ? `<span class="tag-row">${tags}</span>` : ""}</div></td>
       <td>${formatPct(row.win)}</td>
       <td>${formatPct(row.push)}</td>
       <td>${formatPct(row.lose)}</td>
@@ -289,29 +303,50 @@ function renderSession() {
   `;
 }
 
+function clearTableCards() {
+  els.dealerCards.innerHTML = "";
+  els.playerHands.innerHTML = "";
+}
+
 function renderHands() {
   const snap = table.snapshot();
+  if (!snap.playerHands.length && !snap.dealerCards.length) {
+    clearTableCards();
+    els.dealerTotal.textContent = "";
+    els.playerTotal.textContent = "";
+    return;
+  }
+
   paintCards(els.dealerCards, snap.dealerCards, {
     hideHole: snap.holeHidden,
     revealHole: !snap.holeHidden,
   });
   els.dealerTotal.textContent = totalText(snap.dealerCards, { hideHole: snap.holeHidden });
 
-  els.playerHands.innerHTML = "";
+  const pool = collectCardNodes(els.playerHands);
   snap.playerHands.forEach((hand, index) => {
-    const block = document.createElement("div");
+    let block = els.playerHands.children[index];
+    if (!block) {
+      block = document.createElement("div");
+      block.className = "hand-block";
+      block.dataset.handIndex = String(index);
+      const label = document.createElement("div");
+      label.className = "seat-label";
+      const cards = document.createElement("div");
+      cards.className = "cards";
+      block.append(label, cards);
+      els.playerHands.appendChild(block);
+    }
     block.className = `hand-block${index === snap.activeHand && snap.phase === "player" ? " is-active" : ""}`;
-    const label = document.createElement("div");
-    label.className = "seat-label";
-    label.innerHTML = `<span>${t(lang, "handN", { n: index + 1 })}</span><span>${totalText(hand.cards)}</span>`;
-    const cards = document.createElement("div");
-    cards.className = "cards";
-    block.append(label, cards);
-    els.playerHands.appendChild(block);
-    paintCards(cards, hand.cards);
+    const label = block.querySelector(".seat-label");
+    label.innerHTML = `<span>${t(lang, "handN", { n: index + 1 })}</span><span>${totalText(hand.cards, { fromSplit: hand.fromSplit })}</span>`;
+    paintCards(block.querySelector(".cards"), hand.cards, { pool });
   });
-  const active = snap.playerHands[Math.min(snap.activeHand, snap.playerHands.length - 1)];
-  els.playerTotal.textContent = active ? totalText(active.cards) : "";
+  while (els.playerHands.children.length > snap.playerHands.length) {
+    els.playerHands.lastElementChild.remove();
+  }
+  const active = snap.playerHands[Math.min(snap.activeHand, Math.max(snap.playerHands.length - 1, 0))];
+  els.playerTotal.textContent = active ? totalText(active.cards, { fromSplit: active.fromSplit }) : "";
 }
 
 function renderControls() {
@@ -357,6 +392,7 @@ async function onDeal() {
   hideAnalysisPanel();
   els.outcomeBanner.hidden = true;
   els.roundReview.hidden = true;
+  clearTableCards();
   table.deal();
   render();
   await sleep(fadeMs);
@@ -385,6 +421,7 @@ async function onNext() {
   if (busy) return;
   table.nextRound();
   hideAnalysisPanel();
+  clearTableCards();
   render();
 }
 

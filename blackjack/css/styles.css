@@ -221,9 +221,21 @@ h1 {
   margin: auto;
 }
 
+.card.hole.is-revealing {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.96);
+}
+
 .card.hole.is-revealed {
   background: var(--card);
   color: var(--card-ink);
+  border-color: transparent;
+}
+
+.card.hole.is-revealed .rank {
+  color: inherit;
+  align-self: auto;
+  margin: 0;
 }
 
 .card.hole.is-revealed.red { color: var(--red); }
@@ -304,13 +316,36 @@ tr.is-chosen { background: rgba(158, 203, 255, 0.16); }
 tr.is-optimal { outline: 1px solid var(--gold); }
 tr.is-chosen.is-optimal { background: rgba(228, 195, 106, 0.18); }
 
+.action-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.action-name,
+.tag {
+  white-space: nowrap;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .tag {
   display: inline-block;
-  margin-left: 6px;
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 0.75rem;
   background: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 759px) {
+  table { font-size: 0.82rem; }
+  th, td { padding: 7px 4px; }
+  td:first-child { min-width: 5.6rem; }
 }
 
 .outcome-banner {

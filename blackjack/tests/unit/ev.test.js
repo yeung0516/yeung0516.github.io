@@ -88,6 +88,20 @@ test("bust probability for hard 12 equals the chance of drawing a ten", () => {
   assert.equal(report.actions.stand.bust, 0);
 });
 
+test("worst-case 6-deck pair 2,2 vs 2 computes quickly and stays accurate", () => {
+  const started = Date.now();
+  const report = analyzer.analyzeDecision({
+    ranks: [1, 1],
+    upRank: 1,
+    counts: countsAfter(6, [1, 1, 1]),
+  });
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed < 1000, `2,2 vs 2 took ${elapsed}ms`);
+  assert.equal(report.optimal, "split");
+  for (const action of report.legal) assertProbabilities(report.actions[action]);
+  assert.ok(report.actions.split.ev > report.actions.hit.ev);
+});
+
 test("finite-shoe composition changes hit EV for the same hard total", () => {
   const richTens = countsAfter(6, [8, 2, 3]);
   const poorTens = richTens.slice();

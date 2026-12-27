@@ -74,7 +74,11 @@ async function playViewport(browser, baseUrl, viewport, label) {
     if (msg.type() === "error") errors.push(msg.text());
   });
 
-  const decisionSeed = findSeed((table) => table.phase === "player" && table.legalActions().includes("stand"));
+  const decisionSeed = findSeed((table) => {
+    if (table.phase !== "player" || !table.legalActions().includes("hit")) return false;
+    table.act("hit");
+    return table.phase === "player";
+  });
   await page.goto(`${baseUrl}/blackjack.html?seed=${decisionSeed}&fast=1`, { waitUntil: "networkidle" });
   assert.equal(await page.getAttribute("html", "lang"), "zh-HK");
   assert.match(await page.textContent("h1"), /二十一點機率教室/);
@@ -97,19 +101,85 @@ async function playViewport(browser, baseUrl, viewport, label) {
 
   const legal = await page.evaluate(() => window.__BLACKJACK__.table.legalActions());
   assert.ok(legal.length >= 2);
-  await page.click("#standBtn");
+
+  const beforeHitIds = await page.$$eval("#playerHands .card", (nodes) => nodes.map((node) => node.dataset.cardId));
+  await page.evaluate(() => {
+    document.querySelectorAll("#playerHands .card").forEach((node) => {
+      node.dataset.stable = "1";
+    });
+  });
+  const canContinueHit = await page.evaluate(() => {
+    const table = window.__BLACKJACK__.table;
+    if (!table.legalActions().includes("hit")) return false;
+    return true;
+  });
+  if (canContinueHit) {
+    await page.click("#hitBtn");
+    await page.waitForSelector("#analysisPanel[data-visible='true']", { timeout: 15000 });
+    const fadeState = await page.evaluate((ids) => {
+      const kept = ids.map((id) => document.querySelector(`#playerHands .card[data-card-id="${id}"]`));
+      return {
+        preserved: kept.every((node) => node && node.dataset.stable === "1" && node.classList.contains("is-in")),
+        opacities: kept.map((node) => (node ? getComputedStyle(node).opacity : "missing")),
+        phase: window.__BLACKJACK__.table.phase,
+      };
+    }, beforeHitIds);
+    assert.equal(fadeState.preserved, true, "existing player cards must not be recreated on hit");
+    assert.deepEqual(fadeState.opacities, beforeHitIds.map(() => "1"));
+    if (fadeState.phase === "player") {
+      await shot(page, `blackjack-${label}-after-hit-continuing.png`);
+    }
+  }
+
+  if (await page.$("#standBtn:not([disabled])")) {
+    const holeBefore = await page.$eval("#dealerCards .card.hole", (node) => ({
+      opacity: getComputedStyle(node).opacity,
+      transition: getComputedStyle(node).transitionProperty,
+    }));
+    assert.match(holeBefore.transition, /opacity/);
+    const standLegal = await page.evaluate(() => window.__BLACKJACK__.table.legalActions());
+    legal.splice(0, legal.length, ...standLegal);
+    await page.click("#standBtn");
+    await page.waitForSelector("#dealerCards .card[data-reveal='fade']", { timeout: 15000 });
+    const holeRevealStart = await page.$eval("#dealerCards .card[data-reveal='fade']", (node) => ({
+      reveal: node.dataset.reveal,
+      transition: getComputedStyle(node).transitionProperty,
+      className: node.className,
+    }));
+    assert.equal(holeRevealStart.reveal, "fade");
+    assert.match(holeRevealStart.transition, /opacity/);
+    await page.waitForSelector("#dealerCards .card.hole.is-revealed", { timeout: 15000 });
+    const holeReveal = await page.$eval("#dealerCards .card.hole.is-revealed", (node) => ({
+      className: node.className,
+      opacity: getComputedStyle(node).opacity,
+    }));
+    assert.match(holeReveal.className, /is-revealed/);
+    await page.waitForFunction(() => {
+      const node = document.querySelector("#dealerCards .card.hole.is-revealed");
+      return node && getComputedStyle(node).opacity === "1";
+    });
+  } else {
+    await page.click("#standBtn").catch(() => {});
+  }
+
   await page.waitForSelector("#analysisPanel[data-visible='true']", { timeout: 15000 });
   await page.waitForFunction(() => [...document.querySelectorAll(".card")].every((node) => getComputedStyle(node).opacity === "1"));
   const panelState = await page.evaluate(() => {
     const panel = document.getElementById("analysisPanel");
     const style = getComputedStyle(panel);
     const rows = [...document.querySelectorAll("#analysisBody tr")].map((row) => row.dataset.action);
+    const tags = [...document.querySelectorAll("#analysisPanel .tag")].map((tag) => {
+      const rect = tag.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(tag).lineHeight) || 16;
+      return { text: tag.textContent, height: rect.height, line, nowrap: getComputedStyle(tag).whiteSpace };
+    });
     return {
       hidden: panel.hidden,
       opacity: style.opacity,
       transition: style.transitionProperty,
       transform: style.transform,
       rows,
+      tags,
       text: panel.textContent,
     };
   });
@@ -120,10 +190,27 @@ async function playViewport(browser, baseUrl, viewport, label) {
     assert.ok(panelState.rows.includes(action), `missing analysis row for ${action}`);
   }
   assert.match(panelState.text, /期望值|EV|勝|Win/);
+  if (label === "mobile") {
+    assert.ok(panelState.tags.length >= 1);
+    for (const tag of panelState.tags) {
+      assert.equal(tag.nowrap, "nowrap");
+      assert.ok(tag.height <= tag.line + 6, `badge wrapped: ${tag.text} height ${tag.height}`);
+    }
+  }
   await shot(page, `blackjack-${label}-after-move.png`);
 
   await page.waitForSelector("#roundReview:not([hidden])");
   await shot(page, `blackjack-${label}-end-hand.png`);
+
+  const splitLabel = await page.evaluate(async () => {
+    const { describeHandTotal } = await import("/blackjack/js/engine.js");
+    return {
+      natural: describeHandTotal([{ rankIndex: 0 }, { rankIndex: 9 }]).naturalBlackjack,
+      split: describeHandTotal([{ rankIndex: 9 }, { rankIndex: 0 }], { fromSplit: true }).naturalBlackjack,
+    };
+  });
+  assert.equal(splitLabel.natural, true);
+  assert.equal(splitLabel.split, false);
 
   await page.click("#nextBtn");
   await page.click("#dealBtn");

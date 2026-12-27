@@ -16,6 +16,18 @@ import {
 } from "./engine.js";
 
 const DEALER_BUCKETS = ["bust", 17, 18, 19, 20, 21];
+const TERMINAL_BUST = Float64Array.of(1, 0, 0, 0, 0, 0);
+const TERMINAL_TOTAL = {
+  17: Float64Array.of(0, 1, 0, 0, 0, 0),
+  18: Float64Array.of(0, 0, 1, 0, 0, 0),
+  19: Float64Array.of(0, 0, 0, 1, 0, 0),
+  20: Float64Array.of(0, 0, 0, 0, 1, 0),
+  21: Float64Array.of(0, 0, 0, 0, 0, 1),
+};
+
+function distFromArray(arr) {
+  return { bust: arr[0], 17: arr[1], 18: arr[2], 19: arr[3], 20: arr[4], 21: arr[5] };
+}
 
 function emptyOutcome() {
   return { win: 0, push: 0, lose: 0, bust: 0, ev: 0 };
@@ -57,6 +69,7 @@ function handFromRanks(ranks) {
 export class BlackjackAnalyzer {
   constructor() {
     this.dealerCache = new Map();
+    this.mixtureCache = new Map();
     this.standCache = new Map();
     this.playCache = new Map();
     this.splitCache = new Map();
@@ -66,6 +79,7 @@ export class BlackjackAnalyzer {
 
   resetCaches() {
     this.dealerCache.clear();
+    this.mixtureCache.clear();
     this.standCache.clear();
     this.playCache.clear();
     this.splitCache.clear();
@@ -136,49 +150,78 @@ export class BlackjackAnalyzer {
       upRank === 0 ? 1 : 0,
       holeRank,
     );
-    return this.dealerPlay(start.hard, start.aces, shoeCounts);
+    return distFromArray(this.dealerPlay(start.hard, start.aces, shoeCounts));
+  }
+
+  dealerKey(hard, aces, counts) {
+    return String.fromCharCode(
+      hard + 32,
+      aces + 32,
+      counts[0] + 40,
+      counts[1] + 40,
+      counts[2] + 40,
+      counts[3] + 40,
+      counts[4] + 40,
+      counts[5] + 40,
+      counts[6] + 40,
+      counts[7] + 40,
+      counts[8] + 40,
+      counts[9] + 40,
+    );
   }
 
   dealerPlay(hard, aces, counts) {
-    const { total } = bestTotal(hard, aces);
-    const key = `${hard}|${aces}|${countsKey(counts)}`;
+    const total = aces > 0 && hard + 10 <= 21 ? hard + 10 : hard;
+    if (total > 21) return TERMINAL_BUST;
+    if (total >= 17) return TERMINAL_TOTAL[total];
+
+    const key = this.dealerKey(hard, aces, counts);
     const cached = this.dealerCache.get(key);
     if (cached) return cached;
 
-    const dist = { bust: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0 };
-    if (total > 21) {
-      dist.bust = 1;
-      this.dealerCache.set(key, dist);
-      return dist;
-    }
-    if (total >= 17) {
-      dist[total] = 1;
-      this.dealerCache.set(key, dist);
-      return dist;
-    }
-
-    const n = totalCards(counts);
+    let n = 0;
+    for (let i = 0; i < 10; i += 1) n += counts[i];
+    const dist = new Float64Array(6);
     if (n <= 0) {
-      dist[Math.min(total, 21)] = 1;
-      this.dealerCache.set(key, dist);
+      if (total <= 21) dist[Math.max(0, total - 16)] = 1;
+      else dist[0] = 1;
       return dist;
     }
 
     for (let r = 0; r < 10; r += 1) {
-      if (counts[r] <= 0) continue;
-      const p = counts[r] / n;
-      const next = addCardToHand(hard, aces, r);
-      counts[r] -= 1;
-      const sub = this.dealerPlay(next.hard, next.aces, counts);
-      counts[r] += 1;
+      const left = counts[r];
+      if (left <= 0) continue;
+      const p = left / n;
+      counts[r] = left - 1;
+      const sub = this.dealerPlay(r === 0 ? hard + 1 : hard + (r === 9 ? 10 : r + 1), r === 0 ? aces + 1 : aces, counts);
+      counts[r] = left;
+      dist[0] += sub[0] * p;
+      dist[1] += sub[1] * p;
+      dist[2] += sub[2] * p;
+      dist[3] += sub[3] * p;
+      dist[4] += sub[4] * p;
+      dist[5] += sub[5] * p;
+    }
+    this.dealerCache.set(key, dist);
+    return dist;
+  }
+
+  dealerMixture(upRank, counts) {
+    const key = `${upRank}|${countsKey(counts)}`;
+    const cached = this.mixtureCache.get(key);
+    if (cached) return cached;
+
+    const dist = { bust: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0 };
+    this.forEachHole(counts, upRank, (hole, p) => {
+      const sub = this.dealerDistribution(upRank, hole, counts);
       dist.bust += sub.bust * p;
       dist[17] += sub[17] * p;
       dist[18] += sub[18] * p;
       dist[19] += sub[19] * p;
       dist[20] += sub[20] * p;
       dist[21] += sub[21] * p;
-    }
-    this.dealerCache.set(key, dist);
+    });
+    this.mixtureCache.set(key, dist);
     return dist;
   }
 
@@ -202,11 +245,7 @@ export class BlackjackAnalyzer {
     const cached = this.standCache.get(key);
     if (cached) return { ...cached };
 
-    const out = emptyOutcome();
-    this.forEachHole(counts, upRank, (hole, p) => {
-      const dist = this.dealerDistribution(upRank, hole, counts);
-      addOutcome(out, this.outcomeVsDealer(playerTotal, dist, betUnits), p);
-    });
+    const out = this.outcomeVsDealer(playerTotal, this.dealerMixture(upRank, counts), betUnits);
     this.standCache.set(key, { ...out });
     return out;
   }
@@ -420,29 +459,27 @@ export class BlackjackAnalyzer {
       return allLost;
     }
 
-    this.forEachHole(counts, upRank, (hole, pHole) => {
-      const dist = this.dealerDistribution(upRank, hole, counts);
-      for (const bucket of DEALER_BUCKETS) {
-        const p = pHole * dist[bucket];
-        if (p <= 0) continue;
-        let net = 0;
-        for (const hand of finished) {
-          if (hand.busted) {
-            net -= hand.betUnits;
-            continue;
-          }
-          const total = evaluateRanks(hand.ranks).total;
-          if (bucket === "bust" || total > bucket) net += hand.betUnits;
-          else if (total < bucket) net -= hand.betUnits;
+    const dist = this.dealerMixture(upRank, counts);
+    for (const bucket of DEALER_BUCKETS) {
+      const p = dist[bucket];
+      if (p <= 0) continue;
+      let net = 0;
+      for (const hand of finished) {
+        if (hand.busted) {
+          net -= hand.betUnits;
+          continue;
         }
-        const piece = emptyOutcome();
-        piece.ev = net;
-        if (net > 1e-12) piece.win = 1;
-        else if (net < -1e-12) piece.lose = 1;
-        else piece.push = 1;
-        addOutcome(acc, piece, p);
+        const total = evaluateRanks(hand.ranks).total;
+        if (bucket === "bust" || total > bucket) net += hand.betUnits;
+        else if (total < bucket) net -= hand.betUnits;
       }
-    });
+      const piece = emptyOutcome();
+      piece.ev = net;
+      if (net > 1e-12) piece.win = 1;
+      else if (net < -1e-12) piece.lose = 1;
+      else piece.push = 1;
+      addOutcome(acc, piece, p);
+    }
     const shown = normalizeSplit(acc);
     this.showdownCache.set(key, { ...shown });
     return shown;

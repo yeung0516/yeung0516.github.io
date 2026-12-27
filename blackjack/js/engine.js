@@ -122,6 +122,14 @@ export function evaluateCards(cards) {
   return evaluateRanks(cards.map((card) => card.rankIndex));
 }
 
+export function describeHandTotal(cards, { fromSplit = false } = {}) {
+  const info = evaluateCards(cards);
+  return {
+    ...info,
+    naturalBlackjack: Boolean(info.blackjack && !fromSplit),
+  };
+}
+
 export function isPair(cards) {
   return cards.length === 2 && cards[0].rankIndex === cards[1].rankIndex;
 }

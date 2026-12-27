@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   Shoe,
   dealerShouldHitS17,
+  describeHandTotal,
   evaluateCards,
   evaluateRanks,
   freshCounts,
@@ -17,6 +18,15 @@ test("blackjack hand valuation treats aces as 11 or 1", () => {
   assert.equal(evaluateRanks([0, 0, 7]).total, 20);
   assert.equal(evaluateRanks([9, 5, 9]).busted, true);
   assert.equal(evaluateCards([{ rankIndex: 0 }, { rankIndex: 6 }]).soft, true);
+});
+
+test("split 21 is not labelled as a natural blackjack", () => {
+  const natural = describeHandTotal([{ rankIndex: 0 }, { rankIndex: 9 }]);
+  const split = describeHandTotal([{ rankIndex: 9 }, { rankIndex: 0 }], { fromSplit: true });
+  assert.equal(natural.naturalBlackjack, true);
+  assert.equal(split.blackjack, true);
+  assert.equal(split.naturalBlackjack, false);
+  assert.equal(split.total, 21);
 });
 
 test("dealer S17 stands on hard and soft 17, hits 16", () => {
