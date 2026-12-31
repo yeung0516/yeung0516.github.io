@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-31T10:20:03.838740+00:00",
+  "updated": "2026-12-31T10:50:30.317351+00:00",
   "available": true,
   "SpeedMapPanel": [
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 99.0,
+      "TRAFFIC_SPEED": 87.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.48518,
@@ -14,7 +14,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 89.5,
+      "TRAFFIC_SPEED": 88.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.48733,
@@ -24,7 +24,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 87.8,
+      "TRAFFIC_SPEED": 90.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.48785,
@@ -44,7 +44,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 84.5,
+      "TRAFFIC_SPEED": 80.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49203,
@@ -54,7 +54,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 85.0,
+      "TRAFFIC_SPEED": 98.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49531,
@@ -64,7 +64,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 82.5,
+      "TRAFFIC_SPEED": 113.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49545,
@@ -74,7 +74,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 79.0,
+      "TRAFFIC_SPEED": 94.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49821,
@@ -84,7 +84,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 79.0,
+      "TRAFFIC_SPEED": 77.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49999,
@@ -94,27 +94,17 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 80.0,
+      "TRAFFIC_SPEED": 77.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50009,
       "start_lng": 114.14784,
-      "end_lat": 22.5033,
-      "end_lng": 114.14653
-    },
-    {
-      "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 80.0,
-      "ROAD_SATURATION_LEVEL": "GOOD",
-      "REGION": "NTE",
-      "start_lat": 22.5033,
-      "start_lng": 114.14653,
       "end_lat": 22.50484,
       "end_lng": 114.14621
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 69.2,
+      "TRAFFIC_SPEED": 68.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50484,
@@ -124,7 +114,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 81.8,
+      "TRAFFIC_SPEED": 68.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.5066,
@@ -134,7 +124,7 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 93.8,
+      "TRAFFIC_SPEED": 78.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50736,
@@ -144,27 +134,17 @@
     },
     {
       "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 77.0,
+      "TRAFFIC_SPEED": 92.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50737,
       "start_lng": 114.14072,
-      "end_lat": 22.5074,
-      "end_lng": 114.14071
-    },
-    {
-      "ROAD": "Fanling Bypass",
-      "TRAFFIC_SPEED": 93.5,
-      "ROAD_SATURATION_LEVEL": "GOOD",
-      "REGION": "NTE",
-      "start_lat": 22.5074,
-      "start_lng": 114.14071,
       "end_lat": 22.50751,
       "end_lng": 114.14465
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 55.0,
+      "TRAFFIC_SPEED": 50.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37213807,
@@ -174,7 +154,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 62.9,
+      "TRAFFIC_SPEED": 61.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37386255,
@@ -184,7 +164,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 69.1,
+      "TRAFFIC_SPEED": 68.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37460278,
@@ -194,7 +174,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 71.2,
+      "TRAFFIC_SPEED": 74.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37707679,
@@ -204,7 +184,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 75.5,
+      "TRAFFIC_SPEED": 76.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38003861,
@@ -214,7 +194,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 76.8,
+      "TRAFFIC_SPEED": 75.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38345199,
@@ -224,7 +204,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 69.5,
+      "TRAFFIC_SPEED": 75.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38773258,
@@ -234,7 +214,7 @@
     },
     {
       "ROAD": "Sha Tin Road",
-      "TRAFFIC_SPEED": 63.6,
+      "TRAFFIC_SPEED": 70.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.3908574,
@@ -244,7 +224,7 @@
     },
     {
       "ROAD": "Lion Rock Tunnel Road",
-      "TRAFFIC_SPEED": 51.5,
+      "TRAFFIC_SPEED": 72.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.3602544,
@@ -254,7 +234,7 @@
     },
     {
       "ROAD": "Lion Rock Tunnel Road",
-      "TRAFFIC_SPEED": 52.7,
+      "TRAFFIC_SPEED": 54.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.36287324,
@@ -264,7 +244,7 @@
     },
     {
       "ROAD": "Lion Rock Tunnel Road",
-      "TRAFFIC_SPEED": 66.6,
+      "TRAFFIC_SPEED": 60.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.3646522,
@@ -274,7 +254,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 77.2,
+      "TRAFFIC_SPEED": 79.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38098508,
@@ -284,7 +264,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 73.3,
+      "TRAFFIC_SPEED": 72.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38405537,
@@ -294,7 +274,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 73.1,
+      "TRAFFIC_SPEED": 68.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38777579,
@@ -304,7 +284,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 77.8,
+      "TRAFFIC_SPEED": 79.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.39199337,
@@ -314,7 +294,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 72.7,
+      "TRAFFIC_SPEED": 81.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.39750168,
@@ -324,7 +304,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 66.3,
+      "TRAFFIC_SPEED": 64.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40084237,
@@ -334,7 +314,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 64.0,
+      "TRAFFIC_SPEED": 62.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40376728,
@@ -344,7 +324,7 @@
     },
     {
       "ROAD": "Tate's Cairn Highway",
-      "TRAFFIC_SPEED": 71.2,
+      "TRAFFIC_SPEED": 79.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40718116,
@@ -354,7 +334,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 81.0,
+      "TRAFFIC_SPEED": 79.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4112265,
@@ -364,7 +344,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 83.2,
+      "TRAFFIC_SPEED": 82.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42323014,
@@ -374,7 +354,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 87.2,
+      "TRAFFIC_SPEED": 84.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42816056,
@@ -384,7 +364,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 93.0,
+      "TRAFFIC_SPEED": 89.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43280112,
@@ -394,7 +374,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 89.4,
+      "TRAFFIC_SPEED": 96.9,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43706083,
@@ -404,7 +384,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 92.8,
+      "TRAFFIC_SPEED": 111.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43957773,
@@ -414,7 +394,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 94.2,
+      "TRAFFIC_SPEED": 111.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44338535,
@@ -424,7 +404,7 @@
     },
     {
       "ROAD": "Tsing Long Highway",
-      "TRAFFIC_SPEED": 96.5,
+      "TRAFFIC_SPEED": 100.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44792584,
@@ -434,7 +414,7 @@
     },
     {
       "ROAD": "Tolo Highway",
-      "TRAFFIC_SPEED": 68.7,
+      "TRAFFIC_SPEED": 64.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40599076,
@@ -444,7 +424,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 74.5,
+      "TRAFFIC_SPEED": 77.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.3800556,
@@ -454,7 +434,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 63.5,
+      "TRAFFIC_SPEED": 68.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.39537248,
@@ -464,7 +444,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 52.0,
+      "TRAFFIC_SPEED": 53.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40150359,
@@ -474,7 +454,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 55.2,
+      "TRAFFIC_SPEED": 79.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40587363,
@@ -484,7 +464,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 65.2,
+      "TRAFFIC_SPEED": 87.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40679435,
@@ -494,7 +474,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 68.2,
+      "TRAFFIC_SPEED": 65.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.4096207,
@@ -504,7 +484,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 71.8,
+      "TRAFFIC_SPEED": 71.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.4124385,
@@ -514,7 +494,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 84.0,
+      "TRAFFIC_SPEED": 73.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41540117,
@@ -524,7 +504,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 71.5,
+      "TRAFFIC_SPEED": 63.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41568117,
@@ -534,7 +514,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 46.0,
+      "TRAFFIC_SPEED": 49.5,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.41770436,
@@ -544,7 +524,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 60.0,
+      "TRAFFIC_SPEED": 56.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41794832,
@@ -554,7 +534,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 56.5,
+      "TRAFFIC_SPEED": 62.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41937572,
@@ -564,8 +544,8 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 48.5,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 64.5,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41948385,
       "start_lng": 114.2003214,
@@ -574,7 +554,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 55.0,
+      "TRAFFIC_SPEED": 63.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41963772,
@@ -584,7 +564,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 51.5,
+      "TRAFFIC_SPEED": 74.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42007139,
@@ -594,7 +574,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 56.0,
+      "TRAFFIC_SPEED": 68.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42241023,
@@ -614,8 +594,8 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 41.5,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 50.0,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42641979,
       "start_lng": 114.1963692,
@@ -624,7 +604,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 52.8,
+      "TRAFFIC_SPEED": 50.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42930954,
@@ -634,7 +614,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 52.8,
+      "TRAFFIC_SPEED": 50.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42967078,
@@ -654,8 +634,8 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 50.0,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 46.0,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.43172997,
       "start_lng": 114.1940095,
@@ -664,7 +644,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 50.0,
+      "TRAFFIC_SPEED": 57.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.43270591,
@@ -674,8 +654,8 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 43.5,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 57.0,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.43383479,
       "start_lng": 114.1847329,
@@ -684,7 +664,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 43.5,
+      "TRAFFIC_SPEED": 45.5,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.43592088,
@@ -694,7 +674,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 48.5,
+      "TRAFFIC_SPEED": 49.0,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.43746513,
@@ -704,8 +684,8 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 48.5,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 60.0,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.43989433,
       "start_lng": 114.1824407,
@@ -714,7 +694,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 75.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.44210687,
@@ -724,7 +704,7 @@
     },
     {
       "ROAD": "Tai Po Road",
-      "TRAFFIC_SPEED": 58.8,
+      "TRAFFIC_SPEED": 55.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.44241391,
@@ -734,7 +714,7 @@
     },
     {
       "ROAD": "Tai Po Road Sha Tin near Plaza Ascot - Southbound",
-      "TRAFFIC_SPEED": 65.5,
+      "TRAFFIC_SPEED": 73.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.39867733,
@@ -744,7 +724,7 @@
     },
     {
       "ROAD": "Shing Mun Tunnel Road",
-      "TRAFFIC_SPEED": 74.2,
+      "TRAFFIC_SPEED": 76.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37799026,
@@ -754,7 +734,7 @@
     },
     {
       "ROAD": "Shing Mun Tunnel Road",
-      "TRAFFIC_SPEED": 71.1,
+      "TRAFFIC_SPEED": 72.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.37836062,
@@ -764,7 +744,7 @@
     },
     {
       "ROAD": "Shing Mun Tunnel Road",
-      "TRAFFIC_SPEED": 73.2,
+      "TRAFFIC_SPEED": 66.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38032929,
@@ -774,7 +754,7 @@
     },
     {
       "ROAD": "Shing Mun Tunnel Road",
-      "TRAFFIC_SPEED": 68.7,
+      "TRAFFIC_SPEED": 69.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38140375,
@@ -784,7 +764,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.0,
+      "TRAFFIC_SPEED": 77.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35588789,
@@ -794,7 +774,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.4,
+      "TRAFFIC_SPEED": 70.9,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35614486,
@@ -804,7 +784,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 78.0,
+      "TRAFFIC_SPEED": 68.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35620339,
@@ -814,7 +794,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 77.8,
+      "TRAFFIC_SPEED": 69.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35703762,
@@ -824,7 +804,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 74.9,
+      "TRAFFIC_SPEED": 68.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35769762,
@@ -834,7 +814,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 73.5,
+      "TRAFFIC_SPEED": 70.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35843899,
@@ -844,7 +824,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 73.5,
+      "TRAFFIC_SPEED": 78.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35857899,
@@ -854,7 +834,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 82.0,
+      "TRAFFIC_SPEED": 87.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35940007,
@@ -864,7 +844,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 85.9,
+      "TRAFFIC_SPEED": 89.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36086229,
@@ -874,7 +854,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 78.7,
+      "TRAFFIC_SPEED": 75.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36119675,
@@ -884,7 +864,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.0,
+      "TRAFFIC_SPEED": 77.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36224227,
@@ -894,7 +874,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 67.2,
+      "TRAFFIC_SPEED": 82.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36309946,
@@ -904,7 +884,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 70.5,
+      "TRAFFIC_SPEED": 73.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36420723,
@@ -914,27 +894,17 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 69.0,
+      "TRAFFIC_SPEED": 73.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3648317,
       "start_lng": 114.0429372,
-      "end_lat": 22.36486819,
-      "end_lng": 114.0138002
-    },
-    {
-      "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 64.8,
-      "ROAD_SATURATION_LEVEL": "GOOD",
-      "REGION": "NTW",
-      "start_lat": 22.36486819,
-      "start_lng": 114.0138002,
       "end_lat": 22.36529227,
       "end_lng": 114.0134405
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 70.7,
+      "TRAFFIC_SPEED": 75.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36529227,
@@ -944,7 +914,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 73.2,
+      "TRAFFIC_SPEED": 78.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36551131,
@@ -954,7 +924,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 81.2,
+      "TRAFFIC_SPEED": 83.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3655231,
@@ -964,7 +934,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 80.8,
+      "TRAFFIC_SPEED": 81.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3656784,
@@ -974,7 +944,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 73.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36571991,
@@ -984,7 +954,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 80.8,
+      "TRAFFIC_SPEED": 78.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36583482,
@@ -994,7 +964,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 90.8,
+      "TRAFFIC_SPEED": 86.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36652874,
@@ -1004,7 +974,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 71.8,
+      "TRAFFIC_SPEED": 74.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36663494,
@@ -1014,7 +984,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 67.0,
+      "TRAFFIC_SPEED": 78.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36668206,
@@ -1024,7 +994,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.5,
+      "TRAFFIC_SPEED": 88.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36668572,
@@ -1034,7 +1004,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 83.7,
+      "TRAFFIC_SPEED": 86.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36679111,
@@ -1044,7 +1014,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 85.2,
+      "TRAFFIC_SPEED": 84.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3668854,
@@ -1054,7 +1024,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 61.4,
+      "TRAFFIC_SPEED": 67.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36719645,
@@ -1064,7 +1034,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 66.1,
+      "TRAFFIC_SPEED": 69.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36789635,
@@ -1074,7 +1044,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 78.3,
+      "TRAFFIC_SPEED": 70.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.368059,
@@ -1084,7 +1054,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 75.7,
+      "TRAFFIC_SPEED": 73.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36829568,
@@ -1094,7 +1064,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.8,
+      "TRAFFIC_SPEED": 80.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36835736,
@@ -1104,7 +1074,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 66.6,
+      "TRAFFIC_SPEED": 67.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36854978,
@@ -1114,7 +1084,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 67.8,
+      "TRAFFIC_SPEED": 63.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36924399,
@@ -1124,7 +1094,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 81.5,
+      "TRAFFIC_SPEED": 80.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36943947,
@@ -1134,7 +1104,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 89.0,
+      "TRAFFIC_SPEED": 84.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3694628,
@@ -1144,7 +1114,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 78.2,
+      "TRAFFIC_SPEED": 70.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36949436,
@@ -1154,7 +1124,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 75.0,
+      "TRAFFIC_SPEED": 72.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36974004,
@@ -1164,7 +1134,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 70.6,
+      "TRAFFIC_SPEED": 73.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36991976,
@@ -1174,7 +1144,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 62.9,
+      "TRAFFIC_SPEED": 66.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37020002,
@@ -1184,7 +1154,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 67.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37027324,
@@ -1194,7 +1164,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.2,
+      "TRAFFIC_SPEED": 64.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37091583,
@@ -1204,7 +1174,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 61.6,
+      "TRAFFIC_SPEED": 71.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37092794,
@@ -1214,7 +1184,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 54.6,
+      "TRAFFIC_SPEED": 67.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37104927,
@@ -1224,7 +1194,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 55.6,
+      "TRAFFIC_SPEED": 60.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37142163,
@@ -1234,7 +1204,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.6,
+      "TRAFFIC_SPEED": 79.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37173893,
@@ -1244,7 +1214,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 76.0,
+      "TRAFFIC_SPEED": 84.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3721736,
@@ -1254,7 +1224,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 69.7,
+      "TRAFFIC_SPEED": 74.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37247362,
@@ -1264,7 +1234,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 60.8,
+      "TRAFFIC_SPEED": 66.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37300496,
@@ -1274,7 +1244,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 62.5,
+      "TRAFFIC_SPEED": 65.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37375565,
@@ -1284,7 +1254,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.8,
+      "TRAFFIC_SPEED": 73.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3738904,
@@ -1294,7 +1264,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.3,
+      "TRAFFIC_SPEED": 70.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37524705,
@@ -1304,7 +1274,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 75.5,
+      "TRAFFIC_SPEED": 67.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3757366,
@@ -1314,7 +1284,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 70.5,
+      "TRAFFIC_SPEED": 69.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.3758817,
@@ -1324,7 +1294,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 76.8,
+      "TRAFFIC_SPEED": 77.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37695794,
@@ -1334,7 +1304,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 77.8,
+      "TRAFFIC_SPEED": 75.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.38162978,
@@ -1344,7 +1314,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.8,
+      "TRAFFIC_SPEED": 71.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.38182817,
@@ -1354,7 +1324,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.9,
+      "TRAFFIC_SPEED": 70.9,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.38383087,
@@ -1364,7 +1334,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 49.1,
+      "TRAFFIC_SPEED": 44.9,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.38760402,
@@ -1374,8 +1344,8 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 30.9,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 25.8,
+      "ROAD_SATURATION_LEVEL": "BAD",
       "REGION": "NTW",
       "start_lat": 22.39707387,
       "start_lng": 113.9762382,
@@ -1384,7 +1354,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 39.1,
+      "TRAFFIC_SPEED": 45.2,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.399952,
@@ -1394,8 +1364,8 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 49.1,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 61.8,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40044337,
       "start_lng": 113.9771559,
@@ -1404,7 +1374,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 52.9,
+      "TRAFFIC_SPEED": 58.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4065716,
@@ -1414,7 +1384,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 65.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40698289,
@@ -1424,7 +1394,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 78.3,
+      "TRAFFIC_SPEED": 69.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.410209,
@@ -1434,7 +1404,7 @@
     },
     {
       "ROAD": "Tuen Mun Road",
-      "TRAFFIC_SPEED": 72.0,
+      "TRAFFIC_SPEED": 68.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.412403,
@@ -1444,7 +1414,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 72.3,
+      "TRAFFIC_SPEED": 79.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.41592623,
@@ -1454,7 +1424,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 72.3,
+      "TRAFFIC_SPEED": 73.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.41641574,
@@ -1464,7 +1434,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 74.8,
+      "TRAFFIC_SPEED": 69.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.41840507,
@@ -1474,7 +1444,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 84.3,
+      "TRAFFIC_SPEED": 75.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.41951627,
@@ -1484,7 +1454,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 86.0,
+      "TRAFFIC_SPEED": 78.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42274222,
@@ -1494,7 +1464,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 79.5,
+      "TRAFFIC_SPEED": 76.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42351091,
@@ -1504,7 +1474,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 69.8,
+      "TRAFFIC_SPEED": 69.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42509412,
@@ -1514,7 +1484,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 67.8,
+      "TRAFFIC_SPEED": 69.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42676673,
@@ -1524,7 +1494,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 67.3,
+      "TRAFFIC_SPEED": 69.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42781497,
@@ -1534,7 +1504,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 71.7,
+      "TRAFFIC_SPEED": 69.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43117597,
@@ -1544,7 +1514,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 72.1,
+      "TRAFFIC_SPEED": 73.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43194387,
@@ -1554,7 +1524,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 51.2,
+      "TRAFFIC_SPEED": 60.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43417656,
@@ -1564,7 +1534,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 55.8,
+      "TRAFFIC_SPEED": 60.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43431726,
@@ -1574,7 +1544,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 55.5,
+      "TRAFFIC_SPEED": 57.9,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43438912,
@@ -1584,8 +1554,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 49.5,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 56.6,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43472874,
       "start_lng": 114.0336517,
@@ -1594,8 +1564,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 44.6,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 71.8,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43512458,
       "start_lng": 114.0044026,
@@ -1604,7 +1574,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 54.4,
+      "TRAFFIC_SPEED": 75.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4352065,
@@ -1614,7 +1584,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 67.8,
+      "TRAFFIC_SPEED": 72.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43527832,
@@ -1624,7 +1594,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 64.2,
+      "TRAFFIC_SPEED": 74.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43638499,
@@ -1634,7 +1604,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 80.8,
+      "TRAFFIC_SPEED": 83.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43657426,
@@ -1644,7 +1614,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 84.0,
+      "TRAFFIC_SPEED": 85.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43706158,
@@ -1654,7 +1624,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 72.1,
+      "TRAFFIC_SPEED": 78.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43748776,
@@ -1664,7 +1634,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 67.5,
+      "TRAFFIC_SPEED": 72.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43767592,
@@ -1674,7 +1644,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 70.8,
+      "TRAFFIC_SPEED": 72.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43792903,
@@ -1684,7 +1654,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 74.5,
+      "TRAFFIC_SPEED": 70.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43793378,
@@ -1694,8 +1664,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 70.3,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 42.9,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.43794237,
       "start_lng": 114.0133653,
@@ -1704,8 +1674,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 53.9,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 35.0,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.44148851,
       "start_lng": 114.0394054,
@@ -1714,7 +1684,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 30.9,
+      "TRAFFIC_SPEED": 34.0,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.44185875,
@@ -1724,7 +1694,7 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 29.1,
+      "TRAFFIC_SPEED": 18.0,
       "ROAD_SATURATION_LEVEL": "BAD",
       "REGION": "NTW",
       "start_lat": 22.44598595,
@@ -1734,8 +1704,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 39.4,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 16.0,
+      "ROAD_SATURATION_LEVEL": "BAD",
       "REGION": "NTW",
       "start_lat": 22.44651897,
       "start_lng": 114.0400028,
@@ -1744,8 +1714,8 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 31.4,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 11.5,
+      "ROAD_SATURATION_LEVEL": "VERY BAD",
       "REGION": "NTW",
       "start_lat": 22.44871879,
       "start_lng": 114.0465679,
@@ -1754,28 +1724,18 @@
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 41.6,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 20.2,
+      "ROAD_SATURATION_LEVEL": "BAD",
       "REGION": "NTW",
       "start_lat": 22.44877892,
       "start_lng": 114.0427985,
-      "end_lat": 22.44904205,
-      "end_lng": 114.0443041
-    },
-    {
-      "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 64.0,
-      "ROAD_SATURATION_LEVEL": "GOOD",
-      "REGION": "NTW",
-      "start_lat": 22.44904205,
-      "start_lng": 114.0443041,
       "end_lat": 22.45211634,
       "end_lng": 114.0491976
     },
     {
       "ROAD": "Yuen Long Highway",
-      "TRAFFIC_SPEED": 74.2,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 42.2,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.45211634,
       "start_lng": 114.0491976,
@@ -1784,8 +1744,8 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 84.8,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 37.0,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.45539574,
       "start_lng": 114.0509239,
@@ -1794,8 +1754,8 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 84.8,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 42.0,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.45599209,
       "start_lng": 114.0513606,
@@ -1804,8 +1764,8 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 74.3,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 38.3,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.4597226,
       "start_lng": 114.0525814,
@@ -1814,7 +1774,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 74.7,
+      "TRAFFIC_SPEED": 51.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46016517,
@@ -1824,7 +1784,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 59.8,
+      "TRAFFIC_SPEED": 59.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46386833,
@@ -1834,8 +1794,8 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 49.9,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 52.6,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46425671,
       "start_lng": 114.0536753,
@@ -1844,27 +1804,17 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 71.4,
+      "TRAFFIC_SPEED": 64.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46799599,
       "start_lng": 114.0545853,
-      "end_lat": 22.4684205,
-      "end_lng": 114.0546918
-    },
-    {
-      "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 51.3,
-      "ROAD_SATURATION_LEVEL": "GOOD",
-      "REGION": "NTW",
-      "start_lat": 22.4684205,
-      "start_lng": 114.0546918,
       "end_lat": 22.47278304,
       "end_lng": 114.0558151
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 54.0,
+      "TRAFFIC_SPEED": 71.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.47278304,
@@ -1874,17 +1824,27 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 78.0,
+      "TRAFFIC_SPEED": 72.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.47322561,
       "start_lng": 114.0559216,
+      "end_lat": 22.47781445,
+      "end_lng": 114.0578027
+    },
+    {
+      "ROAD": "San Tin Highway",
+      "TRAFFIC_SPEED": 68.3,
+      "ROAD_SATURATION_LEVEL": "GOOD",
+      "REGION": "NTW",
+      "start_lat": 22.47781445,
+      "start_lng": 114.0578027,
       "end_lat": 22.48129153,
       "end_lng": 114.058305
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 72.2,
+      "TRAFFIC_SPEED": 71.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.48129153,
@@ -1894,7 +1854,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 72.7,
+      "TRAFFIC_SPEED": 70.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.48173404,
@@ -1904,7 +1864,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 82.7,
+      "TRAFFIC_SPEED": 86.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.48493997,
@@ -1914,7 +1874,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 85.8,
+      "TRAFFIC_SPEED": 95.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.48537345,
@@ -1924,7 +1884,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 85.0,
+      "TRAFFIC_SPEED": 85.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.48980865,
@@ -1934,7 +1894,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 86.2,
+      "TRAFFIC_SPEED": 82.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49015203,
@@ -1944,7 +1904,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 87.2,
+      "TRAFFIC_SPEED": 82.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49238511,
@@ -1954,7 +1914,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 87.0,
+      "TRAFFIC_SPEED": 79.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49252089,
@@ -1964,7 +1924,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 86.5,
+      "TRAFFIC_SPEED": 78.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49353485,
@@ -1974,7 +1934,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 85.2,
+      "TRAFFIC_SPEED": 77.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49393316,
@@ -1984,7 +1944,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 79.7,
+      "TRAFFIC_SPEED": 75.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49511897,
@@ -1994,7 +1954,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 74.8,
+      "TRAFFIC_SPEED": 74.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49537241,
@@ -2004,7 +1964,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 77.2,
+      "TRAFFIC_SPEED": 69.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49719846,
@@ -2014,7 +1974,7 @@
     },
     {
       "ROAD": "San Tin Highway",
-      "TRAFFIC_SPEED": 77.2,
+      "TRAFFIC_SPEED": 76.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.49758694,
@@ -2024,7 +1984,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 82.7,
+      "TRAFFIC_SPEED": 84.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.50193284,
@@ -2034,7 +1994,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 67.5,
+      "TRAFFIC_SPEED": 66.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50263323,
@@ -2044,7 +2004,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 65.1,
+      "TRAFFIC_SPEED": 69.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50286699,
@@ -2054,7 +2014,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 85.2,
+      "TRAFFIC_SPEED": 82.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.50292713,
@@ -2064,7 +2024,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 88.2,
+      "TRAFFIC_SPEED": 77.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50309146,
@@ -2074,7 +2034,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 82.5,
+      "TRAFFIC_SPEED": 73.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50320816,
@@ -2084,7 +2044,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 75.7,
+      "TRAFFIC_SPEED": 74.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50350433,
@@ -2094,7 +2054,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 82.5,
+      "TRAFFIC_SPEED": 82.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.5035402,
@@ -2104,7 +2064,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 83.5,
+      "TRAFFIC_SPEED": 82.9,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.50365058,
@@ -2114,7 +2074,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 69.4,
+      "TRAFFIC_SPEED": 76.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50384525,
@@ -2124,7 +2084,7 @@
     },
     {
       "ROAD": "Fanling Highway",
-      "TRAFFIC_SPEED": 69.0,
+      "TRAFFIC_SPEED": 85.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.50389013,
@@ -2134,7 +2094,7 @@
     },
     {
       "ROAD": "Aberdeen Praya Road",
-      "TRAFFIC_SPEED": 65.7,
+      "TRAFFIC_SPEED": 60.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.24840797,
@@ -2144,7 +2104,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Hung Shui Kui",
-      "TRAFFIC_SPEED": 65.9,
+      "TRAFFIC_SPEED": 67.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42576951,
@@ -2154,7 +2114,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Hung Shui Kui",
-      "TRAFFIC_SPEED": 55.5,
+      "TRAFFIC_SPEED": 55.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42709844,
@@ -2164,7 +2124,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Hung Shui Kui",
-      "TRAFFIC_SPEED": 62.5,
+      "TRAFFIC_SPEED": 58.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42960276,
@@ -2174,7 +2134,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Hung Shui Kui",
-      "TRAFFIC_SPEED": 60.6,
+      "TRAFFIC_SPEED": 56.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43067888,
@@ -2184,7 +2144,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Hung Shui Kiu near Hung Shui Kiu Light Rail Stop - Northbound",
-      "TRAFFIC_SPEED": 50.0,
+      "TRAFFIC_SPEED": 50.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43451363,
@@ -2194,7 +2154,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 57.5,
+      "TRAFFIC_SPEED": 58.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35297888,
@@ -2204,8 +2164,8 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 54.8,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 48.8,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.35505598,
       "start_lng": 114.1332835,
@@ -2214,7 +2174,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 56.5,
+      "TRAFFIC_SPEED": 61.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.35924649,
@@ -2224,7 +2184,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 54.9,
+      "TRAFFIC_SPEED": 67.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.36012267,
@@ -2234,7 +2194,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 53.5,
+      "TRAFFIC_SPEED": 58.6,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37028714,
@@ -2244,7 +2204,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 57.1,
+      "TRAFFIC_SPEED": 61.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37080449,
@@ -2254,7 +2214,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Kwai Chung",
-      "TRAFFIC_SPEED": 55.4,
+      "TRAFFIC_SPEED": 58.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.37085807,
@@ -2264,8 +2224,8 @@
     },
     {
       "ROAD": "Castle Peak Rd-Tseun Wan near Texaco Road Flyover - Westbound",
-      "TRAFFIC_SPEED": 29.8,
-      "ROAD_SATURATION_LEVEL": "BAD",
+      "TRAFFIC_SPEED": 48.5,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.37032342,
       "start_lng": 114.1226566,
@@ -2274,7 +2234,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Lam Tei",
-      "TRAFFIC_SPEED": 49.8,
+      "TRAFFIC_SPEED": 49.2,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.41715514,
@@ -2284,8 +2244,8 @@
     },
     {
       "ROAD": "Castle Peak Rd-Lam Tei",
-      "TRAFFIC_SPEED": 50.6,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 36.4,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.4190528,
       "start_lng": 113.9826462,
@@ -2294,7 +2254,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Lam Tei",
-      "TRAFFIC_SPEED": 58.3,
+      "TRAFFIC_SPEED": 52.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.42015539,
@@ -2304,7 +2264,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Ping Shan",
-      "TRAFFIC_SPEED": 55.0,
+      "TRAFFIC_SPEED": 63.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43673859,
@@ -2314,8 +2274,8 @@
     },
     {
       "ROAD": "Castle Peak Rd-Ping Shan",
-      "TRAFFIC_SPEED": 47.2,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 58.5,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43880103,
       "start_lng": 114.0053986,
@@ -2324,7 +2284,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Ping Shan",
-      "TRAFFIC_SPEED": 56.9,
+      "TRAFFIC_SPEED": 53.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.43904527,
@@ -2334,7 +2294,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Ping Shan",
-      "TRAFFIC_SPEED": 68.3,
+      "TRAFFIC_SPEED": 60.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44100816,
@@ -2344,7 +2304,7 @@
     },
     {
       "ROAD": "Castle Peak Rd-Ping Shan",
-      "TRAFFIC_SPEED": 63.6,
+      "TRAFFIC_SPEED": 55.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4428268,
@@ -2354,7 +2314,7 @@
     },
     {
       "ROAD": "Harcourt Road",
-      "TRAFFIC_SPEED": 38.9,
+      "TRAFFIC_SPEED": 39.4,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "HK",
       "start_lat": 22.27961101,
@@ -2364,7 +2324,7 @@
     },
     {
       "ROAD": "Gloucestor Road",
-      "TRAFFIC_SPEED": 45.4,
+      "TRAFFIC_SPEED": 49.9,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "HK",
       "start_lat": 22.27925895,
@@ -2374,7 +2334,7 @@
     },
     {
       "ROAD": "Gloucestor Road",
-      "TRAFFIC_SPEED": 51.2,
+      "TRAFFIC_SPEED": 55.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.27943057,
@@ -2384,7 +2344,7 @@
     },
     {
       "ROAD": "Gloucestor Road",
-      "TRAFFIC_SPEED": 57.2,
+      "TRAFFIC_SPEED": 67.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.27971957,
@@ -2394,7 +2354,7 @@
     },
     {
       "ROAD": "Jockey Club Road",
-      "TRAFFIC_SPEED": 51.8,
+      "TRAFFIC_SPEED": 61.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.48862879,
@@ -2404,7 +2364,7 @@
     },
     {
       "ROAD": "Jockey Club Road",
-      "TRAFFIC_SPEED": 58.8,
+      "TRAFFIC_SPEED": 63.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.48968532,
@@ -2414,7 +2374,7 @@
     },
     {
       "ROAD": "Jockey Club Road",
-      "TRAFFIC_SPEED": 68.2,
+      "TRAFFIC_SPEED": 76.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.49351364,
@@ -2424,8 +2384,8 @@
     },
     {
       "ROAD": "Lung Fu Road near Wong Chu Road - Eastbound",
-      "TRAFFIC_SPEED": 12.7,
-      "ROAD_SATURATION_LEVEL": "VERY BAD",
+      "TRAFFIC_SPEED": 45.3,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.38696869,
       "start_lng": 113.9690182,
@@ -2434,7 +2394,7 @@
     },
     {
       "ROAD": "Wong Chu Road",
-      "TRAFFIC_SPEED": 35.0,
+      "TRAFFIC_SPEED": 43.2,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.38561288,
@@ -2444,7 +2404,7 @@
     },
     {
       "ROAD": "Wong Chu Road",
-      "TRAFFIC_SPEED": 34.0,
+      "TRAFFIC_SPEED": 40.1,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTW",
       "start_lat": 22.38564041,
@@ -2454,8 +2414,8 @@
     },
     {
       "ROAD": "Wong Chu Road",
-      "TRAFFIC_SPEED": 34.6,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 28.0,
+      "ROAD_SATURATION_LEVEL": "BAD",
       "REGION": "NTW",
       "start_lat": 22.38602329,
       "start_lng": 113.9712142,
@@ -2464,7 +2424,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 68.0,
+      "TRAFFIC_SPEED": 66.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4410969,
@@ -2474,7 +2434,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 64.7,
+      "TRAFFIC_SPEED": 62.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44153951,
@@ -2484,7 +2444,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 61.4,
+      "TRAFFIC_SPEED": 58.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44458304,
@@ -2494,7 +2454,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 68.4,
+      "TRAFFIC_SPEED": 66.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44505257,
@@ -2504,7 +2464,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 66.2,
+      "TRAFFIC_SPEED": 65.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44728821,
@@ -2514,7 +2474,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 60.5,
+      "TRAFFIC_SPEED": 57.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.44790115,
@@ -2524,7 +2484,7 @@
     },
     {
       "ROAD": "Long Tin Road",
-      "TRAFFIC_SPEED": 66.2,
+      "TRAFFIC_SPEED": 66.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4502649,
@@ -2534,7 +2494,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 111.5,
+      "TRAFFIC_SPEED": 94.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41460057,
@@ -2544,7 +2504,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 85.7,
+      "TRAFFIC_SPEED": 80.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41740787,
@@ -2554,7 +2514,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 75.4,
+      "TRAFFIC_SPEED": 87.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.4186536,
@@ -2564,7 +2524,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 80.8,
+      "TRAFFIC_SPEED": 86.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42078397,
@@ -2574,7 +2534,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 81.5,
+      "TRAFFIC_SPEED": 85.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42267953,
@@ -2584,7 +2544,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 77.2,
+      "TRAFFIC_SPEED": 83.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42410509,
@@ -2604,7 +2564,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 72.8,
+      "TRAFFIC_SPEED": 70.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.4278512,
@@ -2614,7 +2574,7 @@
     },
     {
       "ROAD": "Ma On Shan Bypass",
-      "TRAFFIC_SPEED": 94.7,
+      "TRAFFIC_SPEED": 93.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.42875372,
@@ -2624,7 +2584,7 @@
     },
     {
       "ROAD": "Ma On Shan Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 75.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.40427286,
@@ -2634,7 +2594,7 @@
     },
     {
       "ROAD": "Ma On Shan Road",
-      "TRAFFIC_SPEED": 65.8,
+      "TRAFFIC_SPEED": 75.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.4086604,
@@ -2644,7 +2604,7 @@
     },
     {
       "ROAD": "Ma On Shan Road",
-      "TRAFFIC_SPEED": 66.3,
+      "TRAFFIC_SPEED": 68.7,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.41281368,
@@ -2654,7 +2614,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 60.5,
+      "TRAFFIC_SPEED": 50.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33172089,
@@ -2664,7 +2624,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 63.1,
+      "TRAFFIC_SPEED": 52.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33195569,
@@ -2674,7 +2634,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 57.1,
+      "TRAFFIC_SPEED": 60.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33297578,
@@ -2684,8 +2644,8 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 49.9,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 55.2,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33303908,
       "start_lng": 114.221798,
@@ -2694,7 +2654,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 55.4,
+      "TRAFFIC_SPEED": 60.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33308509,
@@ -2704,7 +2664,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 65.0,
+      "TRAFFIC_SPEED": 70.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33410401,
@@ -2714,7 +2674,7 @@
     },
     {
       "ROAD": "New Clear Water Bay Road",
-      "TRAFFIC_SPEED": 62.2,
+      "TRAFFIC_SPEED": 61.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.33414032,
@@ -2724,7 +2684,7 @@
     },
     {
       "ROAD": "Penny's Bay Highway",
-      "TRAFFIC_SPEED": 78.8,
+      "TRAFFIC_SPEED": 99.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.32480302,
@@ -2734,7 +2694,7 @@
     },
     {
       "ROAD": "Penny's Bay Highway",
-      "TRAFFIC_SPEED": 75.2,
+      "TRAFFIC_SPEED": 80.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.32823164,
@@ -2744,7 +2704,7 @@
     },
     {
       "ROAD": "Prince Edward Road East",
-      "TRAFFIC_SPEED": 73.2,
+      "TRAFFIC_SPEED": 63.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.32795141,
@@ -2754,7 +2714,7 @@
     },
     {
       "ROAD": "Prince Edward Road East",
-      "TRAFFIC_SPEED": 78.5,
+      "TRAFFIC_SPEED": 65.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.32915235,
@@ -2764,7 +2724,7 @@
     },
     {
       "ROAD": "Prince Edward Road East",
-      "TRAFFIC_SPEED": 76.0,
+      "TRAFFIC_SPEED": 84.3,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "K",
       "start_lat": 22.3312743,
@@ -2774,7 +2734,7 @@
     },
     {
       "ROAD": "Pok Fu Lam Road near St. Paul's College Primary School - Eastbound",
-      "TRAFFIC_SPEED": 48.0,
+      "TRAFFIC_SPEED": 49.0,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "HK",
       "start_lat": 22.25479041,
@@ -2784,7 +2744,7 @@
     },
     {
       "ROAD": "Shek Pai Wan Road",
-      "TRAFFIC_SPEED": 65.2,
+      "TRAFFIC_SPEED": 68.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.249238,
@@ -2794,8 +2754,8 @@
     },
     {
       "ROAD": "Shek Pai Wan Road",
-      "TRAFFIC_SPEED": 42.2,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 50.8,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.24939152,
       "start_lng": 114.1450352,
@@ -2804,7 +2764,7 @@
     },
     {
       "ROAD": "Shek Pai Wan Road",
-      "TRAFFIC_SPEED": 68.0,
+      "TRAFFIC_SPEED": 62.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.24993262,
@@ -2814,7 +2774,7 @@
     },
     {
       "ROAD": "Shek Pai Wan Road",
-      "TRAFFIC_SPEED": 76.2,
+      "TRAFFIC_SPEED": 67.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "HK",
       "start_lat": 22.25047441,
@@ -2824,7 +2784,7 @@
     },
     {
       "ROAD": "Tai Chung Kui Road",
-      "TRAFFIC_SPEED": 49.9,
+      "TRAFFIC_SPEED": 43.0,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.37696033,
@@ -2834,7 +2794,7 @@
     },
     {
       "ROAD": "Tai Chung Kiu Road",
-      "TRAFFIC_SPEED": 58.5,
+      "TRAFFIC_SPEED": 54.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38045482,
@@ -2844,7 +2804,7 @@
     },
     {
       "ROAD": "Tai Chung Kiu Road",
-      "TRAFFIC_SPEED": 56.6,
+      "TRAFFIC_SPEED": 59.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38127651,
@@ -2854,7 +2814,7 @@
     },
     {
       "ROAD": "Tai Chung Kiu Road",
-      "TRAFFIC_SPEED": 51.1,
+      "TRAFFIC_SPEED": 61.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38238715,
@@ -2864,8 +2824,8 @@
     },
     {
       "ROAD": "Tai Chung Kiu Road",
-      "TRAFFIC_SPEED": 47.2,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 56.4,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.38265803,
       "start_lng": 114.1960038,
@@ -2874,8 +2834,8 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 50.6,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 45.6,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.45568867,
       "start_lng": 114.1743484,
@@ -2884,7 +2844,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 42.4,
+      "TRAFFIC_SPEED": 36.1,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.45600466,
@@ -2894,8 +2854,8 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 50.4,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 40.9,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.45664591,
       "start_lng": 114.1769521,
@@ -2904,7 +2864,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 40.1,
+      "TRAFFIC_SPEED": 34.9,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.45725998,
@@ -2914,8 +2874,8 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 48.2,
-      "ROAD_SATURATION_LEVEL": "MODERATE",
+      "TRAFFIC_SPEED": 54.2,
+      "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45801854,
       "start_lng": 114.1776614,
@@ -2924,7 +2884,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 75.0,
+      "TRAFFIC_SPEED": 67.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45909311,
@@ -2934,7 +2894,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 70.2,
+      "TRAFFIC_SPEED": 62.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45951611,
@@ -2944,7 +2904,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 67.2,
+      "TRAFFIC_SPEED": 70.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45969693,
@@ -2954,7 +2914,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 77.2,
+      "TRAFFIC_SPEED": 74.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45981547,
@@ -2964,7 +2924,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 70.5,
+      "TRAFFIC_SPEED": 66.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.46013857,
@@ -2974,7 +2934,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 72.8,
+      "TRAFFIC_SPEED": 73.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.46077182,
@@ -2984,7 +2944,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 67.0,
+      "TRAFFIC_SPEED": 75.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.46079072,
@@ -2994,7 +2954,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 52.0,
+      "TRAFFIC_SPEED": 71.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.46156679,
@@ -3004,7 +2964,7 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 64.5,
+      "TRAFFIC_SPEED": 70.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.46221721,
@@ -3014,8 +2974,8 @@
     },
     {
       "ROAD": "Ting Kok Road",
-      "TRAFFIC_SPEED": 56.0,
-      "ROAD_SATURATION_LEVEL": "GOOD",
+      "TRAFFIC_SPEED": 42.2,
+      "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.46221737,
       "start_lng": 114.1871344,
@@ -3024,7 +2984,7 @@
     },
     {
       "ROAD": "Tai Po Tai Wo Road",
-      "TRAFFIC_SPEED": 54.9,
+      "TRAFFIC_SPEED": 59.4,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45102898,
@@ -3034,7 +2994,7 @@
     },
     {
       "ROAD": "Tai Po Tai Wo Road",
-      "TRAFFIC_SPEED": 61.0,
+      "TRAFFIC_SPEED": 58.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45107404,
@@ -3044,7 +3004,7 @@
     },
     {
       "ROAD": "Tai Po Tai Wo Road",
-      "TRAFFIC_SPEED": 48.5,
+      "TRAFFIC_SPEED": 43.6,
       "ROAD_SATURATION_LEVEL": "MODERATE",
       "REGION": "NTE",
       "start_lat": 22.45110097,
@@ -3054,7 +3014,7 @@
     },
     {
       "ROAD": "Tsing Tin Road",
-      "TRAFFIC_SPEED": 61.4,
+      "TRAFFIC_SPEED": 68.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40517157,
@@ -3064,7 +3024,7 @@
     },
     {
       "ROAD": "Tsing Tin Road",
-      "TRAFFIC_SPEED": 68.5,
+      "TRAFFIC_SPEED": 68.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40521975,
@@ -3074,7 +3034,7 @@
     },
     {
       "ROAD": "Tsing Tin Road",
-      "TRAFFIC_SPEED": 60.6,
+      "TRAFFIC_SPEED": 61.1,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40531969,
@@ -3084,7 +3044,7 @@
     },
     {
       "ROAD": "Tsing Tin Road",
-      "TRAFFIC_SPEED": 60.9,
+      "TRAFFIC_SPEED": 67.5,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.40577023,
@@ -3094,7 +3054,7 @@
     },
     {
       "ROAD": "Tin Ying Road",
-      "TRAFFIC_SPEED": 59.8,
+      "TRAFFIC_SPEED": 60.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.4623572,
@@ -3104,7 +3064,7 @@
     },
     {
       "ROAD": "Tin Ying Road",
-      "TRAFFIC_SPEED": 79.2,
+      "TRAFFIC_SPEED": 60.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46659458,
@@ -3114,7 +3074,7 @@
     },
     {
       "ROAD": "Tin Ying Road",
-      "TRAFFIC_SPEED": 77.8,
+      "TRAFFIC_SPEED": 70.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.46837449,
@@ -3124,7 +3084,7 @@
     },
     {
       "ROAD": "Tin Ying Road",
-      "TRAFFIC_SPEED": 66.2,
+      "TRAFFIC_SPEED": 57.2,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTW",
       "start_lat": 22.47060618,
@@ -3134,7 +3094,7 @@
     },
     {
       "ROAD": "Yuen Shin Road",
-      "TRAFFIC_SPEED": 68.8,
+      "TRAFFIC_SPEED": 66.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.44647763,
@@ -3144,7 +3104,7 @@
     },
     {
       "ROAD": "Yuen Shin Road",
-      "TRAFFIC_SPEED": 75.8,
+      "TRAFFIC_SPEED": 70.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45038781,
@@ -3154,7 +3114,7 @@
     },
     {
       "ROAD": "Yuen Shin Road",
-      "TRAFFIC_SPEED": 89.8,
+      "TRAFFIC_SPEED": 77.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45193202,
@@ -3164,7 +3124,7 @@
     },
     {
       "ROAD": "Yuen Shin Road",
-      "TRAFFIC_SPEED": 85.5,
+      "TRAFFIC_SPEED": 77.8,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45295246,
@@ -3174,7 +3134,7 @@
     },
     {
       "ROAD": "Yuen Shin Road",
-      "TRAFFIC_SPEED": 65.2,
+      "TRAFFIC_SPEED": 62.0,
       "ROAD_SATURATION_LEVEL": "GOOD",
       "REGION": "NTE",
       "start_lat": 22.45399999,
