@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Relic Rush">
+  <meta name="theme-color" content="#07140f">
+  <meta name="description" content="Relic Rush: an original 3D endless runner through jungle ruins. Switch lanes, jump, slide, and outrun the stone warden.">
+  <title>Relic Rush — Canopy of the Lost</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2307140f%22/><path d=%22M20 70 L50 18 L80 70 Z%22 fill=%22%23f0c14a%22/><circle cx=%2250%22 cy=%2258%22 r=%2210%22 fill=%22%233ecfbf%22/></svg>">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2307140f%22/><path d=%22M20 70 L50 18 L80 70 Z%22 fill=%22%23f0c14a%22/><circle cx=%2250%22 cy=%2258%22 r=%2210%22 fill=%22%233ecfbf%22/></svg>">
+  <link rel="stylesheet" href="game/css/relic.css">
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="Relic Rush 3D game view"></canvas>
+  <div id="app">
+    <div id="hud" hidden>
+      <div class="stat"><span>Score</span><strong id="scoreValue">0</strong></div>
+      <div class="stat"><span>Relics</span><strong id="coinValue">0</strong></div>
+      <div class="stat"><span>Distance</span><strong id="distValue">0 m</strong></div>
+      <div class="stat"><span>Combo</span><strong id="multiValue">x1</strong></div>
+      <div class="stat"><span>Best</span><strong id="bestValue">0</strong></div>
+    </div>
+    <button class="btn secondary" id="muteBtn" type="button" aria-pressed="false">Sound on</button>
+    <button class="btn secondary" id="pauseBtn" type="button" hidden>Pause</button>
+    <div id="powerRow" aria-live="polite"></div>
+    <div id="turnPrompt" hidden></div>
+    <div id="tutorial" hidden></div>
+    <div id="fpsMeter" hidden></div>
+    <div id="touchPad" hidden>
+      <button type="button" data-act="left" aria-label="Move left">Left</button>
+      <button type="button" data-act="jump" aria-label="Jump">Jump</button>
+      <button type="button" data-act="slide" aria-label="Slide">Slide</button>
+      <button type="button" data-act="right" aria-label="Move right">Right</button>
+    </div>
+
+    <section class="panel" id="menu">
+      <h1>RELIC RUSH</h1>
+      <p class="subtitle">Canopy of the Lost</p>
+      <p class="lead">Sprint the mossy causeways of a forgotten jungle city. Gather sun-gold relics, ride the wind, and stay ahead of the stone warden.</p>
+      <p class="help">Best score: <strong id="menuBest">0</strong></p>
+      <div class="row">
+        <button class="btn" id="playBtn" type="button">Start run</button>
+      </div>
+      <p class="help">Swipe or use arrows / WASD. Up or Space jumps. Down slides. Esc pauses.</p>
+      <div class="settings">
+        <label>Quality
+          <select id="qualitySelect">
+            <option value="auto">Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label>Reduce camera motion
+          <input id="motionToggle" type="checkbox">
+        </label>
+      </div>
+      <p class="fine">Original game. Runs offline after load. Best scores stay on this device. Quality changes apply after reload.</p>
+    </section>
+
+    <section class="panel" id="pausePanel" hidden>
+      <h1>Paused</h1>
+      <p class="lead">The canopy holds its breath.</p>
+      <div class="row">
+        <button class="btn" id="resumeBtn" type="button">Resume</button>
+        <button class="btn secondary" id="quitBtn" type="button">Menu</button>
+      </div>
+    </section>
+
+    <section class="panel" id="overPanel" hidden>
+      <h1>Run over</h1>
+      <p id="newBest" hidden>NEW BEST</p>
+      <p class="lead">Score <strong id="overScore">0</strong> · Best <strong id="overBest">0</strong></p>
+      <p class="help">Distance <strong id="overDist">0 m</strong> · Relics <strong id="overCoins">0</strong> · Idols <strong id="overGems">0</strong></p>
+      <div class="row">
+        <button class="btn" id="retryBtn" type="button">Run again</button>
+        <button class="btn secondary" id="menuBtn" type="button">Menu</button>
+      </div>
+    </section>
+
+    <section class="panel" id="fallback" hidden>
+      <h1>WebGL needed</h1>
+      <p class="lead">Relic Rush needs WebGL to draw the ruins. Try the latest Safari or Chrome, and turn off Low Power Mode if the canvas stays blank.</p>
+    </section>
+
+    <section class="panel" id="errorPanel" hidden>
+      <h1>Could not start</h1>
+      <p class="lead" id="errorText">Please reload the page.</p>
+    </section>
+  </div>
+  <noscript>
+    <p style="color:#fff;padding:24px">Relic Rush needs JavaScript.</p>
+  </noscript>
+  <script type="module" src="game/js/main.js"></script>
+</body>
+</html>
