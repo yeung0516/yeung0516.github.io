@@ -25,8 +25,11 @@ import {
   scoreMarginGrowth,
   scoreMomentum,
   scorePutCall,
+  scoreSmallCapWeakness,
   scoreVix,
   scoreYieldCurve,
+  alignedRatioReturn,
+  FITTED_WEIGHTS_2026_12_06,
   weightSum,
 } from "../src/scoring.js";
 import { assembleSnapshot, buildChart, deriveLatest, flowReading, socialReading } from "../src/publish.js";
@@ -36,7 +39,11 @@ test("weights are unique, positive, and sum to 1", () => {
   assert.equal(Object.hasOwn(WEIGHTS, "capitalFlow"), false);
   assert.equal(Object.hasOwn(WEIGHTS, "shortInterest"), false);
   const artifact = JSON.parse(readFileSync(new URL("../research/weights.json", import.meta.url), "utf8"));
-  assert.deepEqual(WEIGHTS, artifact.weights);
+  assert.deepEqual(FITTED_WEIGHTS_2026_12_06, artifact.weights);
+  assert.equal(WEIGHTS.smallCapWeakness, 0.05);
+  for (const [id, fitted] of Object.entries(FITTED_WEIGHTS_2026_12_06)) {
+    assert.equal(WEIGHTS[id], Math.round(fitted * 0.95 * 1e6) / 1e6);
+  }
   assert.equal(FACTOR_META.length, Object.keys(WEIGHTS).length);
   for (const factor of FACTOR_META) {
     assert.equal(factor.weight, WEIGHTS[factor.id]);
@@ -73,6 +80,9 @@ test("component scores follow the documented anchors", () => {
   assert.equal(scoreFedChange(5), 100);
   assert.equal(scoreDollarChange(-3), 0);
   assert.equal(scoreDollarChange(8), 100);
+  assert.equal(scoreSmallCapWeakness(4), 0);
+  assert.equal(scoreSmallCapWeakness(-10), 100);
+  assert.equal(scoreSmallCapWeakness(-3), 30);
   assert.equal(scoreClaimsRatio(150, 100), 100);
   assert.equal(scoreMarginGrowth(-10), 0);
   assert.equal(scoreMarginGrowth(40), 100);
@@ -260,6 +270,31 @@ test("expired social and flow components are left out before averaging", () => {
   }, { BOGZ1FL663067003Q: margin }, "2026-12-05T00:00:00.000Z");
   assert.equal(flows.asOf, margin.at(-1)[0]);
   assert.equal(flows.details.parts.some((part) => part.name.includes("insider")), false);
+});
+
+test("small-cap weakness uses the 63-session IWM/SPY ratio and omits a short history", () => {
+  const spy = Array.from({ length: 70 }, (_, index) => bar(index, 100));
+  const iwm = Array.from({ length: 70 }, (_, index) => bar(index, index < 10 ? 100 : 90));
+  const relative = alignedRatioReturn(iwm, spy, 63);
+  assert.ok(relative.percent < -9);
+  const latest = deriveLatest({
+    bars: [],
+    tlt: [],
+    iwm,
+    spy,
+    series: {},
+  }, "2026-12-05T00:00:00Z");
+  assert.equal(latest.factors.smallCapWeakness.source, "Yahoo Finance IWM and SPY");
+  assert.ok(Math.abs(latest.factors.smallCapWeakness.score - 100) < 1e-9);
+
+  const missing = deriveLatest({
+    bars: [],
+    tlt: [],
+    iwm: iwm.slice(0, 10),
+    spy,
+    series: {},
+  }, "2026-12-05T00:00:00Z");
+  assert.equal(missing.factors.smallCapWeakness, undefined);
 });
 
 test("VIX history keeps a newer fallback after a longer FRED series", () => {

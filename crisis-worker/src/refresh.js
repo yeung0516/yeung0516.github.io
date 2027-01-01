@@ -22,28 +22,42 @@ import { scorePosts, scoreStocktwits } from "./sentiment.js";
 import {
   BROWSER_HEADERS,
   CNN_HEADERS,
+  CAPE_CSV_URLS,
   FRED_SERIES,
   HISTORY_SYMBOLS,
   HISTORY_WINDOWS,
+  MARKET_SYMBOLS,
   SECTORS,
+  SMALL_CAP_KEEP,
+  UMICH_CSV_URL,
   fetchUpstream,
+  fredCsvUrl,
   fredObservationsUrl,
+  nyFedEffrUrl,
+  parseCapeCsv,
   parseCnn,
   parseEconomicIndicator,
   parseFinnhubInsider,
   parseFinnhubNews,
+  parseFredCsv,
   parseFredObservations,
   parseFunding,
   parseInsiderTrades,
   parseJson,
   parseMultplCape,
+  parseNyFedEffr,
   parseReddit,
   parseStocktwits,
   parseTreasurySpreads,
+  parseTreasuryYieldCsv,
   parseTrends,
+  parseUmichCsv,
   parseYahooChart,
   parseYahooSpark,
   redactSecrets,
+  seriesIsCurrent,
+  treasuryYieldCsvUrl,
+  yahooChartUrl,
   yahooHistoryUrl,
   yahooSparkUrl,
 } from "./sources.js";
@@ -93,11 +107,11 @@ function listDue(meta, env, now, force) {
   consider({ name: "cnn", provider: "cnn" });
   consider({ name: "stocktwits", provider: "stocktwits" });
   consider({ name: "reddit", provider: "reddit" });
-  if (env.FRED_API_KEY) {
+  // Keyless fredgraph CSV is enough to refresh a series. The API key is used
+  // first when it is present, then the CSV if the API call fails.
+  {
     const series = nextFred(meta, now, force);
     if (series) peers.push({ name: "fred", provider: "fred", series });
-  } else {
-    noteMissing(meta, "fred", "FRED_API_KEY", now);
   }
   consider({ name: "polygon", provider: "polygon", secret: "POLYGON_API_KEY" });
   consider({ name: "fmp", provider: "fmp", secret: "FMP_API_KEY" });
@@ -124,14 +138,28 @@ function listDue(meta, env, now, force) {
 }
 
 function nextFred(meta, now, force) {
+  const dueSeries = [];
   for (let offset = 0; offset < FRED_SERIES.length; offset += 1) {
     const series = FRED_SERIES[(meta.fredCursor + offset) % FRED_SERIES.length];
-    if (due(meta, `fred:${series.id}`, now, force)) return series;
+    if (due(meta, `fred:${series.id}`, now, force)) dueSeries.push(series);
   }
-  return null;
+  if (!dueSeries.length) return null;
+  dueSeries.sort((a, b) => {
+    const aSuccess = meta.tasks[`fred:${a.id}`]?.lastSuccess || "";
+    const bSuccess = meta.tasks[`fred:${b.id}`]?.lastSuccess || "";
+    if (!aSuccess && bSuccess) return -1;
+    if (aSuccess && !bSuccess) return 1;
+    return String(aSuccess).localeCompare(String(bSuccess));
+  });
+  return dueSeries[0];
 }
 
 async function getJson(fetchImpl, url, label, headers) {
+  const text = await getText(fetchImpl, url, label, headers);
+  return parseJson(text, label);
+}
+
+async function getText(fetchImpl, url, label, headers) {
   let response;
   try {
     response = await fetchUpstream(fetchImpl, url, { headers, timeoutMs: 15000 });
@@ -144,7 +172,7 @@ async function getJson(fetchImpl, url, label, headers) {
     failure.status = response.status;
     throw failure;
   }
-  return parseJson(response.text, label);
+  return response.text;
 }
 
 export async function runOne(env, { force = false, now = new Date(), fetchImpl = globalThis.fetch } = {}) {
@@ -230,7 +258,7 @@ async function execute(plan, ctx) {
 }
 
 async function taskYahooMarket(plan, ctx) {
-  const json = await getJson(ctx.fetchImpl, yahooSparkUrl(["^GSPC", "^VIX", "TLT"], "1y"), "Yahoo market", BROWSER_HEADERS);
+  const json = await getJson(ctx.fetchImpl, yahooSparkUrl(MARKET_SYMBOLS, "1y"), "Yahoo market", BROWSER_HEADERS);
   const parsed = parseYahooSpark(json);
   if (!parsed["^GSPC"]?.length) throw new Error("Yahoo market response had no S&P 500 prices.");
   await mergeBars(ctx.env.DB, "bars:GSPC", parsed["^GSPC"], ctx.nowIso);
@@ -238,9 +266,41 @@ async function taskYahooMarket(plan, ctx) {
     await mergePoints(ctx.env.DB, "series:VIX_YAHOO", parsed["^VIX"].map((bar) => [bar.date, bar.close]), ctx.nowIso);
   }
   if (parsed.TLT?.length) await mergeBars(ctx.env.DB, "bars:TLT", parsed.TLT, ctx.nowIso);
+  await storeSmallCapBars(ctx, parsed.IWM, parsed.SPY);
   ctx.meta.dirtyChart = true;
   mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 6 * HOUR });
   return { status: "ok", changed: true };
+}
+
+async function storeSmallCapBars(ctx, iwmBars, spyBars) {
+  let iwm = iwmBars || [];
+  let spy = spyBars || [];
+  if (iwm.length < 64 || spy.length < 64) {
+    const fetched = await fetchAdjustedPair(ctx);
+    if (fetched.iwm.length) iwm = fetched.iwm;
+    if (fetched.spy.length) spy = fetched.spy;
+  } else {
+    const fetched = await fetchAdjustedPair(ctx);
+    if (fetched.iwm.length >= 64) iwm = fetched.iwm;
+    if (fetched.spy.length >= 64) spy = fetched.spy;
+  }
+  if (iwm.length) await mergeBars(ctx.env.DB, "bars:IWM", iwm.slice(-SMALL_CAP_KEEP), ctx.nowIso);
+  if (spy.length) await mergeBars(ctx.env.DB, "bars:SPY", spy.slice(-SMALL_CAP_KEEP), ctx.nowIso);
+}
+
+async function fetchAdjustedPair(ctx) {
+  const out = { iwm: [], spy: [] };
+  for (const [symbol, key] of [["IWM", "iwm"], ["SPY", "spy"]]) {
+    const gate = await tryConsume(ctx.env.DB, "yahoo", ctx.now);
+    if (!gate.ok) break;
+    try {
+      const json = await getJson(ctx.fetchImpl, yahooChartUrl(symbol, "1y"), `Yahoo ${symbol}`, BROWSER_HEADERS);
+      out[key] = parseYahooChart(json).bars;
+    } catch {
+      // Spark closes remain the fallback when the adjusted chart is unavailable.
+    }
+  }
+  return out;
 }
 
 async function taskYahooBreadth(plan, ctx) {
@@ -343,26 +403,139 @@ async function taskReddit(plan, ctx) {
 
 async function taskFred(plan, ctx) {
   const series = plan.series;
-  const json = await getJson(
-    ctx.fetchImpl,
-    fredObservationsUrl(series.id, ctx.env.FRED_API_KEY),
-    `FRED ${series.id}`,
-    { Accept: "application/json" },
-  );
-  const points = parseFredObservations(json);
-  if (!points.length) throw new Error(`FRED ${series.id} returned no observations.`);
-  await mergePoints(ctx.env.DB, `series:${series.id}`, points, ctx.nowIso);
+  const fetched = await fetchFredSeries(ctx, series.id);
+  if (!fetched.points.length) throw new Error(`FRED ${series.id} returned no observations.`);
+  await mergePoints(ctx.env.DB, `series:${series.id}`, fetched.points, ctx.nowIso);
   const sources = (await readDoc(ctx.env.DB, "sources")) || {};
-  if (series.id === "T10Y2Y") sources.curveSource = "FRED T10Y2Y";
-  if (series.id === "ICSA") sources.claimsSource = "FRED ICSA";
-  if (series.id === "UMCSENT") sources.consumerSource = "FRED UMCSENT";
+  if (series.id === "T10Y2Y") sources.curveSource = fetched.source;
+  if (series.id === "ICSA") sources.claimsSource = fetched.source;
+  if (series.id === "UMCSENT") sources.consumerSource = fetched.source;
+  if (series.id === "DFF") sources.fedSource = fetched.source;
+  if (series.id === "DTWEXBGS") sources.dollarSource = fetched.source;
+  if (series.id === "BAMLH0A0HYM2") sources.creditSource = fetched.source;
+  if (series.id === "STLFSI4") sources.stressSource = fetched.source;
   await writeDoc(ctx.env.DB, "sources", sources, ctx.nowIso);
   if (["VIXCLS", "BAMLH0A0HYM2", "T10Y2Y"].includes(series.id)) ctx.meta.dirtyChart = true;
   const cursor = FRED_SERIES.findIndex((item) => item.id === series.id);
   ctx.meta.fredCursor = (cursor + 1) % FRED_SERIES.length;
   mark(ctx.meta, `fred:${series.id}`, ctx.now, { ok: true, delay: 2 * DAY });
   mark(ctx.meta, "fred", ctx.now, { ok: true, delay: 0 });
-  return { status: "ok", changed: true, detail: series.id };
+  return { status: "ok", changed: true, detail: `${series.id} ${fetched.source}` };
+}
+
+async function fetchFredSeries(ctx, seriesId) {
+  const errors = [];
+  if (ctx.env.FRED_API_KEY) {
+    try {
+      const json = await getJson(
+        ctx.fetchImpl,
+        fredObservationsUrl(seriesId, ctx.env.FRED_API_KEY),
+        `FRED ${seriesId}`,
+        { Accept: "application/json" },
+      );
+      const points = parseFredObservations(json);
+      if (points.length) return withConsumerOverlay(ctx, seriesId, points, `FRED ${seriesId}`);
+      errors.push(`FRED ${seriesId} API returned no observations.`);
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
+  try {
+    const text = await getText(ctx.fetchImpl, fredCsvUrl(seriesId), `FRED CSV ${seriesId}`, {
+      ...BROWSER_HEADERS,
+      Accept: "text/csv,text/plain,*/*",
+    });
+    const points = parseFredCsv(text);
+    if (points.length) return withConsumerOverlay(ctx, seriesId, points, `FRED CSV ${seriesId}`);
+    errors.push(`FRED CSV ${seriesId} returned no observations.`);
+  } catch (error) {
+    errors.push(error.message);
+  }
+  const fallback = await fetchSeriesFallback(ctx, seriesId);
+  if (fallback?.points?.length) return fallback;
+  throw new Error(errors[0] || `FRED ${seriesId} returned no observations.`);
+}
+
+async function withConsumerOverlay(ctx, seriesId, points, source) {
+  if (seriesId !== "UMCSENT") return { points, source };
+  const umich = await fetchUmich(ctx);
+  if (!umich.length) return { points, source };
+  const map = new Map(points.map((point) => [point[0], point]));
+  for (const point of umich) map.set(point[0], point);
+  const merged = [...map.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const originalLast = points[points.length - 1]?.[0] || "";
+  const mergedLast = merged[merged.length - 1]?.[0] || "";
+  return { points: merged, source: mergedLast > originalLast ? "University of Michigan SCA" : source };
+}
+
+async function fetchUmich(ctx) {
+  const gate = await tryConsume(ctx.env.DB, "umich", ctx.now);
+  if (!gate.ok) return [];
+  try {
+    const text = await getText(ctx.fetchImpl, UMICH_CSV_URL, "Michigan sentiment", {
+      ...BROWSER_HEADERS,
+      Accept: "text/csv,text/plain,*/*",
+    });
+    const points = parseUmichCsv(text);
+    if (points.length) {
+      const sources = (await readDoc(ctx.env.DB, "sources")) || {};
+      sources.consumerOverlay = "University of Michigan SCA";
+      await writeDoc(ctx.env.DB, "sources", sources, ctx.nowIso);
+    }
+    return points;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchSeriesFallback(ctx, seriesId) {
+  if (seriesId === "T10Y2Y") return fetchTreasuryCurve(ctx);
+  if (seriesId === "DFF") return fetchNyFedEffr(ctx);
+  if (seriesId === "DTWEXBGS") return fetchYahooDollar(ctx);
+  if (seriesId === "UMCSENT") {
+    const points = await fetchUmich(ctx);
+    return points.length ? { points, source: "University of Michigan SCA" } : null;
+  }
+  return null;
+}
+
+async function fetchTreasuryCurve(ctx) {
+  const year = Number(ctx.nowIso.slice(0, 4));
+  const points = [];
+  for (const value of [year - 1, year]) {
+    const gate = await tryConsume(ctx.env.DB, "treasury", ctx.now);
+    if (!gate.ok) break;
+    try {
+      const text = await getText(ctx.fetchImpl, treasuryYieldCsvUrl(value), `Treasury ${value}`, {
+        ...BROWSER_HEADERS,
+        Accept: "text/csv,text/plain,*/*",
+      });
+      points.push(...parseTreasuryYieldCsv(text));
+    } catch {
+      // One missing year still leaves the other year's curve usable.
+    }
+  }
+  const merged = [...new Map(points.map((point) => [point[0], point])).values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return merged.length ? { points: merged, source: "US Treasury yield curve" } : null;
+}
+
+async function fetchNyFedEffr(ctx) {
+  const gate = await tryConsume(ctx.env.DB, "nyfed", ctx.now);
+  if (!gate.ok) return null;
+  const end = ctx.nowIso.slice(0, 10);
+  const start = new Date(ctx.now.getTime() - 400 * DAY).toISOString().slice(0, 10);
+  const json = await getJson(ctx.fetchImpl, nyFedEffrUrl(start, end), "NY Fed EFFR", { Accept: "application/json" });
+  const points = parseNyFedEffr(json);
+  return points.length ? { points, source: "NY Fed EFFR" } : null;
+}
+
+async function fetchYahooDollar(ctx) {
+  const gate = await tryConsume(ctx.env.DB, "yahoo", ctx.now);
+  if (!gate.ok) return null;
+  const json = await getJson(ctx.fetchImpl, yahooChartUrl("DX-Y.NYB", "1y"), "Yahoo DX-Y.NYB", BROWSER_HEADERS);
+  const bars = parseYahooChart(json).bars;
+  const points = bars.map((bar) => [bar.date, bar.close]);
+  return points.length ? { points, source: "Yahoo Finance DX-Y.NYB" } : null;
 }
 
 async function taskPolygon(plan, ctx) {
@@ -421,21 +594,26 @@ async function refreshOneFmpFallback(ctx, sources) {
     const existing = (await readDoc(ctx.env.DB, `series:${slot.id}`)) || [];
     const owner = sources[slot.noteKey] || "";
     const fmpOwns = owner === slot.label;
-    const fredOwns = owner.startsWith("FRED");
-    if (fredOwns || (existing.length && !fmpOwns && owner)) continue;
-    if (existing.length && !fmpOwns && !owner) continue;
+    const officialOwns = /^(FRED|US Treasury|University of Michigan|NY Fed|Yahoo Finance)/.test(owner);
+    if (officialOwns && seriesIsCurrent(existing, ctx.nowIso, slot.kind === "curve" ? 10 : 60)) continue;
+    if (existing.length && seriesIsCurrent(existing, ctx.nowIso, slot.kind === "curve" ? 10 : 60) && !fmpOwns && owner) continue;
+    if (existing.length && !seriesIsCurrent(existing, ctx.nowIso, slot.kind === "curve" ? 10 : 60) && fmpOwns) {
+      // A truncated FMP page is not a current series. Leave the slot for FRED,
+      // Treasury, or Michigan, and do not refresh the stale FMP window.
+      continue;
+    }
     const gate = await tryConsume(ctx.env.DB, "fmp", ctx.now);
     ctx.meta.fmpCursor = (start + offset + 1) % slots.length;
     if (!gate.ok) return;
     if (slot.kind === "curve") {
       const json = await getJson(
         ctx.fetchImpl,
-        `https://financialmodelingprep.com/stable/treasury-rates?from=2016-01-01&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
+        `https://financialmodelingprep.com/stable/treasury-rates?from=2016-01-01&to=${ctx.nowIso.slice(0, 10)}&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
         "FMP treasury",
         { Accept: "application/json" },
       );
       const points = parseTreasurySpreads(json);
-      if (!points.length) return;
+      if (!points.length || !seriesIsCurrent(points, ctx.nowIso, 10)) return;
       await mergePoints(ctx.env.DB, "series:T10Y2Y", points, ctx.nowIso);
       sources.curveSource = slot.label;
       ctx.meta.dirtyChart = true;
@@ -443,12 +621,13 @@ async function refreshOneFmpFallback(ctx, sources) {
     }
     const json = await getJson(
       ctx.fetchImpl,
-      `https://financialmodelingprep.com/stable/economic-indicators?name=${slot.indicator}&from=2014-01-01&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
+      `https://financialmodelingprep.com/stable/economic-indicators?name=${slot.indicator}&from=2014-01-01&to=${ctx.nowIso.slice(0, 10)}&apikey=${encodeURIComponent(ctx.env.FMP_API_KEY)}`,
       slot.label,
       { Accept: "application/json" },
     );
     const points = parseEconomicIndicator(json);
-    if (!points.length) return;
+    const maxAge = slot.id === "ICSA" ? 30 : 60;
+    if (!points.length || !seriesIsCurrent(points, ctx.nowIso, maxAge)) return;
     await mergePoints(ctx.env.DB, `series:${slot.id}`, points, ctx.nowIso);
     sources[slot.noteKey] = slot.label;
     return;
@@ -510,26 +689,49 @@ async function taskSerpapi(plan, ctx) {
 }
 
 async function taskShiller(plan, ctx) {
-  let response;
+  const errors = [];
   try {
-    response = await fetchUpstream(ctx.fetchImpl, "https://www.multpl.com/shiller-pe/table/by-month", {
+    const response = await fetchUpstream(ctx.fetchImpl, "https://www.multpl.com/shiller-pe/table/by-month", {
       headers: BROWSER_HEADERS,
       timeoutMs: 12000,
     });
+    if (!response.ok) throw new Error(`Shiller CAPE HTTP ${response.status}`);
+    const value = parseMultplCape(response.text);
+    if (!Number.isFinite(value)) throw new Error("Shiller CAPE page did not include a current value.");
+    await writeDoc(ctx.env.DB, "cape", {
+      value,
+      asOf: ctx.nowIso.slice(0, 10),
+      source: "Multpl Shiller PE",
+    }, ctx.nowIso);
+    mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 7 * DAY });
+    return { status: "ok", changed: true };
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("Shiller CAPE timed out.");
-    throw error;
+    errors.push(error?.name === "AbortError" ? "Shiller CAPE timed out." : error.message);
   }
-  if (!response.ok) throw new Error(`Shiller CAPE HTTP ${response.status}`);
-  const value = parseMultplCape(response.text);
-  if (!Number.isFinite(value)) throw new Error("Shiller CAPE page did not include a current value.");
-  await writeDoc(ctx.env.DB, "cape", {
-    value,
-    asOf: ctx.nowIso.slice(0, 10),
-    source: "Multpl Shiller PE",
-  }, ctx.nowIso);
-  mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 7 * DAY });
-  return { status: "ok", changed: true };
+
+  for (const candidate of CAPE_CSV_URLS) {
+    const gate = await tryConsume(ctx.env.DB, "capeCsv", ctx.now);
+    if (!gate.ok) break;
+    try {
+      const text = await getText(ctx.fetchImpl, candidate.url, candidate.source, {
+        ...BROWSER_HEADERS,
+        Accept: "text/csv,text/plain,*/*",
+      });
+      const points = parseCapeCsv(text);
+      const last = points[points.length - 1];
+      if (!last || !seriesIsCurrent(points, ctx.nowIso, 45)) continue;
+      await writeDoc(ctx.env.DB, "cape", {
+        value: last[1],
+        asOf: last[0],
+        source: candidate.source,
+      }, ctx.nowIso);
+      mark(ctx.meta, plan.name, ctx.now, { ok: true, delay: 7 * DAY });
+      return { status: "ok", changed: true, detail: candidate.source };
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
+  throw new Error(errors[0] || "Shiller CAPE page did not include a current value.");
 }
 
 function backupDocId(symbol) {

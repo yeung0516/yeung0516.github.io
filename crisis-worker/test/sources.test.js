@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { scorePosts, scoreStocktwits, scoreText } from "../src/sentiment.js";
 import {
   parseCnn,
+  parseCapeCsv,
+  parseFredCsv,
   parseFredObservations,
   parseFunding,
+  parseNyFedEffr,
+  parseTreasuryYieldCsv,
+  parseUmichCsv,
   parseInsiderTrades,
   parseMultplCape,
   parseStocktwits,
@@ -77,4 +83,29 @@ test("parsers keep the fields the score needs", () => {
     { transactionType: "A-Award" },
   ]), { buys: 1, sells: 1, sampled: 3 });
   assert.equal(parseMultplCape('<td>Current</td><td>39.50</td>'), 39.5);
+
+  const fredCsv = readFileSync(new URL("./fixtures/fred_t10y2y.csv", import.meta.url), "utf8");
+  const curve = parseFredCsv(fredCsv);
+  assert.equal(curve.at(-1)[0], "2026-12-31");
+  assert.equal(curve.at(-1)[1], 0.23);
+  assert.equal(curve.some((point) => point[0] === "2026-12-25"), false);
+
+  const treasury = parseTreasuryYieldCsv(readFileSync(new URL("./fixtures/treasury_yield_2026.csv", import.meta.url), "utf8"));
+  assert.equal(treasury.at(-1)[0], "2026-12-31");
+  assert.equal(treasury.at(-1)[1], 0.23);
+
+  const umich = parseUmichCsv(readFileSync(new URL("./fixtures/umich_tbmics.csv", import.meta.url), "utf8"));
+  assert.deepEqual(umich.at(-1), ["2026-12-01", 56.4]);
+
+  const cape = parseCapeCsv(readFileSync(new URL("./fixtures/cape_eco3min.csv", import.meta.url), "utf8"));
+  assert.equal(cape.at(-1)[0], "2026-12-01");
+  assert.ok(Math.abs(cape.at(-1)[1] - 38.33) < 0.01);
+
+  const effr = parseNyFedEffr(JSON.parse(readFileSync(new URL("./fixtures/nyfed_effr.json", import.meta.url), "utf8")));
+  assert.equal(effr.at(-1)[0], "2026-12-30");
+  assert.equal(effr.at(-1)[1], 4.14);
+
+  const iwm = parseYahooChart(JSON.parse(readFileSync(new URL("./fixtures/yahoo_iwm_chart.json", import.meta.url), "utf8")));
+  assert.ok(iwm.bars.length >= 64);
+  assert.ok(iwm.bars.at(-1).close > 0);
 });

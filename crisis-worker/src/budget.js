@@ -46,6 +46,18 @@ export const BUDGETS = {
   shiller: [
     { kind: "day", limit: 2 },
   ],
+  treasury: [
+    { kind: "day", limit: 4 },
+  ],
+  nyfed: [
+    { kind: "day", limit: 4 },
+  ],
+  umich: [
+    { kind: "day", limit: 2 },
+  ],
+  capeCsv: [
+    { kind: "day", limit: 4 },
+  ],
   // One wake reads breadth, weekly capital flow, and a single backup.
   marketData: [
     { kind: "day", limit: 12 },
