@@ -22,8 +22,10 @@ import {
   scoreFundingGap,
   scoreMomentum,
   scorePutCall,
+  scoreSmallCapWeakness,
   scoreVix,
   scoreYieldCurve,
+  alignedRatioReturn,
   trailingMedian,
   yoyPercent,
   changeOverDays,
@@ -45,6 +47,8 @@ const NOTES = [
   "FMP 免費計劃不包含 13F；Finnhub 的基金持倉是付費端點。兩者都不會被呼叫。資金因子使用 Z.1 基金淨買入，以及兩個免費計劃實際提供的內部人數據。",
   "行業廣度優先採用指數成分的上漲占比和站上 200 日均線的占比。週資金淨流併入資金因子。短倉只存研究，不計入分數。",
   "Stooq 對這類伺服器回傳瀏覽器驗證頁，不再作為價格來源。價格來自 Yahoo Finance 圖表。",
+  "小型股相對弱勢比較 IWM 與 SPY 近 63 個交易日的相對報酬。價格來自 Yahoo Finance。缺 IWM 或 SPY 時這項不計入綜合分數。",
+  "FRED 序列優先使用既有 API 金鑰；金鑰失敗或未設定時改讀免金鑰的 FRED CSV。收益率曲線可改用美國財政部每日曲線，聯邦基金利率可改用紐約聯儲 EFFR，美元可改用 Yahoo Finance DX-Y.NYB，消費者信心可改用密歇根大學調查，CAPE 在 Multpl 失敗時改讀公開的席勒 CAPE CSV。",
   "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
 ];
 
@@ -152,7 +156,7 @@ export function scoreStoredFactor(id, context) {
   if (id === "creditSpread") {
     const point = lastPoint(context.series.BAMLH0A0HYM2);
     if (!point) return null;
-    return ok(point[1], point[0], "FRED BAMLH0A0HYM2", `${point[1].toFixed(2)}%`, scoreCreditSpread(point[1]));
+    return ok(point[1], point[0], context.notes.creditSource || "FRED BAMLH0A0HYM2", `${point[1].toFixed(2)}%`, scoreCreditSpread(point[1]));
   }
   if (id === "yieldCurve") {
     const point = lastPoint(context.series.T10Y2Y);
@@ -246,7 +250,7 @@ export function scoreStoredFactor(id, context) {
   if (id === "financialStress") {
     const point = lastPoint(context.series.STLFSI4);
     if (!point) return null;
-    return ok(point[1], point[0], "FRED STLFSI4", point[1].toFixed(2), scoreFinancialStress(point[1]));
+    return ok(point[1], point[0], context.notes.stressSource || "FRED STLFSI4", point[1].toFixed(2), scoreFinancialStress(point[1]));
   }
   if (id === "correlation") {
     const bars = context.bars || [];
@@ -275,14 +279,26 @@ export function scoreStoredFactor(id, context) {
     const change = changeOverDays(points, 182);
     const latest = lastPoint(points);
     if (change == null || !latest) return null;
-    return ok(change, latest[0], "FRED DFF", `${change >= 0 ? "+" : ""}${change.toFixed(2)} pp`, scoreFedChange(change), { level: latest[1] });
+    return ok(change, latest[0], context.notes.fedSource || "FRED DFF", `${change >= 0 ? "+" : ""}${change.toFixed(2)} pp`, scoreFedChange(change), { level: latest[1] });
   }
   if (id === "dollar") {
     const points = context.series.DTWEXBGS || [];
     const pct = percentChangeOverDays(points, 92);
     const latest = lastPoint(points);
     if (pct == null || !latest) return null;
-    return ok(pct, latest[0], "FRED DTWEXBGS", `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`, scoreDollarChange(pct), { level: latest[1] });
+    return ok(pct, latest[0], context.notes.dollarSource || "FRED DTWEXBGS", `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`, scoreDollarChange(pct), { level: latest[1] });
+  }
+  if (id === "smallCapWeakness") {
+    const relative = alignedRatioReturn(context.iwm || [], context.spy || [], 63);
+    if (!relative) return null;
+    return ok(
+      relative.percent,
+      relative.asOf,
+      "Yahoo Finance IWM and SPY",
+      `${relative.percent >= 0 ? "+" : ""}${relative.percent.toFixed(1)}%`,
+      scoreSmallCapWeakness(relative.percent),
+      { ratio: relative.ratio },
+    );
   }
   return null;
 }
@@ -467,6 +483,9 @@ export function providerStatus(meta, env = {}, nowIso) {
     ["finnhub", "Finnhub", "FINNHUB_API_KEY"],
     ["serpapi", "SerpAPI Google Trends", "SERPAPI_API_KEY"],
     ["shiller", "Multpl Shiller CAPE", null],
+    ["treasury", "US Treasury yield curve", null],
+    ["nyfed", "NY Fed EFFR", null],
+    ["umich", "University of Michigan SCA", null],
   ];
   return specs.map(([id, name, secret]) => {
     const task = matchingTask(meta, id);
@@ -494,6 +513,8 @@ export async function loadStored(db) {
   const ids = [
     "bars:GSPC",
     "bars:TLT",
+    "bars:IWM",
+    "bars:SPY",
     "series:VIXCLS",
     "series:VIX_YAHOO",
     "series:VIX_CNN",
@@ -528,6 +549,8 @@ export async function loadStored(db) {
   }
   return {
     bars: docs["bars:GSPC"] || [],
+    iwm: docs["bars:IWM"] || [],
+    spy: docs["bars:SPY"] || [],
     spyBackup: docs["bars:SPY_MD"] || [],
     vixyBackup: docs["bars:VIXY_MD"] || [],
     tlt: docs["bars:TLT"] || [],

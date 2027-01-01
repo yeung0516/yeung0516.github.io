@@ -39,7 +39,7 @@ npx wrangler secret put MARKET_DATA_PRIVATE_KEY
 
 `POLYGON_API_KEY` is the Massive key from the former Polygon account. The funding request goes to `api.massive.com`.
 
-Until a secret is present, that provider is skipped and its factors stay unavailable. Yahoo, CNN, StockTwits, and the Shiller page attempt do not need a key. Reddit is requested, but datacenter addresses often receive HTTP 403; the factor then uses whichever social source succeeded.
+Until a secret is present, that keyed provider is skipped and its factors stay unavailable. FRED is the exception: if `FRED_API_KEY` is missing or the API call fails, the Worker reads the keyless `fredgraph.csv` file for that series. Yahoo, CNN, StockTwits, Treasury, NY Fed, Michigan sentiment, and the CAPE CSV fallbacks do not need a key. Reddit is requested, but datacenter addresses often receive HTTP 403; the factor then uses whichever social source succeeded.
 
 ## Bindings
 
@@ -68,7 +68,7 @@ Counters live in D1. A call that would reach the cap is not sent. The caps are s
 | FMP | 250 calls/day | 10/minute and 200/day |
 | Massive / Polygon | 5 requests/minute on an unsubscribed asset class | 4/minute and 40/day |
 | SerpAPI | 100/month in the task brief; the pricing page has also listed 250 | 40/month, and at most one search a week |
-| CNN, StockTwits, Reddit, Yahoo, Multpl | No documented free key; polite caps | See `src/budget.js` |
+| CNN, StockTwits, Reddit, Yahoo, Multpl, Treasury, NY Fed, Michigan, CAPE CSV | No documented free key; polite caps | See `src/budget.js` |
 | market-data | Set with the three secrets above | 12/day, and at most three reads on the wake that draws this source |
 
 SerpAPI is one Google Trends timeseries for `stock market crash`, `recession`, and `bank run`. pytrends is not used.
@@ -91,7 +91,10 @@ SerpAPI is one Google Trends timeseries for `stock market crash`, `recession`, a
 | StockTwits `SPY.json` | HTTP 200, with user-labeled Bullish / Bearish. Unlabeled messages are excluded. Fewer than five labels produces no score. |
 | Reddit `.json` | HTTP 403 from this network. The Worker still requests `r/stocks/hot.json` and ignores the failure. |
 | FMP 13F and Finnhub fund ownership | Not on the free plans, so they are not requested. Free substitutes: FRED Z.1 mutual-fund and ETF equity transactions, FMP latest open-market insider trades, and Finnhub insider sentiment for SPY. |
-| Shiller CAPE | Multpl and the Yale spreadsheet did not answer from this network (TLS failure). The Worker tries Multpl weekly and leaves CAPE blank when the page has no current value. |
+| Shiller CAPE | Multpl still fails from some networks (HTTP 521 / TLS). The Worker tries Multpl first, then the Eco3min and Buffett Indicator CSV copies of the Shiller series, and leaves CAPE blank when none of those has a current value. The Yale `ie_data.xls` file on the old URL stopped in 2023 and is not used. |
+| FRED API stall | Live snapshot providers showed FRED last success on 2026-12-06 while the key remained configured. Credit, claims, stress, funds, and dollar then stayed empty. The Worker now falls back to `https://fred.stlouisfed.org/graph/fredgraph.csv?id=SERIES`. |
+| FMP treasury and sentiment pages | Free FMP responses behaved like a short first page from the requested start date. After sorting, the last points were 2016-03-31 for 10Y-2Y and 2015-01-01 for UMCSENT. Those truncated pages are rejected. Curve falls back to the Treasury daily CSV; sentiment falls back to the Michigan `tbmics.csv`. |
+| Small-cap relative weakness | IWM and SPY are read from Yahoo Finance. The score uses the 63-session percent change in IWM/SPY. |
 | Index breadth and capital flow | Optional market-data reads, labeled `market-data` on the snapshot. Breadth prefers the share of constituents rising and the share above their 200-day average. Weekly capital flow is averaged into fund flows. Short interest is stored for research and has no weight. SPY and VIXY prices are a silent backup when the primary price history is empty. |
 | SerpAPI / Finnhub / FMP / Massive | Not called until the matching secret exists. |
 

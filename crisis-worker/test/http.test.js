@@ -32,7 +32,7 @@ test("public reads are limited to the Pages origin and do not call upstream", as
     assert.equal(response.headers.get("access-control-allow-origin"), "https://yeung0516.github.io");
     assert.equal(body.version, 1);
     assert.equal(body.composite.score, null);
-    assert.equal(body.factors.length, 18);
+    assert.equal(body.factors.length, 19);
     assert.equal(called, false);
     assert.ok(Array.isArray(body.attribution));
     assert.equal(body.attribution.length, 0);
@@ -118,6 +118,7 @@ test("the composition section names every factor without feeds or citations", as
     "隔夜融資壓力",
     "初次申領失業金",
     "資金與內部人流向",
+    "小型股相對弱勢",
     "行業廣度",
     "六個月動能",
     "CNN 恐懼與貪婪",

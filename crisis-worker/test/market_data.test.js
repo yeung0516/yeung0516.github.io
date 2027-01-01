@@ -393,6 +393,9 @@ function quietMeta(extraTasks = {}) {
   for (const name of ["yahoo-market", "yahoo-breadth", "yahoo-history", "cnn", "stocktwits", "reddit", "fred", "polygon", "fmp", "finnhub", "serpapi", "shiller"]) {
     tasks[name] = { nextDue: future };
   }
+  for (const id of ["VIXCLS", "BAMLH0A0HYM2", "T10Y2Y", "DFF", "UMCSENT", "ICSA", "STLFSI4", "DTWEXBGS", "BOGZ1FL663067003Q", "BOGZ1FA653064100Q", "BOGZ1FU533064105Q"]) {
+    tasks[`fred:${id}`] = { nextDue: future };
+  }
   return {
     tasks: { ...tasks, ...extraTasks },
     history: { index: 0, done: true },

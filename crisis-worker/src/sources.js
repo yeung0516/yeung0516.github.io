@@ -14,6 +14,10 @@ export const SECTORS = ["XLK", "XLF", "XLE", "XLV", "XLI", "XLY", "XLP", "XLU", 
 
 export const HISTORY_SYMBOLS = ["^GSPC", "^VIX", "TLT"];
 
+export const MARKET_SYMBOLS = ["^GSPC", "^VIX", "TLT", "IWM", "SPY"];
+
+export const SMALL_CAP_KEEP = 80;
+
 export const HISTORY_WINDOWS = [
   ["2016-12-01", "2018-12-01"],
   ["2018-12-01", "2020-12-01"],
@@ -54,9 +58,10 @@ export function parseYahooChart(json) {
   const result = json?.chart?.result?.[0];
   if (!result?.timestamp) throw new Error("Yahoo chart did not include timestamps.");
   const quote = result.indicators?.quote?.[0] || {};
+  const adjusted = result.indicators?.adjclose?.[0]?.adjclose || [];
   const bars = [];
   for (let i = 0; i < result.timestamp.length; i += 1) {
-    const close = finite(quote.close?.[i]);
+    const close = finite(adjusted[i]) ?? finite(quote.close?.[i]);
     if (close == null || close <= 0) continue;
     bars.push({
       date: isoDateFromUnix(result.timestamp[i]),
@@ -96,6 +101,133 @@ export function parseFredObservations(json) {
   }
   points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return points;
+}
+
+export function parseFredCsv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const points = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const comma = line.indexOf(",");
+    if (comma < 0) continue;
+    const date = line.slice(0, comma).trim();
+    const raw = line.slice(comma + 1).trim();
+    if (i === 0 && /date/i.test(date)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !raw || raw === ".") continue;
+    const value = finite(raw);
+    if (value == null) continue;
+    points.push([date, value]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
+}
+
+function isoFromUsDate(value) {
+  const match = String(value || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  return `${match[3]}-${match[1].padStart(2, "0")}-${match[2].padStart(2, "0")}`;
+}
+
+export function parseTreasuryYieldCsv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
+  if (!lines.length) return [];
+  const headers = splitCsvLine(lines[0]).map((header) => header.replace(/^"|"$/g, "").trim());
+  const dateIdx = headers.findIndex((header) => /^date$/i.test(header));
+  const year2Idx = headers.findIndex((header) => /^2\s*Yr$/i.test(header));
+  const year10Idx = headers.findIndex((header) => /^10\s*Yr$/i.test(header));
+  if (dateIdx < 0 || year2Idx < 0 || year10Idx < 0) return [];
+  const points = [];
+  for (const line of lines.slice(1)) {
+    const cols = splitCsvLine(line).map((col) => col.replace(/^"|"$/g, "").trim());
+    const date = isoFromUsDate(cols[dateIdx]) || ( /^\d{4}-\d{2}-\d{2}$/.test(cols[dateIdx] || "") ? cols[dateIdx] : null);
+    const year2 = finite(cols[year2Idx]);
+    const year10 = finite(cols[year10Idx]);
+    if (!date || year2 == null || year10 == null) continue;
+    points.push([date, Math.round((year10 - year2) * 10000) / 10000]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
+}
+
+const MONTHS = {
+  january: "01", february: "02", march: "03", april: "04", may: "05", june: "06",
+  july: "07", august: "08", september: "09", october: "10", november: "11", december: "12",
+};
+
+export function parseUmichCsv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const points = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cols = splitCsvLine(line).map((col) => col.replace(/^"|"$/g, "").trim());
+    if (i === 0 && /month/i.test(cols[0] || "")) continue;
+    const month = MONTHS[String(cols[0] || "").toLowerCase()];
+    const year = String(cols[1] || "").trim();
+    const value = finite(cols[2]);
+    if (!month || !/^\d{4}$/.test(year) || value == null) continue;
+    points.push([`${year}-${month}-01`, value]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
+}
+
+export function parseCapeCsv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const points = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cols = splitCsvLine(line).map((col) => col.replace(/^"|"$/g, "").trim());
+    if (i === 0 && /date/i.test(cols[0] || "")) continue;
+    const date = String(cols[0] || "").slice(0, 10);
+    const value = finite(cols[1]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || value == null || value <= 0) continue;
+    points.push([date, value]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
+}
+
+export function parseNyFedEffr(json) {
+  const points = [];
+  for (const row of json?.refRates || []) {
+    const value = finite(row.percentRate);
+    if (!row.effectiveDate || value == null) continue;
+    points.push([String(row.effectiveDate).slice(0, 10), value]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
+}
+
+function splitCsvLine(line) {
+  const cols = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      quoted = !quoted;
+      continue;
+    }
+    if (ch === "," && !quoted) {
+      cols.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cols.push(current);
+  return cols;
+}
+
+export function seriesIsCurrent(points, nowIso, maxAgeDays) {
+  const last = points?.[points.length - 1];
+  if (!last?.[0]) return false;
+  const delta = Date.parse(`${nowIso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${last[0]}T00:00:00Z`);
+  if (!Number.isFinite(delta)) return false;
+  return delta / 86400000 <= maxAgeDays;
 }
 
 export function parseCnn(json) {
@@ -254,8 +386,41 @@ export function fredObservationsUrl(seriesId, apiKey) {
   url.searchParams.set("file_type", "json");
   url.searchParams.set("observation_start", "2014-01-01");
   url.searchParams.set("sort_order", "asc");
+  url.searchParams.set("limit", "100000");
   return url.toString();
 }
+
+export function fredCsvUrl(seriesId, start = "2014-01-01") {
+  const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
+  url.searchParams.set("id", seriesId);
+  url.searchParams.set("cosd", start);
+  return url.toString();
+}
+
+export function yahooChartUrl(symbol, range = "1y") {
+  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
+  url.searchParams.set("range", range);
+  url.searchParams.set("interval", "1d");
+  url.searchParams.set("events", "div,splits");
+  return url.toString();
+}
+
+export function treasuryYieldCsvUrl(year) {
+  return `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${year}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${year}&page&_format=csv`;
+}
+
+export function nyFedEffrUrl(startDate, endDate) {
+  const url = new URL("https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json");
+  url.searchParams.set("startDate", startDate);
+  url.searchParams.set("endDate", endDate);
+  return url.toString();
+}
+
+export const UMICH_CSV_URL = "https://www.sca.isr.umich.edu/files/tbmics.csv";
+export const CAPE_CSV_URLS = [
+  { url: "https://eco3min.fr/dataset/sp500-cape-ratio.csv", source: "Eco3min Shiller CAPE CSV" },
+  { url: "https://buffettindicator.io/shiller-cape-history.csv", source: "Buffett Indicator Shiller CAPE CSV" },
+];
 
 export function redactSecrets(value) {
   return String(value || "")

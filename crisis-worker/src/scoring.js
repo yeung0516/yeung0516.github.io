@@ -1,10 +1,11 @@
 // Weights sum to 1. Missing factors are left out and the rest are renormalized.
 // A missing factor is not scored as zero: zero would make every outage look calm.
 
-// Production weights from the 2026-12-06 forward-drawdown fit. Sum is 1.
+// Production weights: the 2026-12-06 forward-drawdown fit, each multiplied by
+// 0.95, plus smallCapWeakness at 0.05. Sum is 1.
 // capitalFlow and shortInterest stay out of this map: capital flow is a
 // fundFlows input, and short interest is research-only.
-export const WEIGHTS = {
+export const FITTED_WEIGHTS_2026_12_06 = {
   vix: 0.1567,
   creditSpread: 0.0676,
   yieldCurve: 0.0707,
@@ -23,6 +24,28 @@ export const WEIGHTS = {
   searchTrends: 0.0239,
   fedFunds: 0.0904,
   dollar: 0.0645,
+};
+
+export const WEIGHTS = {
+  vix: 0.148865,
+  creditSpread: 0.06422,
+  yieldCurve: 0.067165,
+  fundingStress: 0.060515,
+  momentum: 0.042655,
+  breadth: 0.048165,
+  initialClaims: 0.05073,
+  fearGreed: 0.037905,
+  putCall: 0.030305,
+  cape: 0.037905,
+  consumerSentiment: 0.07144,
+  financialStress: 0.02451,
+  correlation: 0.022705,
+  social: 0.022705,
+  fundFlows: 0.05035,
+  searchTrends: 0.022705,
+  fedFunds: 0.08588,
+  dollar: 0.061275,
+  smallCapWeakness: 0.05,
 };
 
 export function clampScore(value) {
@@ -135,6 +158,33 @@ export function scoreFedChange(change) {
 
 export function scoreDollarChange(percent) {
   return clampScore((Math.max(0, percent) / 8) * 100);
+}
+
+// IWM/SPY 63-trading-day percent change. Small caps lagging 10% scores 100.
+export function scoreSmallCapWeakness(relativePercent) {
+  return clampScore(Math.max(0, -relativePercent) * 10);
+}
+
+export function alignedRatioReturn(leftBars, rightBars, sessions) {
+  const right = new Map();
+  for (const bar of rightBars || []) {
+    if (bar?.date && Number.isFinite(bar.close) && bar.close > 0) right.set(bar.date, bar.close);
+  }
+  const aligned = [];
+  for (const bar of leftBars || []) {
+    const other = right.get(bar?.date);
+    if (!bar?.date || !Number.isFinite(bar.close) || bar.close <= 0 || !other) continue;
+    aligned.push({ date: bar.date, ratio: bar.close / other });
+  }
+  if (aligned.length < sessions + 1) return null;
+  const latest = aligned[aligned.length - 1];
+  const base = aligned[aligned.length - 1 - sessions];
+  if (!base.ratio) return null;
+  return {
+    percent: ((latest.ratio / base.ratio) - 1) * 100,
+    asOf: latest.date,
+    ratio: latest.ratio,
+  };
 }
 
 export function scoreMarginPercentile(percentile) {
@@ -589,6 +639,20 @@ export const FACTOR_META = [
     citation: "Lustig, H., Roussanov, N., & Verdelhan, A. (2011). Common Risk Factors in Currency Markets. Review of Financial Studies.",
     sourceUrl: "https://fred.stlouisfed.org/series/DTWEXBGS",
     thresholds: "三個月升幅 < 2% 為正常；2–5% 為警示；> 5% 為緊張。",
+  },
+  {
+    id: "smallCapWeakness",
+    weight: WEIGHTS.smallCapWeakness,
+    group: "market",
+    maxAgeDays: 10,
+    name: "小型股相對弱勢",
+    nameEN: "Small-cap relative weakness",
+    unit: "percent, three months",
+    formula: "危機分數 = max(0, −(IWM/SPY 的 63 個交易日報酬%)) × 10。小型股相對大型股落後 10% 得 100 分；小型股領先或持平得 0 分。",
+    why: "羅素 2000 相對標普 500 轉弱，代表跌勢或融資壓力不只集中在大型股。這項用 Yahoo Finance 的 IWM 與 SPY 收市價，缺資料時不計入綜合分數。",
+    citation: "Fama, E. F., & French, K. R. (1993). Common Risk Factors in the Returns on Stocks and Bonds. Journal of Financial Economics.",
+    sourceUrl: "https://finance.yahoo.com/quote/IWM/",
+    thresholds: "相對報酬 ≥ 0 為正常；落後約 3–6% 為警示；落後 10% 為滿分。",
   },
 ];
 
