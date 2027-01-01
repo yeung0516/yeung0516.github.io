@@ -1,4 +1,5 @@
 import { identityHash, kalshiRecurringShort } from "./classify.js";
+import { NEW_WINDOW_MS, RECURRING_NEW_RETENTION_MS } from "./config.js";
 
 function rowsOf(result) {
   if (!result) return [];
@@ -179,37 +180,63 @@ function bindUpdateIdentity(db, row, nowIso) {
   );
 }
 
-async function applyKnownSeries(db, rows) {
-  const need = rows.filter((row) => row?.seriesKey && (!row.category || !row.seriesFrequency));
-  if (!need.length) return;
-  const tickers = [...new Set(need.map((row) => row.seriesKey))];
-  const result = await db.prepare(
-    `SELECT ticker, category, frequency FROM series_meta WHERE platform = 'kalshi' AND ticker IN (${tickers.map(() => "?").join(",")})`,
-  ).bind(...tickers).all();
-  const known = new Map(rowsOf(result).map((row) => [row.ticker, row]));
-  for (const row of need) {
-    const meta = known.get(row.seriesKey);
-    if (!meta) continue;
-    if (!row.category && meta.category) row.category = meta.category;
-    if (!row.seriesFrequency && meta.frequency) {
-      row.seriesFrequency = String(meta.frequency).toLowerCase();
-      row.recurringShort = kalshiRecurringShort({
-        frequency: row.seriesFrequency,
-        seriesTicker: row.seriesKey,
-        category: row.category || "",
-        openAt: row.openAt,
-        closeAt: row.closeAt,
-      });
-    }
+function fillSeriesFields(row, meta) {
+  if (!meta) return;
+  if (!row.category && meta.category) row.category = meta.category;
+  if (!row.seriesFrequency && meta.frequency) {
+    row.seriesFrequency = String(meta.frequency).toLowerCase();
+    row.recurringShort = kalshiRecurringShort({
+      frequency: row.seriesFrequency,
+      seriesTicker: row.seriesKey,
+      category: row.category || "",
+      openAt: row.openAt,
+      closeAt: row.closeAt,
+    });
   }
 }
 
-export async function saveIdentities(db, rows, nowIso, generation) {
+async function applyKnownSeries(db, rows, seriesCache) {
+  const need = rows.filter((row) => row?.seriesKey && (!row.category || !row.seriesFrequency));
+  if (!need.length) return;
+  const tickers = [...new Set(need.map((row) => row.seriesKey))];
+  const missing = seriesCache
+    ? tickers.filter((ticker) => !seriesCache.has(ticker))
+    : tickers;
+  if (missing.length) {
+    const result = await db.prepare(
+      `SELECT ticker, category, frequency FROM series_meta WHERE platform = 'kalshi' AND ticker IN (${missing.map(() => "?").join(",")})`,
+    ).bind(...missing).all();
+    for (const meta of rowsOf(result)) {
+      if (seriesCache) seriesCache.set(meta.ticker, meta);
+    }
+    if (!seriesCache) {
+      const known = new Map(rowsOf(result).map((row) => [row.ticker, row]));
+      for (const row of need) fillSeriesFields(row, known.get(row.seriesKey));
+      return;
+    }
+  }
+  for (const row of need) fillSeriesFields(row, seriesCache.get(row.seriesKey));
+}
+
+// A new row whose listing is already past the retention cutoff would be
+// deactivated by expireNewMarkets in the same run, and would never appear
+// on the page. Pending rows are not covered by that cutoff.
+export function alreadyExpiredNew(row, nowIso) {
+  if (!row || row.status !== "new") return false;
+  const listed = Date.parse(row.listedAt || "");
+  const now = Date.parse(nowIso || "");
+  if (!Number.isFinite(listed) || !Number.isFinite(now)) return false;
+  const retention = row.recurringShort ? RECURRING_NEW_RETENTION_MS : NEW_WINDOW_MS;
+  return listed < now - retention;
+}
+
+export async function saveIdentities(db, rows, nowIso, generation, seriesCache) {
   const ready = rows.filter((row) => row?.id && row.title);
-  await applyKnownSeries(db, ready);
+  await applyKnownSeries(db, ready, seriesCache);
+  const writable = ready.filter((row) => !alreadyExpiredNew(row, nowIso));
   // Update first so a brand-new id is inserted once and not updated again.
-  const updated = await runBatches(db, ready.map((row) => bindUpdateIdentity(db, row, nowIso)));
-  const inserted = await runBatches(db, ready.map((row) => bindInsertIdentity(db, row, nowIso, generation)));
+  const updated = await runBatches(db, writable.map((row) => bindUpdateIdentity(db, row, nowIso)));
+  const inserted = await runBatches(db, writable.map((row) => bindInsertIdentity(db, row, nowIso, generation)));
   return updated + inserted;
 }
 
@@ -260,20 +287,27 @@ function bindUpdateTimes(db, row, nowIso) {
   );
 }
 
-export async function saveTimes(db, rows, nowIso) {
+export async function saveTimes(db, rows, nowIso, seriesCache) {
   const ready = rows.filter((row) => row?.id && row.title);
-  await applyKnownSeries(db, ready);
-  const updated = await runBatches(db, ready.map((row) => bindUpdateTimes(db, row, nowIso)));
-  const inserted = await runBatches(db, ready.map((row) => bindInsertTimes(db, row, nowIso)));
+  await applyKnownSeries(db, ready, seriesCache);
+  const writable = ready.filter((row) => !alreadyExpiredNew(row, nowIso));
+  const updated = await runBatches(db, writable.map((row) => bindUpdateTimes(db, row, nowIso)));
+  const inserted = await runBatches(db, writable.map((row) => bindInsertTimes(db, row, nowIso)));
   return updated + inserted;
 }
 
-export async function loadSeriesMap(db) {
-  const result = await db.prepare(
-    "SELECT ticker, category, frequency, title FROM series_meta WHERE platform = 'kalshi'",
-  ).bind().all();
+// Look up only the series tickers on this page. The collector memoises the
+// result for the rest of the run, including tickers that are not stored yet.
+export async function loadSeriesForTickers(db, tickers) {
+  const unique = [...new Set((tickers || []).filter(Boolean))];
   const map = new Map();
-  for (const row of rowsOf(result)) map.set(row.ticker, row);
+  for (let i = 0; i < unique.length; i += 40) {
+    const slice = unique.slice(i, i + 40);
+    const result = await db.prepare(
+      `SELECT ticker, category, frequency, title FROM series_meta WHERE platform = 'kalshi' AND ticker IN (${slice.map(() => "?").join(",")})`,
+    ).bind(...slice).all();
+    for (const row of rowsOf(result)) map.set(row.ticker, row);
+  }
   return map;
 }
 
@@ -499,18 +533,34 @@ export async function clearSeenPages(db, generation, pageCount) {
 }
 
 export async function applyDropped(db, rows, nowIso) {
-  const statements = rows.map((row) => db.prepare(`
-    UPDATE markets
-    SET status = ?, active = ?, upstream_status = ?, content_hash = ?, updated_at = ?
-    WHERE id = ?
-  `).bind(
-    row.status,
-    row.active ? 1 : 0,
-    row.upstreamStatus || "",
-    identityHash(row),
-    nowIso,
-    row.id,
-  ));
+  const statements = rows.map((row) => {
+    const status = row.status;
+    const active = row.active ? 1 : 0;
+    const upstream = row.upstreamStatus || "";
+    const hash = identityHash(row);
+    return db.prepare(`
+      UPDATE markets
+      SET status = ?, active = ?, upstream_status = ?, content_hash = ?, updated_at = ?
+      WHERE id = ?
+        AND (
+          status IS NOT ?
+          OR active IS NOT ?
+          OR upstream_status IS NOT ?
+          OR content_hash IS NOT ?
+        )
+    `).bind(
+      status,
+      active,
+      upstream,
+      hash,
+      nowIso,
+      row.id,
+      status,
+      active,
+      upstream,
+      hash,
+    );
+  });
   await runBatches(db, statements);
 }
 
