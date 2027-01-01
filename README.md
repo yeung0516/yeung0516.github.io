@@ -125,12 +125,23 @@ Cost comparison for two people taking 6 trips a year (12 lounge entries) from Ho
 ### 🏢 [Atlas II Investment Memo](atlas-ii/index.html)
 Private residential investment memo for Atlas II (擎海II, Phase 2, Yau Tong), dated 2026-11-27 for a 2026-11-28 first sale day. It asks whether to buy one two-bedroom unit under the official Group B rules (at most one specified property, after Groups AX/AZ) using the building-period payment plan (the least-discounted plan) as the decision basis. Conclusion: cautiously wait, defaulting to not buying on the Saturday, with low to low-medium conviction, unless a narrow set of conditions is met. Includes pricing, stamp duty and affordability, the outline zoning plan and Yau Tong Bay / Phase 3 context, nearby industrial and environmental factors, and conservative sea-view / floor selection. Charts and brochure, floorplan, and location images are in [`atlas-ii/charts/` and `atlas-ii/images/`](atlas-ii/index.html); sources and retrieval dates are in [`atlas-ii/sources.html`](atlas-ii/sources.html). Not an offer or solicitation.
 
+### 🏃 [Relic Rush](game.html)
+Original 3D endless runner through the jungle ruins of a lost canopy city. Auto-run three lanes, change lanes, jump, slide, and take left/right turns while a stone warden chases from behind. Collect sun-gold relics and idols, grab magnet / shield / boost / score-x2 power-ups, and chase a persisted best score. Play at [https://yeung0516.github.io/game.html](https://yeung0516.github.io/game.html).
+
+**Controls** — Swipe or Left/Right / A/D to change lanes (or to take a turn when prompted). Swipe up, Up, W, or Space to jump. Swipe down, Down, or S to slide. Esc or P pauses. On phones and tablets, on-screen Left / Jump / Slide / Right buttons are shown. The game auto-pauses when the tab is hidden.
+
+**Features** — Fixed 120 Hz physics with render interpolation, coyote time, input buffering, stumble-then-catch tension, coins/gems, combo multiplier, tutorial prompts, synthesized music and sound effects, mute and quality settings, safe-area layout, and adaptive pixel ratio.
+
+**Tech** — Static GitHub Pages only: [`game.html`](game.html) loads ES modules from [`game/`](game/) and a vendored Three.js r188 build (`game/vendor/`, MIT). No runtime CDN and no build step. Optional `?seed=` replays a run.
+
+**Browser support** — Recent Safari and Chrome on desktop, plus iPhone and iPad Safari/Chrome (WebKit) in portrait and landscape. Keyboard and mouse on desktop; touch swipes on mobile. WebGL is required.
+
 ### 🏢 [One Victoria Cove Investment Memo](one-victoria-cove/index.html)
 Private residential investment memo for One Victoria Cove (首岸, Phase 2, Hung Hom / To Kwa Wan), dated 2026-11-28. It asks whether to buy one two-bedroom unit from the developer, constrained to a discounted total of at most HK$8.1 million, the building-period (least-discounted) payment plan, and about a five-year exit. Conclusion: conditionally buy one unit if it matches the shortlist, otherwise wait, with medium-low to medium conviction. Includes the highest-probability combination and shortlist, unit-level orientation / view / floor / cost, project-level phases, supply and transactions, and the Hung Hom / To Kwa Wan and East Victoria Harbour planning context. Charts and images are in [`one-victoria-cove/charts/` and `one-victoria-cove/images/`](one-victoria-cove/index.html); sources and retrieval dates are in [`one-victoria-cove/sources.html`](one-victoria-cove/sources.html). City-level macro, tax, and mortgage background is reused from the Atlas II memo (2026-11-27 retrieval). Not an offer or solicitation.
 
 ## Repository structure
 
-- Root `.html` pages: the pages listed above. `index.html` is the shuttle-bus dashboard; the other root pages are standalone single-page apps. [`blackjack.html`](blackjack.html) and [`blackjack/`](blackjack/) are the single-player 21-point probability lab.
+- Root `.html` pages: the pages listed above. `index.html` is the shuttle-bus dashboard; the other root pages are standalone single-page apps. [`blackjack.html`](blackjack.html) and [`blackjack/`](blackjack/) are the single-player 21-point probability lab. [`game.html`](game.html) and [`game/`](game/) are the Relic Rush endless runner.
 - [`data/`](data/) — generated JSON snapshots read by the maps and the stock dashboard: `hk_bus_routes.json` and `hk_traffic_speeds.json` (HKMap), `airport_bus_routes.json` and `airport_traffic_speeds.json` (AirportMap), and `stocks.json` (SeekingAlpha). `shuttle_bus_schedule.json` at the root is the shuttle timetable read by `index.html`.
 - [`scripts/`](scripts/) — the Python fetchers that refresh `data/`: `fetch_hk_map_data.py`, `fetch_airport_bus_data.py`, and `fetch_stock_data.py`.
 - [`worker/`](worker/) — Cloudflare Worker proxy for the DeepL translator (`Translate.html`); see the deployment section below.
