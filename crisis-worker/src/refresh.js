@@ -16,8 +16,8 @@ import {
   shortInterestRequest,
   snapshotRequest,
 } from "./market_data.js";
-import { deriveLatest, loadStored, publishSnapshot, buildChart, chartInputs } from "./publish.js";
-import { clampScore } from "./scoring.js";
+import { ageDays, deriveLatest, loadStored, publishSnapshot, buildChart, chartInputs } from "./publish.js";
+import { FACTOR_META, clampScore } from "./scoring.js";
 import { scorePosts, scoreStocktwits } from "./sentiment.js";
 import {
   BROWSER_HEADERS,
@@ -30,9 +30,13 @@ import {
   SECTORS,
   SMALL_CAP_KEEP,
   UMICH_CSV_URL,
+  FRED_HEADERS,
+  OFR_FSI_URL,
+  alfredCsvUrl,
   fetchUpstream,
   fredCsvUrl,
   fredObservationsUrl,
+  parseOfrFsi,
   nyFedEffrUrl,
   parseCapeCsv,
   parseCnn,
@@ -61,10 +65,36 @@ import {
   yahooHistoryUrl,
   yahooSparkUrl,
 } from "./sources.js";
-import { acquireLease, readDoc, readMeta, releaseLease, saveLatest, saveMeta, writeDoc, mergeBars, mergeByDate, mergePoints } from "./store.js";
+import { acquireLease, readDoc, readLatest, readMeta, releaseLease, saveLatest, saveMeta, writeDoc, mergeBars, mergeByDate, mergePoints } from "./store.js";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+// Free-plan cron CPU is 10 ms, external fetches are capped at 50, and D1
+// allows 1,000 queries per invocation. Eight data tasks plus one chart
+// rebuild stay inside those ceilings. Network wait does not count as CPU.
+const MAX_TASKS_PER_RUN = 10;
+const MAX_FETCHES_PER_RUN = 36;
+const FACTOR_TASKS = {
+  creditSpread: ["fred:BAMLH0A0HYM2"],
+  yieldCurve: ["fred:T10Y2Y"],
+  initialClaims: ["fred:ICSA"],
+  consumerSentiment: ["fred:UMCSENT"],
+  financialStress: ["fred:STLFSI4"],
+  fedFunds: ["fred:DFF"],
+  dollar: ["fred:DTWEXBGS"],
+  cape: ["shiller"],
+  social: ["stocktwits", "finnhub", "reddit"],
+  vix: ["yahoo-market", "fred:VIXCLS", "cnn"],
+  momentum: ["yahoo-market"],
+  correlation: ["yahoo-market"],
+  smallCapWeakness: ["yahoo-market"],
+  breadth: ["market-data", "yahoo-breadth"],
+  fearGreed: ["cnn"],
+  putCall: ["cnn"],
+  fundingStress: ["polygon"],
+  fundFlows: ["fmp", "finnhub", "fred:BOGZ1FA653064100Q", "fred:BOGZ1FU533064105Q", "fred:BOGZ1FL663067003Q"],
+  searchTrends: ["serpapi"],
+};
 
 function mark(meta, name, now, { ok, error = "", delay }) {
   const previous = meta.tasks[name] || {};
@@ -109,9 +139,8 @@ function listDue(meta, env, now, force) {
   consider({ name: "reddit", provider: "reddit" });
   // Keyless fredgraph CSV is enough to refresh a series. The API key is used
   // first when it is present, then the CSV if the API call fails.
-  {
-    const series = nextFred(meta, now, force);
-    if (series) peers.push({ name: "fred", provider: "fred", series });
+  for (const series of dueFred(meta, now, force)) {
+    peers.push({ name: "fred", provider: "fred", series });
   }
   consider({ name: "polygon", provider: "polygon", secret: "POLYGON_API_KEY" });
   consider({ name: "fmp", provider: "fmp", secret: "FMP_API_KEY" });
@@ -125,9 +154,6 @@ function listDue(meta, env, now, force) {
   }
 
   const plans = [];
-  // A price fetch only becomes a chart on the following wake. Rebuilding
-  // before the next upstream call keeps FRED from leaving that chart empty.
-  if (meta.dirtyChart) plans.push({ name: "rebuild-chart" });
   if (peers.length) {
     const start = (meta.fairCursor || 0) % peers.length;
     for (let index = 0; index < peers.length; index += 1) {
@@ -137,13 +163,12 @@ function listDue(meta, env, now, force) {
   return plans;
 }
 
-function nextFred(meta, now, force) {
+function dueFred(meta, now, force) {
   const dueSeries = [];
   for (let offset = 0; offset < FRED_SERIES.length; offset += 1) {
     const series = FRED_SERIES[(meta.fredCursor + offset) % FRED_SERIES.length];
     if (due(meta, `fred:${series.id}`, now, force)) dueSeries.push(series);
   }
-  if (!dueSeries.length) return null;
   dueSeries.sort((a, b) => {
     const aSuccess = meta.tasks[`fred:${a.id}`]?.lastSuccess || "";
     const bSuccess = meta.tasks[`fred:${b.id}`]?.lastSuccess || "";
@@ -151,7 +176,38 @@ function nextFred(meta, now, force) {
     if (aSuccess && !bSuccess) return 1;
     return String(aSuccess).localeCompare(String(bSuccess));
   });
-  return dueSeries[0];
+  return dueSeries;
+}
+
+function planKey(plan) {
+  return plan.series ? `fred:${plan.series.id}` : plan.name;
+}
+
+function prioritizePlans(plans, latest, nowIso) {
+  const urgent = new Set();
+  for (const factor of FACTOR_META) {
+    const reading = latest?.factors?.[factor.id];
+    const missing = !reading || reading.status !== "ok" || ageDays(reading.asOf, nowIso) > factor.maxAgeDays;
+    if (!missing) continue;
+    for (const task of FACTOR_TASKS[factor.id] || []) urgent.add(task);
+  }
+  return [...plans].sort((a, b) => {
+    const aUrgent = urgent.has(planKey(a)) ? 0 : 1;
+    const bUrgent = urgent.has(planKey(b)) ? 0 : 1;
+    return aUrgent - bUrgent;
+  });
+}
+
+function countFetches(fetchImpl, budget) {
+  return async (url, init) => {
+    budget.used += 1;
+    if (budget.used > budget.limit) {
+      const error = new Error("Refresh stopped at the subrequest cap.");
+      error.code = "SUBREQUEST_CAP";
+      throw error;
+    }
+    return fetchImpl(url, init);
+  };
 }
 
 async function getJson(fetchImpl, url, label, headers) {
@@ -176,44 +232,81 @@ async function getText(fetchImpl, url, label, headers) {
 }
 
 export async function runOne(env, { force = false, now = new Date(), fetchImpl = globalThis.fetch } = {}) {
+  const steps = await runRefresh(env, { force, now, fetchImpl, maxSteps: 1, rebuildChart: true });
+  return steps[0] || { task: "idle", status: "idle", changed: false };
+}
+
+export async function runRefresh(env, options = {}) {
+  const now = options.now || new Date();
   const nowIso = now.toISOString();
-  const lease = await acquireLease(env.DB, nowIso);
-  if (!lease) return { task: "busy", status: "skipped" };
+  const force = Boolean(options.force);
+  const maxSteps = Number.isFinite(options.maxSteps) ? options.maxSteps : MAX_TASKS_PER_RUN;
+  const fetchBudget = { used: 0, limit: MAX_FETCHES_PER_RUN };
+  const fetchImpl = countFetches(options.fetchImpl || globalThis.fetch, fetchBudget);
+  const lease = await acquireLease(env.DB, nowIso, 180000);
+  if (!lease) return [{ task: "busy", status: "skipped" }];
   try {
-    return await runOneLocked(env, { force, now, nowIso, fetchImpl });
+    return await runBatchLocked(env, { force, now, nowIso, fetchImpl, maxSteps, fetchBudget });
   } finally {
     await releaseLease(env.DB, lease, new Date().toISOString());
   }
 }
 
-async function runOneLocked(env, { force, now, nowIso, fetchImpl }) {
+async function runBatchLocked(env, { force, now, nowIso, fetchImpl, maxSteps, fetchBudget }) {
   const meta = await readMeta(env.DB);
-  const plans = listDue(meta, env, now, force);
-  let outcome = { task: "idle", status: "idle", changed: false };
+  const latest = await readLatest(env.DB);
+  const steps = [];
+  const attempted = new Set();
+  let changed = false;
 
-  for (const plan of plans) {
-    if (plan.provider) {
-      const gate = await tryConsume(env.DB, plan.provider, now);
-      if (!gate.ok) {
-        meta.notes[plan.provider] = `Paused before the upstream call: ${gate.kind} budget ${gate.used}/${gate.limit}.`;
-        continue;
+  for (let step = 0; step < maxSteps; step += 1) {
+    if (fetchBudget.used >= fetchBudget.limit - 4) break;
+    const plans = prioritizePlans(listDue(meta, env, now, force), latest, nowIso);
+    let outcome = null;
+    for (const plan of plans) {
+      if (attempted.has(planKey(plan))) continue;
+      if (plan.provider) {
+        const gate = await tryConsume(env.DB, plan.provider, now);
+        if (!gate.ok) {
+          meta.notes[plan.provider] = `Paused before the upstream call: ${gate.kind} budget ${gate.used}/${gate.limit}.`;
+          continue;
+        }
       }
+      try {
+        outcome = await execute(plan, { env, meta, now, nowIso, fetchImpl });
+        outcome.task = plan.name;
+      } catch (error) {
+        if (error?.code === "SUBREQUEST_CAP") {
+          outcome = { task: plan.name, status: "error", changed: false, error: error.message };
+          steps.push(outcome);
+          outcome = null;
+          break;
+        }
+        const delay = plan.name === "serpapi" ? 2 * DAY : plan.name === "reddit" ? 12 * HOUR : 2 * HOUR;
+        mark(meta, plan.series ? `fred:${plan.series.id}` : plan.name, now, {
+          ok: false,
+          error: error.message,
+          delay,
+        });
+        outcome = { task: plan.name, status: "error", changed: false, error: redactSecrets(error.message) };
+      }
+      attempted.add(planKey(plan));
+      meta.fairCursor = (meta.fairCursor || 0) + 1;
+      break;
     }
-    try {
-      outcome = await execute(plan, { env, meta, now, nowIso, fetchImpl });
-      outcome.task = plan.name;
-    } catch (error) {
-      const delay = plan.name === "serpapi" ? 2 * DAY : plan.name === "reddit" ? 12 * HOUR : 2 * HOUR;
-      mark(meta, plan.series ? `fred:${plan.series.id}` : plan.name, now, {
-        ok: false,
-        error: error.message,
-        delay,
-      });
-      outcome = { task: plan.name, status: "error", changed: false, error: redactSecrets(error.message) };
-    }
-    if (outcome.task !== "rebuild-chart") meta.fairCursor = (meta.fairCursor || 0) + 1;
-    break;
+    if (!outcome) break;
+    steps.push(outcome);
+    if (outcome.changed) changed = true;
+    if (outcome.status === "error" && outcome.error === "Refresh stopped at the subrequest cap.") break;
   }
+
+  if (meta.dirtyChart) {
+    const rebuilt = await execute({ name: "rebuild-chart" }, { env, meta, now, nowIso, fetchImpl });
+    rebuilt.task = "rebuild-chart";
+    steps.push(rebuilt);
+  }
+
+  if (!steps.length) steps.push({ task: "idle", status: "idle", changed: false });
 
   if (!meta.lastPrune || Date.parse(meta.lastPrune) < now.getTime() - DAY) {
     await pruneUsage(env.DB, now);
@@ -221,20 +314,17 @@ async function runOneLocked(env, { force, now, nowIso, fetchImpl }) {
   }
   await saveMeta(env.DB, meta, nowIso);
 
-  if (outcome.changed) {
+  if (changed || steps.some((step) => step.task === "rebuild-chart")) {
     const stored = await loadStored(env.DB);
     await saveLatest(env.DB, deriveLatest(stored, nowIso), nowIso);
   }
   await publishSnapshot(env, nowIso);
-  console.log(JSON.stringify({ event: "crisis_refresh", task: outcome.task, status: outcome.status }));
-  return outcome;
-}
-
-export async function runRefresh(env, options = {}) {
-  // One task per invocation. A four-step refresh reloads every D1 document
-  // often enough to pass the free-plan cap of 50 queries.
-  const outcome = await runOne(env, { ...options, force: Boolean(options.force) });
-  return [outcome];
+  console.log(JSON.stringify({
+    event: "crisis_refresh",
+    tasks: steps.map((step) => step.task),
+    status: steps.some((step) => step.status === "ok") ? "ok" : steps[0].status,
+  }));
+  return steps;
 }
 
 async function execute(plan, ctx) {
@@ -431,7 +521,7 @@ async function fetchFredSeries(ctx, seriesId) {
         ctx.fetchImpl,
         fredObservationsUrl(seriesId, ctx.env.FRED_API_KEY),
         `FRED ${seriesId}`,
-        { Accept: "application/json" },
+        FRED_HEADERS,
       );
       const points = parseFredObservations(json);
       if (points.length) return withConsumerOverlay(ctx, seriesId, points, `FRED ${seriesId}`);
@@ -440,16 +530,15 @@ async function fetchFredSeries(ctx, seriesId) {
       errors.push(error.message);
     }
   }
-  try {
-    const text = await getText(ctx.fetchImpl, fredCsvUrl(seriesId), `FRED CSV ${seriesId}`, {
-      ...BROWSER_HEADERS,
-      Accept: "text/csv,text/plain,*/*",
-    });
-    const points = parseFredCsv(text);
-    if (points.length) return withConsumerOverlay(ctx, seriesId, points, `FRED CSV ${seriesId}`);
-    errors.push(`FRED CSV ${seriesId} returned no observations.`);
-  } catch (error) {
-    errors.push(error.message);
+  for (const [label, url] of [["FRED CSV", fredCsvUrl(seriesId)], ["ALFRED CSV", alfredCsvUrl(seriesId)]]) {
+    try {
+      const text = await getText(ctx.fetchImpl, url, `${label} ${seriesId}`, FRED_HEADERS);
+      const points = parseFredCsv(text);
+      if (points.length) return withConsumerOverlay(ctx, seriesId, points, `${label} ${seriesId}`);
+      errors.push(`${label} ${seriesId} returned no observations.`);
+    } catch (error) {
+      errors.push(error.message);
+    }
   }
   const fallback = await fetchSeriesFallback(ctx, seriesId);
   if (fallback?.points?.length) return fallback;
@@ -472,10 +561,7 @@ async function fetchUmich(ctx) {
   const gate = await tryConsume(ctx.env.DB, "umich", ctx.now);
   if (!gate.ok) return [];
   try {
-    const text = await getText(ctx.fetchImpl, UMICH_CSV_URL, "Michigan sentiment", {
-      ...BROWSER_HEADERS,
-      Accept: "text/csv,text/plain,*/*",
-    });
+    const text = await getText(ctx.fetchImpl, UMICH_CSV_URL, "Michigan sentiment", FRED_HEADERS);
     const points = parseUmichCsv(text);
     if (points.length) {
       const sources = (await readDoc(ctx.env.DB, "sources")) || {};
@@ -496,7 +582,18 @@ async function fetchSeriesFallback(ctx, seriesId) {
     const points = await fetchUmich(ctx);
     return points.length ? { points, source: "University of Michigan SCA" } : null;
   }
+  if (seriesId === "STLFSI4") return fetchOfrStress(ctx);
   return null;
+}
+
+async function fetchOfrStress(ctx) {
+  try {
+    const text = await getText(ctx.fetchImpl, OFR_FSI_URL, "OFR Financial Stress Index", FRED_HEADERS);
+    const points = parseOfrFsi(text);
+    return points.length ? { points, source: "OFR Financial Stress Index" } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchTreasuryCurve(ctx) {
@@ -506,10 +603,7 @@ async function fetchTreasuryCurve(ctx) {
     const gate = await tryConsume(ctx.env.DB, "treasury", ctx.now);
     if (!gate.ok) break;
     try {
-      const text = await getText(ctx.fetchImpl, treasuryYieldCsvUrl(value), `Treasury ${value}`, {
-        ...BROWSER_HEADERS,
-        Accept: "text/csv,text/plain,*/*",
-      });
+      const text = await getText(ctx.fetchImpl, treasuryYieldCsvUrl(value), `Treasury ${value}`, FRED_HEADERS);
       points.push(...parseTreasuryYieldCsv(text));
     } catch {
       // One missing year still leaves the other year's curve usable.

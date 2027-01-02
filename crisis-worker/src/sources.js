@@ -4,6 +4,13 @@ export const BROWSER_HEADERS = {
   "Accept-Language": "en-US,en;q=0.9",
 };
 
+// FRED stalls browser-like User-Agent strings until the Worker timeout.
+// A plain client name returns the same CSV in well under a second.
+export const FRED_HEADERS = {
+  "User-Agent": "crisis-indicator/1.0 (https://yeung0516.github.io/Crisis.html)",
+  Accept: "text/csv,application/json,text/plain,*/*",
+};
+
 export const CNN_HEADERS = {
   ...BROWSER_HEADERS,
   Referer: "https://edition.cnn.com/markets/fear-and-greed",
@@ -395,6 +402,35 @@ export function fredCsvUrl(seriesId, start = "2014-01-01") {
   url.searchParams.set("id", seriesId);
   url.searchParams.set("cosd", start);
   return url.toString();
+}
+
+export function alfredCsvUrl(seriesId, start = "2014-01-01") {
+  const url = new URL("https://alfred.stlouisfed.org/graph/alfredgraph.csv");
+  url.searchParams.set("id", seriesId);
+  url.searchParams.set("cosd", start);
+  return url.toString();
+}
+
+export const OFR_FSI_URL = "https://www.financialresearch.gov/financial-stress-index/data/fsi.csv";
+
+export function parseOfrFsi(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const points = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const comma = line.indexOf(",");
+    if (comma < 0) continue;
+    const date = line.slice(0, comma).trim();
+    const raw = line.slice(comma + 1).split(",")[0];
+    if (i === 0 && /date/i.test(date)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const value = Number(raw);
+    if (!Number.isFinite(value)) continue;
+    points.push([date, value]);
+  }
+  points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return points;
 }
 
 export function yahooChartUrl(symbol, range = "1y") {
