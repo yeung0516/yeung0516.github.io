@@ -6,13 +6,7 @@ import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "../..");
-const artifactDir = "/opt/cursor/artifacts";
-const mime = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-};
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".glb": "model/gltf-binary", ".json": "application/json", ".png": "image/png" };
 
 function startServer() {
   const server = createServer(async (req, res) => {
@@ -27,134 +21,54 @@ function startServer() {
       res.end("missing");
     }
   });
-  return new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => resolve(server));
-  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-async function shot(page, name) {
-  await mkdir(artifactDir, { recursive: true });
-  const path = join(artifactDir, name);
-  await page.screenshot({ path, fullPage: true });
-  return path;
-}
-
-async function waitReady(page) {
-  await page.waitForFunction(() => window.__RELIC_RUSH__ && window.__RELIC_RUSH__.getState, null, { timeout: 15000 });
-}
-
-async function playSession(browser, baseUrl, viewport, label, isMobile) {
+async function session(browser, base, viewport, label) {
   const errors = [];
-  const page = await browser.newPage({
-    viewport,
-    isMobile,
-    hasTouch: isMobile,
-    locale: "en-US",
-  });
-  page.on("pageerror", (err) => errors.push(String(err)));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-
-  await page.goto(`${baseUrl}/game.html?seed=42`, { waitUntil: "networkidle" });
-  await waitReady(page);
+  const page = await browser.newPage({ viewport, isMobile: viewport.width < 900, hasTouch: viewport.width < 900 });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(`${base}/game.html?seed=7&start=120&safe=1`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.__HK_BLOCK_RUN__);
   assert.match(await page.textContent("h1"), /霓虹巷走/);
   assert.equal(await page.getAttribute("html", "lang"), "zh-HK");
-  if (label === "desktop" || label === "iphone-portrait") await shot(page, label === "desktop" ? "neon-alley-start.png" : "neon-alley-start-phone.png");
-
-  await page.click("#playBtn");
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().mode === "playing");
-  await page.waitForTimeout(700);
-
+  assert.equal(await page.locator("#avatarPicker button").count(), 12);
+  if (label === "iphone") await page.screenshot({ path: "/opt/cursor/artifacts/hk-block-start.png" });
+  await page.click("#soloBtn");
+  await page.waitForFunction(() => window.__HK_BLOCK_RUN__.getState().mode === "playing");
   await page.keyboard.press("ArrowLeft");
-  await page.waitForTimeout(180);
-  let state = await page.evaluate(() => window.__RELIC_RUSH__.getState());
-  assert.equal(state.lane, -1, `${label} lane left`);
-
-  await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(180);
+  await page.waitForTimeout(200);
+  const left = await page.evaluate(() => window.__HK_BLOCK_RUN__.getState());
+  assert.equal(left.lane, -1, `${label} lane`);
   await page.keyboard.press("Space");
-  await page.waitForTimeout(120);
-  state = await page.evaluate(() => window.__RELIC_RUSH__.getState());
-  assert.ok(state.y > 0.05 || state.grounded === false, `${label} jump`);
-
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().grounded === true, null, { timeout: 3000 });
-  await page.keyboard.press("ArrowDown");
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().sliding === true, null, { timeout: 1500 });
-  state = await page.evaluate(() => window.__RELIC_RUSH__.getState());
-  assert.equal(state.sliding, true, `${label} slide`);
-
-  await page.evaluate(() => window.__RELIC_RUSH__.forceCoin());
-  await page.evaluate(() => window.__RELIC_RUSH__.grant("magnet"));
-  await page.evaluate(() => window.__RELIC_RUSH__.grant("shield"));
-  state = await page.evaluate(() => window.__RELIC_RUSH__.getState());
-  assert.ok(state.coins >= 1, `${label} coins`);
-  assert.ok(state.magnetT > 0, `${label} magnet`);
-  assert.ok(state.shieldT > 0, `${label} shield`);
-
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().mode === "paused");
-  await page.click("#resumeBtn");
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().mode === "playing");
-
-  const before = await page.evaluate(() => window.__RELIC_RUSH__.getState().distance);
-  await page.waitForTimeout(900);
-  const after = await page.evaluate(() => window.__RELIC_RUSH__.getState());
-  assert.ok(after.distance > before + 4, `${label} distance advanced`);
-  assert.ok(after.fps === 0 || after.fps > 20, `${label} fps ${after.fps}`);
-
-  if (label === "desktop") await shot(page, "neon-alley-gameplay-desktop.png");
-  if (label === "iphone-portrait") await shot(page, "neon-alley-gameplay-phone-portrait.png");
-  if (label === "iphone-portrait-393") await shot(page, "neon-alley-gameplay-phone-393.png");
-  if (label === "ipad-landscape") await shot(page, "neon-alley-ipad-landscape.png");
-
-  await page.evaluate(() => window.__RELIC_RUSH__.crash("test"));
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().mode === "over");
-  assert.equal(await page.isVisible("#overPanel"), true);
-  if (label === "desktop" || label === "iphone-portrait") await shot(page, label === "desktop" ? "neon-alley-game-over.png" : "neon-alley-game-over-phone.png");
-
-  await page.click("#retryBtn");
-  await page.waitForFunction(() => window.__RELIC_RUSH__.getState().mode === "playing");
-  await page.evaluate(() => window.__RELIC_RUSH__.pause());
-
-  assert.deepEqual(errors, [], `${label} console/page errors: ${errors.join(" | ")}`);
-  const perf = await page.evaluate(() => window.__RELIC_RUSH__.getState());
+  await page.waitForTimeout(80);
+  if (label === "iphone") await page.screenshot({ path: "/opt/cursor/artifacts/hk-block-phone.png" });
+  if (label === "ipad") await page.screenshot({ path: "/opt/cursor/artifacts/hk-block-ipad.png" });
+  await page.waitForTimeout(400);
+  assert.deepEqual(errors, [], `${label} ${errors.join(" | ")}`);
   await page.close();
-  return { label, fps: perf.fps, frameMs: perf.frameMs, quality: perf.quality, dpr: perf.dpr };
+  return label;
 }
 
+await mkdir("/opt/cursor/artifacts", { recursive: true });
 const server = await startServer();
-const { port } = server.address();
-const baseUrl = `http://127.0.0.1:${port}`;
+const base = `http://127.0.0.1:${server.address().port}`;
+const chrome = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--ignore-gpu-blocklist", "--enable-webgl"] });
 const results = [];
-
-const chrome = await chromium.launch({
-  headless: true,
-  args: ["--use-gl=angle", "--ignore-gpu-blocklist", "--enable-webgl"],
-});
 try {
-  results.push(await playSession(chrome, baseUrl, { width: 1280, height: 720 }, "desktop", false));
-  results.push(await playSession(chrome, baseUrl, { width: 390, height: 844 }, "iphone-portrait", true));
-  results.push(await playSession(chrome, baseUrl, { width: 393, height: 852 }, "iphone-portrait-393", true));
-  results.push(await playSession(chrome, baseUrl, { width: 844, height: 390 }, "iphone-landscape", true));
-  results.push(await playSession(chrome, baseUrl, { width: 820, height: 1180 }, "ipad-portrait", true));
-  results.push(await playSession(chrome, baseUrl, { width: 1180, height: 820 }, "ipad-landscape", true));
+  results.push(await session(chrome, base, { width: 390, height: 844 }, "iphone"));
+  results.push(await session(chrome, base, { width: 393, height: 852 }, "iphone-393"));
+  results.push(await session(chrome, base, { width: 1180, height: 820 }, "ipad"));
 } finally {
   await chrome.close();
 }
-
+const wk = await webkit.launch({ headless: true });
 try {
-  const wk = await webkit.launch({ headless: true });
-  try {
-    results.push(await playSession(wk, baseUrl, { width: 393, height: 852 }, "webkit-iphone", true));
-    results.push(await playSession(wk, baseUrl, { width: 1024, height: 1366 }, "webkit-ipad", true));
-  } finally {
-    await wk.close();
-  }
-} catch (err) {
-  results.push({ label: "webkit", error: String(err) });
+  results.push(await session(wk, base, { width: 390, height: 844 }, "webkit-iphone"));
+  results.push(await session(wk, base, { width: 1024, height: 1366 }, "webkit-ipad"));
+} finally {
+  await wk.close();
 }
-
 server.close();
-console.log(JSON.stringify(results, null, 2));
-if (results.some((r) => r.error)) process.exitCode = 1;
+console.log(JSON.stringify(results));

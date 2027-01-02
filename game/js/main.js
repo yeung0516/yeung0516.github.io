@@ -1,524 +1,452 @@
 /**
- * 霓虹巷走 bootstrap: state machine, fixed-timestep loop, scene sync, debug API.
+ * 霓虹巷走 bootstrap: avatar select, voxel city, local sim, optional multiplayer.
  */
 import * as THREE from "../vendor/three.module.js";
-import { createAudio } from "./audio.js";
-import { createHunter, createWarden } from "./character.js";
+import { CHARACTERS } from "./avatars.js";
+import { createCity, obstaclesOnEdge, sampleEdge } from "./city.js";
 import {
-  FOG_DENSITY,
-  MAX_FRAME_DT,
-  MAX_PHYS_STEPS,
-  PHYS_DT,
-  TURN_WINDOW_BEFORE,
+  CAM_BACK,
+  CAM_HEIGHT,
+  CAM_LOOK_AHEAD,
+  CAM_LOOK_HEIGHT,
+  GAME_VERSION,
+  JUNCTION_WINDOW,
+  ROUND_SECONDS,
+  laneOffset,
 } from "./config.js";
-import {
-  createGround,
-  createLights,
-  createMaterials,
-  createSky,
-  createSkyline,
-  createTextures,
-  createTrackKit,
-  createWater,
-} from "./gfx.js";
+import { loadGlb, poseAvatar } from "./glb.js";
 import { createInput } from "./input.js";
-import { sampleSegment, segmentLength } from "./math.js";
-import { createParticles } from "./particles.js";
-import { loadSave, saveSave } from "./persist.js";
-import { createSim } from "./physics.js";
-import { prefersReducedMotion } from "./quality.js";
-import { createRenderer } from "./render.js";
-import { createRng, hashSeed } from "./rng.js";
-import { createUI } from "./ui.js";
-import { createWorld, upcomingTurn } from "./world.js";
+import { buildChunk, buildLandmarks, chunkCount } from "./mesh.js";
+import { createNet } from "./net.js";
+import { applyAction, createRunner, poseOf, stepRunner } from "./sim.js";
 
 const canvas = document.getElementById("gameCanvas");
-const ui = createUI(document.getElementById("app"));
-const params = new URLSearchParams(window.location.search);
-const debug = params.has("debug") || params.has("autostart");
+const params = new URLSearchParams(location.search);
+const VERSION = GAME_VERSION;
 
-function showFatal(message) {
-  ui.showError(message || "出咗問題，請重新載入再試。");
+function $(id) { return document.getElementById(id); }
+
+function showError(message) {
+  $("errorPanel").hidden = false;
+  $("errorText").textContent = message || "出咗問題，請重新載入。";
 }
 
-window.addEventListener("error", (event) => {
-  showFatal(event.message || "發生未預期錯誤");
-});
-window.addEventListener("unhandledrejection", (event) => {
-  showFatal(String(event.reason || "發生未預期錯誤"));
-});
+window.addEventListener("error", (event) => showError(event.message));
+window.addEventListener("unhandledrejection", (event) => showError(String(event.reason || "發生未預期錯誤")));
 
-function boot() {
-  const save = loadSave();
-  const reducedPref = prefersReducedMotion() || save.reducedMotion;
-  ui.setBest(save.bestScore);
-  ui.setMuted(save.muted);
-  ui.setQuality(save.quality);
-  ui.setMotion(save.reducedMotion);
+function geometryFrom(chunk) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(chunk.position, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(chunk.normal, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(chunk.color, 3));
+  geo.setIndex(new THREE.BufferAttribute(chunk.index, 1));
+  return geo;
+}
 
-  const forcedQuality = params.get("quality");
-  const gfx = createRenderer(canvas, forcedQuality || save.quality, forcedQuality || save.quality);
-  if (!gfx) {
-    ui.showFallback(true);
-    ui.showMenu(false);
+async function buildWorld(seed, lod) {
+  try {
+    const worker = new Worker(new URL("./voxel-worker.js", import.meta.url), { type: "module" });
+    const result = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("worker timeout")), 8000);
+      worker.onmessage = (event) => {
+        clearTimeout(timer);
+        resolve(event.data);
+      };
+      worker.onerror = (err) => {
+        clearTimeout(timer);
+        reject(err);
+      };
+      worker.postMessage({ seed, lod });
+    });
+    worker.terminate();
+    return result;
+  } catch {
+    const n = chunkCount();
+    const chunks = [];
+    for (let cz = 0; cz < n; cz += 1) {
+      for (let cx = 0; cx < n; cx += 1) chunks.push(buildChunk(seed, cx, cz, lod));
+    }
+    return { chunks, landmarks: buildLandmarks(seed) };
+  }
+}
+
+async function boot() {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  if (!renderer.getContext()) {
+    $("fallback").hidden = false;
+    $("menu").hidden = true;
     return;
   }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x8eb7d2, 1);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x1a2438, FOG_DENSITY);
-  const textures = createTextures();
-  const materials = createMaterials(textures);
-  const sky = createSky();
-  scene.add(sky);
-  const skyline = createSkyline(materials);
-  scene.add(skyline.root);
-  const lights = createLights(scene, gfx.quality);
-  const ground = createGround(materials);
-  scene.add(ground);
-  let water = null;
-  if (gfx.quality.water) {
-    water = createWater(materials);
-    scene.add(water);
+  scene.fog = new THREE.Fog(0x9ec4dc, 48, 220);
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 520);
+  const hemi = new THREE.HemisphereLight(0xddeeff, 0x445544, 0.85);
+  const sun = new THREE.DirectionalLight(0xfff1d2, 1.15);
+  sun.position.set(30, 48, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  scene.add(hemi, sun);
+
+  const seed = Number(params.get("seed")) || 20270102;
+  const forcedStart = params.has("start") ? Number(params.get("start")) : null;
+  const safe = params.has("safe");
+  const city = createCity(seed);
+  const coarse = matchMedia("(pointer: coarse)").matches || innerWidth < 800;
+  const world = await buildWorld(seed, coarse);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04 });
+  const chunkMeshes = [];
+  for (const chunk of world.chunks) {
+    const mesh = new THREE.Mesh(geometryFrom(chunk), mat);
+    mesh.castShadow = !coarse;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    chunkMeshes.push(mesh);
+  }
+  const land = new THREE.Mesh(geometryFrom(world.landmarks), mat);
+  scene.add(land);
+
+  const water = new THREE.Mesh(
+    new THREE.PlaneGeometry(520, 180),
+    new THREE.MeshStandardMaterial({ color: 0x2a6f8f, roughness: 0.25, metalness: 0.2 }),
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, -0.4, -((city.grid - 1) / 2) * city.spacing - 70);
+  scene.add(water);
+
+  const avatarCache = new Map();
+  async function avatarRoot(id) {
+    if (!avatarCache.has(id)) {
+      const root = await loadGlb(`game/assets/characters/${id}.glb?v=${VERSION}`);
+      avatarCache.set(id, root);
+    }
+    return avatarCache.get(id).clone(true);
   }
 
-  const kit = createTrackKit(materials, gfx.quality);
-  const hunter = createHunter();
-  const warden = createWarden();
-  scene.add(hunter.root);
-  scene.add(warden.root);
-  const particles = createParticles(scene, gfx.quality.particles);
-  const audio = createAudio();
-  audio.setMuted(save.muted);
+  let selected = localStorage.getItem("neon-avatar") || "office";
+  const previewScene = new THREE.Scene();
+  const previewCam = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
+  previewCam.position.set(0, 1.3, 3.2);
+  previewCam.lookAt(0, 0.9, 0);
+  previewScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1));
+  let previewRoot = null;
 
-  let seedValue = params.get("seed") || String(Date.now());
-  let rng = createRng(hashSeed(seedValue));
-  const world = createWorld(rng);
-  const sim = createSim(world);
+  async function showPreview(id) {
+    if (previewRoot) previewScene.remove(previewRoot);
+    previewRoot = await avatarRoot(id);
+    previewRoot.userData.bones = {};
+    previewRoot.traverse((obj) => { if (obj.name) previewRoot.userData.bones[obj.name] = obj; });
+    previewScene.add(previewRoot);
+  }
 
-  const views = new Map();
-  const playerPos = new THREE.Vector3();
-  const wardenPos = new THREE.Vector3();
-  const yawBox = { value: 0 };
-  const pose = { x: 0, y: 0, z: 0 };
+  const picker = $("avatarPicker");
+  for (const ch of CHARACTERS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "avatarBtn";
+    btn.dataset.id = ch.id;
+    btn.innerHTML = `<strong>${ch.name}</strong><span>${ch.role}</span>`;
+    btn.setAttribute("aria-label", `${ch.name}，${ch.role}`);
+    if (ch.id === selected) btn.classList.add("on");
+    btn.addEventListener("click", () => {
+      selected = ch.id;
+      localStorage.setItem("neon-avatar", selected);
+      picker.querySelectorAll("button").forEach((el) => el.classList.toggle("on", el.dataset.id === selected));
+      showPreview(selected);
+    });
+    picker.appendChild(btn);
+  }
+  await showPreview(selected);
+
+  const previewCanvas = $("avatarPreview");
+  const previewRenderer = new THREE.WebGLRenderer({ canvas: previewCanvas, antialias: true, alpha: true });
+  previewRenderer.setSize(180, 180, false);
 
   let mode = "menu";
-  let acc = 0;
+  let runner = createRunner(city, { avatar: selected, playerKey: 7, name: "你" });
+  const others = new Map();
+  const remotes = new Map();
+  let net = null;
+  let solo = true;
+  let roundT = 0;
   let last = performance.now();
-  let frames = 0;
-  let fpsTime = 0;
-  let fps = 0;
-  let tutorialT = 0;
-  let reducedMotion = reducedPref;
-  let running = true;
+  let acc = 0;
+  const STEP = 1 / 60;
 
-  function recycleViews() {
-    const live = new Set(world.segments.map((s) => s.index));
-    for (const [index, group] of views) {
-      if (!live.has(index)) {
-        scene.remove(group);
-        views.delete(index);
-      }
+  const obstacleGroup = new THREE.Group();
+  scene.add(obstacleGroup);
+  const obstacleMat = {
+    taxi: new THREE.MeshStandardMaterial({ color: 0xd1262c, roughness: 0.5 }),
+    tram: new THREE.MeshStandardMaterial({ color: 0x2f9a58, roughness: 0.5 }),
+    beam: new THREE.MeshStandardMaterial({ color: 0xe0c36a, roughness: 0.6 }),
+    monster: new THREE.MeshStandardMaterial({ color: 0x7a4ad1, roughness: 0.55 }),
+    gap: new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.9 }),
+  };
+  function syncObstacles() {
+    obstacleGroup.clear();
+    const edge = city.edges[runner.edge];
+    for (const ob of obstaclesOnEdge(city, runner.edge)) {
+      const pose = { x: 0, y: 0, z: 0, yaw: 0 };
+      sampleEdge(city, runner.edge, ob.z, ob.allLanes ? 0 : laneOffset(ob.lane), pose);
+      let mesh;
+      if (ob.kind === "beam") mesh = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 0.28), obstacleMat.beam);
+      else if (ob.kind === "gap") mesh = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.2, 2.4), obstacleMat.gap);
+      else if (ob.kind === "tram") mesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 2.4), obstacleMat.tram);
+      else if (ob.kind === "monster") mesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.6, 1.3), obstacleMat.monster);
+      else mesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 2.2), obstacleMat.taxi);
+      mesh.position.set(pose.x, pose.y + (ob.kind === "beam" ? 1.35 : ob.kind === "tram" ? 1.1 : 0.5), pose.z);
+      mesh.rotation.y = pose.yaw;
+      obstacleGroup.add(mesh);
     }
-    for (const seg of world.segments) {
-      let group = views.get(seg.index);
-      if (!group) {
-        group = seg.kind === "straight" ? kit.buildStraight() : kit.buildTurn();
-        scene.add(group);
-        views.set(seg.index, group);
-      }
-      kit.syncSegment(group, seg, materials);
-    }
+    void edge;
   }
 
-  function syncWorld(time) {
-    recycleViews();
-    kit.hidePickups();
-    for (const seg of world.segments) {
-      for (const coin of seg.coins) {
-        if (!coin.taken) kit.placePickup(scene, seg, coin, time);
-      }
-      for (const p of seg.powerups) {
-        if (!p.taken) kit.placePower(scene, seg, p, time);
-      }
-      for (const ob of seg.obstacles) kit.placeObstacle(scene, seg, ob);
-    }
+  const localAvatar = await avatarRoot(selected);
+  localAvatar.userData.bones = {};
+  localAvatar.traverse((obj) => { if (obj.name) localAvatar.userData.bones[obj.name] = obj; });
+  scene.add(localAvatar);
+
+  function resize() {
+    const w = Math.max(1, innerWidth);
+    const h = Math.max(1, innerHeight);
+    camera.aspect = w / h;
+    camera.fov = camera.aspect < 0.8 ? 74 : 64;
+    camera.updateProjectionMatrix();
+    const dpr = Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  function setHud() {
+    $("scoreValue").textContent = String(Math.floor(runner.score));
+    $("coinValue").textContent = String(runner.coins);
+    $("distValue").textContent = `${Math.floor(runner.distance)} 米`;
+    const bots = [...remotes.values()].filter((r) => r.bot).length;
+    $("multiValue").textContent = solo ? (bots ? `單人 · 電腦 ${bots}` : "單人") : `${1 + others.size} 人`;
+    $("bestValue").textContent = String(Math.floor(Number(localStorage.getItem("neon-best") || 0)));
   }
 
-  function placeActors(view, time) {
-    const seg = world.segmentByIndex(view.segIndex) || world.segmentAtDistance(view.distance);
-    if (!seg) return;
-    const localZ = Math.max(0, view.distance - seg.distanceStart);
-    sampleSegment(seg, Math.min(localZ, segmentLength(seg)), view.laneX, view.y, pose, yawBox);
-    playerPos.set(pose.x, pose.y, pose.z);
-    hunter.root.position.copy(playerPos);
-    hunter.root.rotation.y = yawBox.value;
-    const runnerYaw = yawBox.value;
-    hunter.pose(time, {
-      speed: view.speed,
-      sliding: view.sliding,
-      grounded: view.grounded,
-      stumbleT: view.stumbleT,
-      laneX: view.laneX,
-      shield: sim.state.shieldT > 0,
+  function junctionUi() {
+    const edge = city.edges[runner.edge];
+    const remain = edge.len - runner.dist;
+    const box = $("routeChoice");
+    if (mode !== "playing" || remain > JUNCTION_WINDOW || remain < 0.4) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+  }
+
+  async function spawnRemote(info) {
+    if (remotes.has(info.id) || info.id === (net && net.playerId)) return;
+    const root = await avatarRoot(info.avatar || "office");
+    root.userData.bones = {};
+    root.traverse((obj) => { if (obj.name) root.userData.bones[obj.name] = obj; });
+    scene.add(root);
+    const sim = createRunner(city, {
+      id: info.id,
+      avatar: info.avatar,
+      name: info.name,
+      startNode: info.startNode,
+      bot: info.bot,
     });
-
-    const wardenDist = Math.max(0, view.distance - sim.state.wardenGap);
-    const wSeg = world.segmentAtDistance(wardenDist);
-    if (wSeg) {
-      sampleSegment(wSeg, Math.max(0, wardenDist - wSeg.distanceStart), view.laneX * 0.35, 0, pose, yawBox);
-      wardenPos.set(pose.x, pose.y, pose.z);
-      warden.root.position.copy(wardenPos);
-      warden.root.rotation.y = yawBox.value;
-      warden.pose(time, view.speed);
-      warden.root.scale.setScalar(0.92);
-    }
-
-    sky.position.copy(playerPos);
-    skyline.follow(playerPos, runnerYaw);
-    ground.position.x = playerPos.x;
-    ground.position.z = playerPos.z;
-    if (water) {
-      water.position.x = playerPos.x;
-      water.position.z = playerPos.z;
-      water.position.y = -3.4 + Math.sin(time * 0.7) * 0.05;
-    }
-    lights.sun.position.set(playerPos.x + 18, 28, playerPos.z + 10);
-    lights.sun.target.position.copy(playerPos);
-    lights.sun.target.updateMatrixWorld();
+    remotes.set(info.id, { root, sim, bot: Boolean(info.bot) });
+    others.set(info.id, info);
   }
 
-  function tutorialText() {
-    if (save.tutorialDone) return "";
-    if (tutorialT < 3.2) return "左右掃，或者用方向鍵轉線。";
-    if (tutorialT < 6.2) return "向上掃或者撳空白鍵，跳過缺口同的士。";
-    if (tutorialT < 9.2) return "向下掃，跣過晾衫竹。";
-    if (tutorialT < 12.5) return "見到轉角，就向同一邊掃。";
-    return "";
-  }
-
-  function startRun(freshSeed) {
-    if (freshSeed && !params.get("seed")) seedValue = String(Date.now());
-    rng = createRng(hashSeed(seedValue));
-    world.reset(rng);
-    sim.reset();
-    for (const group of views.values()) scene.remove(group);
-    views.clear();
+  function startRun(useNet) {
+    runner = createRunner(city, { avatar: selected, playerKey: Math.floor(Math.random() * 1e6), startNode: forcedStart ?? undefined, safe, name: "你" });
     mode = "playing";
-    acc = 0;
-    tutorialT = 0;
-    ui.showMenu(false);
-    ui.showPause(false);
-    ui.hideOver();
-    ui.showHud(true);
-    ui.setTutorial(tutorialText());
-    audio.unlock();
-    if (!save.muted) audio.startMusic();
-    gfx.snap(new THREE.Vector3(0, 0, 0), 0);
+    roundT = 0;
+    solo = !useNet;
+    camera.position.set(0, 20, 0);
+    $("menu").hidden = true;
+    $("hud").hidden = false;
+    $("pauseBtn").hidden = false;
+    $("touchPad").hidden = false;
+    $("overPanel").hidden = true;
+    $("netStatus").textContent = solo ? "單人模式" : "連線中";
+    if (solo) {
+      for (let i = 0; i < 3; i += 1) {
+        const node = city.nodes[runner.startNode];
+        const nx = Math.max(0, Math.min(city.grid - 1, node.x + (i - 1)));
+        const nz = Math.max(0, Math.min(city.grid - 1, node.z + 1));
+        spawnRemote({ id: `bot-${i}`, avatar: CHARACTERS[(i + 2) % CHARACTERS.length].id, name: "電腦", startNode: nz * city.grid + nx, bot: true });
+      }
+    }
   }
 
-  function pauseGame() {
-    if (mode !== "playing") return;
-    mode = "paused";
-    ui.showPause(true);
-    audio.stopMusic();
+  async function tryOnline() {
+    net = createNet(location.search);
+    try {
+      const assigned = await net.enter({ avatar: selected, name: ($("nickInput").value || "").slice(0, 12) });
+      startRun(true);
+      runner.startNode = assigned.startNode ?? runner.startNode;
+      net.on((msg) => {
+        if (msg.t === "welcome") {
+          $("netStatus").textContent = `房間 ${msg.roomId} · ${msg.count} 人`;
+          if (msg.startNode != null) {
+            runner = createRunner(city, { avatar: selected, startNode: msg.startNode, name: "你" });
+          }
+        }
+        if (msg.t === "peer") spawnRemote(msg);
+        if (msg.t === "event" && remotes.has(msg.id)) {
+          const remote = remotes.get(msg.id);
+          if (msg.action) applyAction(city, remote.sim, msg.action);
+        }
+        if (msg.t === "leave") {
+          const remote = remotes.get(msg.id);
+          if (remote) scene.remove(remote.root);
+          remotes.delete(msg.id);
+          others.delete(msg.id);
+        }
+        if (msg.t === "offline") $("netStatus").textContent = "連線中斷，改為單人";
+      });
+    } catch {
+      $("netStatus").textContent = "伺服器未連上，單人模式";
+      startRun(false);
+    }
   }
 
-  function resumeGame() {
-    if (mode !== "paused") return;
-    mode = "playing";
-    ui.showPause(false);
-    last = performance.now();
-    if (!save.muted) audio.startMusic();
-  }
-
-  function finishRun() {
+  function finish(reason) {
     mode = "over";
-    audio.stopMusic();
-    audio.crash();
-    const score = Math.floor(sim.state.score);
-    const isNewBest = score > save.bestScore;
-    if (isNewBest) save.bestScore = score;
-    if (sim.state.distance > save.bestDistance) save.bestDistance = sim.state.distance;
-    save.tutorialDone = true;
-    saveSave(save);
-    ui.setBest(save.bestScore);
-    ui.showHud(false);
-    ui.setTurn(null);
-    ui.setTutorial("");
-    ui.setPowers({ magnetT: 0, shieldT: 0, boostT: 0, multiT: 0 });
-    ui.showOver({
-      score,
-      best: save.bestScore,
-      distance: sim.state.distance,
-      coins: sim.state.coins,
-      gems: sim.state.gems,
-      isNewBest,
-    });
+    const best = Math.max(Number(localStorage.getItem("neon-best") || 0), Math.floor(runner.score));
+    localStorage.setItem("neon-best", String(best));
+    $("overScore").textContent = String(Math.floor(runner.score));
+    $("overDist").textContent = `${Math.floor(runner.distance)} 米`;
+    $("overReason").textContent = reason;
+    $("overPanel").hidden = false;
+    $("hud").hidden = true;
+    $("routeChoice").hidden = true;
+    if (net && !solo) net.send({ t: "finish", score: Math.floor(runner.score), distance: Math.floor(runner.distance), choices: runner.choiceLog });
   }
 
-  function handleAction(action) {
-    audio.unlock();
-    if (action === "pause") {
-      if (mode === "playing") pauseGame();
-      else if (mode === "paused") resumeGame();
-      return;
-    }
-    if (action === "start") {
-      if (mode === "menu" || mode === "over") startRun(true);
-      return;
-    }
+  function onAction(action) {
     if (mode !== "playing") return;
-    sim.applyAction(action);
+    applyAction(city, runner, action);
+    if (net && !solo) net.send({ t: "event", action, at: runner.time });
   }
 
-  const input = createInput(document.body, handleAction);
-
-  document.getElementById("playBtn").addEventListener("click", () => {
-    audio.click();
-    startRun(true);
-  });
-  document.getElementById("touchPad").addEventListener("click", (event) => {
-    const btn = event.target.closest("button[data-act]");
-    if (!btn) return;
-    handleAction(btn.dataset.act);
-  });
-  document.getElementById("resumeBtn").addEventListener("click", () => resumeGame());
-  document.getElementById("quitBtn").addEventListener("click", () => {
+  createInput(document.body, onAction);
+  $("playBtn").addEventListener("click", () => tryOnline());
+  $("soloBtn").addEventListener("click", () => startRun(false));
+  $("retryBtn").addEventListener("click", () => startRun(solo));
+  $("menuBtn").addEventListener("click", () => {
     mode = "menu";
-    ui.showPause(false);
-    ui.showHud(false);
-    ui.showMenu(true);
-    audio.stopMusic();
+    $("overPanel").hidden = true;
+    $("menu").hidden = false;
   });
-  document.getElementById("retryBtn").addEventListener("click", () => startRun(true));
-  document.getElementById("menuBtn").addEventListener("click", () => {
-    mode = "menu";
-    ui.hideOver();
-    ui.showMenu(true);
-  });
-  document.getElementById("pauseBtn").addEventListener("click", () => pauseGame());
-  document.getElementById("muteBtn").addEventListener("click", () => {
-    save.muted = !save.muted;
-    saveSave(save);
-    audio.setMuted(save.muted);
-    ui.setMuted(save.muted);
-    if (!save.muted && mode === "playing") audio.startMusic();
-  });
-  document.getElementById("qualitySelect").addEventListener("change", (event) => {
-    save.quality = event.target.value;
-    saveSave(save);
-  });
-  document.getElementById("motionToggle").addEventListener("change", (event) => {
-    save.reducedMotion = event.target.checked;
-    reducedMotion = save.reducedMotion || prefersReducedMotion();
-    saveSave(save);
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && mode === "playing") pauseGame();
-  });
-  window.addEventListener("pagehide", () => {
-    if (mode === "playing") pauseGame();
-  });
-
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    pauseGame();
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    gfx.resize();
-  });
-
-  function onResize() {
-    gfx.resize();
-  }
-  window.addEventListener("resize", onResize);
-  window.addEventListener("orientationchange", onResize);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", onResize);
-    window.visualViewport.addEventListener("scroll", onResize);
-  }
-
-  function handleEvents(events, view) {
-    for (let i = 0; i < events.length; i += 1) {
-      const e = events[i];
-      if (e.type === "coin") {
-        audio.coin();
-        particles.coin(playerPos.x, playerPos.y + 1, playerPos.z);
-      } else if (e.type === "gem") {
-        audio.gem();
-        particles.gem(playerPos.x, playerPos.y + 1.1, playerPos.z);
-      } else if (e.type === "jump") audio.jump();
-      else if (e.type === "slide") {
-        audio.slide();
-        particles.dust(playerPos.x, 0.1, playerPos.z);
-      } else if (e.type === "land") {
-        audio.land();
-        particles.dust(playerPos.x, 0.1, playerPos.z);
-      } else if (e.type === "lane") audio.lane();
-      else if (e.type === "turn") audio.turn();
-      else if (e.type === "power") audio.power();
-      else if (e.type === "stumble") {
-        audio.stumble();
-        particles.spark(playerPos.x, playerPos.y + 0.8, playerPos.z);
-      } else if (e.type === "shield-break") {
-        audio.stumble();
-        particles.spark(playerPos.x, playerPos.y + 1, playerPos.z);
-      } else if (e.type === "crash") {
-        particles.crash(playerPos.x, playerPos.y + 0.6, playerPos.z);
-      }
+  $("pauseBtn").addEventListener("click", () => {
+    if (mode === "playing") {
+      mode = "paused";
+      $("pausePanel").hidden = false;
     }
-  }
+  });
+  $("resumeBtn").addEventListener("click", () => {
+    mode = "playing";
+    $("pausePanel").hidden = true;
+  });
+  $("routeChoice").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-route]");
+    if (btn) onAction(btn.dataset.route);
+  });
+  $("touchPad").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-act]");
+    if (btn) onAction(btn.dataset.act);
+  });
+
+  const camPos = new THREE.Vector3();
+  const look = new THREE.Vector3();
 
   function frame(now) {
-    if (!running) return;
     requestAnimationFrame(frame);
-    const rawDt = Math.min(MAX_FRAME_DT, (now - last) / 1000);
+    const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    fpsTime += rawDt;
-    frames += 1;
-    if (fpsTime >= 0.4) {
-      fps = frames / fpsTime;
-      frames = 0;
-      fpsTime = 0;
-      if (debug) {
-        ui.els.fps.hidden = false;
-        ui.setFps(`${fps.toFixed(0)} fps · ${gfx.getFrameEma().toFixed(1)} ms`);
-      }
+    const t = now / 1000;
+
+    if (previewRoot && mode === "menu") {
+      previewRoot.rotation.y += dt * 0.7;
+      poseAvatar(previewRoot, t, "wave");
+      previewRenderer.render(previewScene, previewCam);
     }
-    gfx.adapt(rawDt * 1000);
 
     if (mode === "playing") {
-      acc += rawDt;
-      let steps = 0;
-      while (acc >= PHYS_DT && steps < MAX_PHYS_STEPS) {
-        const events = sim.step(PHYS_DT);
-        handleEvents(events);
-        acc -= PHYS_DT;
-        steps += 1;
-        if (sim.state.crashed) {
-          finishRun();
-          break;
-        }
+      acc += dt;
+      while (acc >= STEP) {
+        stepRunner(city, runner, STEP);
+        for (const remote of remotes.values()) stepRunner(city, remote.sim, STEP);
+        acc -= STEP;
+        roundT += STEP;
       }
-      tutorialT += rawDt;
-      ui.setTutorial(tutorialText());
-      if (tutorialT > 13 && !save.tutorialDone) {
-        save.tutorialDone = true;
-        saveSave(save);
-      }
-    } else if (mode === "over" && sim.state.ragdoll) {
-      sim.step(PHYS_DT);
+      if (runner.crashed) finish("撞到障礙");
+      else if (roundT >= ROUND_SECONDS) finish("今鋪時間到");
+      setHud();
+      junctionUi();
     }
 
-    const alpha = mode === "playing" ? acc / PHYS_DT : 1;
-    const view = sim.interpolated(alpha);
-    const time = sim.state.time;
-    syncWorld(time);
-    placeActors(view, time);
+    const pose = poseOf(city, runner);
+    localAvatar.position.set(pose.x, pose.y, pose.z);
+    localAvatar.rotation.y = pose.yaw;
+    poseAvatar(localAvatar, t, runner.sliding ? "slide" : runner.grounded ? "run" : "jump");
 
-    if (sim.state.crashed && sim.state.ragdoll) {
-      hunter.applyRagdoll(sim.state.ragdoll);
-      hunter.root.position.x += sim.state.ragdoll.x;
-      hunter.root.position.y = sim.state.ragdoll.y;
-      hunter.root.position.z += sim.state.ragdoll.z;
+    for (const remote of remotes.values()) {
+      const p = poseOf(city, remote.sim);
+      remote.root.position.set(p.x, p.y, p.z);
+      remote.root.rotation.y = p.yaw;
+      poseAvatar(remote.root, t, remote.sim.sliding ? "slide" : "run");
     }
 
-    if (mode === "playing" || mode === "paused" || mode === "over") {
-      gfx.follow(playerPos, view.yaw, rawDt, sim.state.boostT > 0, reducedMotion);
-      if (mode === "playing" || mode === "paused") {
-        ui.setHud(sim.state);
-        ui.setPowers(sim.state);
-      }
-      const turn = upcomingTurn(world, sim.player.distance);
-      if (mode === "playing" && turn) {
-        const remain = turn.distanceStart - sim.player.distance;
-        const show = turn.kind !== "straight" && (remain <= TURN_WINDOW_BEFORE + 2 || sim.player.segIndex === turn.index);
-        ui.setTurn(show ? turn.kind : null);
-      } else ui.setTurn(null);
-    } else {
-      gfx.follow(new THREE.Vector3(0, 0, 4), 0, rawDt, false, true);
-      hunter.root.position.set(0, 0, 4);
-      hunter.pose(now / 1000, { speed: 8, sliding: false, grounded: true, stumbleT: 0, laneX: 0, shield: false });
-      warden.root.position.set(0, 0, -6);
-      syncWorld(now / 1000);
-    }
-
-    particles.update(rawDt);
-    gfx.render(scene);
+    const fx = Math.sin(pose.yaw);
+    const fz = Math.cos(pose.yaw);
+    camPos.set(pose.x - fx * CAM_BACK, pose.y + CAM_HEIGHT, pose.z - fz * CAM_BACK);
+    look.set(pose.x + fx * CAM_LOOK_AHEAD, pose.y + CAM_LOOK_HEIGHT, pose.z + fz * CAM_LOOK_AHEAD);
+    syncObstacles();
+    camera.position.lerp(camPos, 1 - Math.exp(-8 * dt));
+    camera.lookAt(look);
+    renderer.render(scene, camera);
   }
-
-  ui.showMenu(true);
-  ui.showHud(false);
-  recycleViews();
   requestAnimationFrame(frame);
 
-  if (params.has("autostart")) startRun(false);
-
-  window.__RELIC_RUSH__ = {
-    start: () => startRun(false),
-    pause: pauseGame,
-    resume: resumeGame,
-    action: (name) => handleAction(name),
-    crash: (reason) => {
-      sim.crash(reason || "debug");
-      finishRun();
-    },
+  window.__HK_BLOCK_RUN__ = {
+    version: VERSION,
+    startSolo: () => startRun(false),
+    action: (name) => onAction(name),
     getState: () => ({
       mode,
-      score: sim.state.score,
-      coins: sim.state.coins,
-      gems: sim.state.gems,
-      distance: sim.state.distance,
-      lane: sim.player.lane,
-      laneX: sim.player.laneX,
-      yaw: sim.player.yaw,
-      y: sim.player.y,
-      sliding: sim.player.sliding,
-      grounded: sim.player.grounded,
-      crashed: sim.state.crashed,
-      crashReason: sim.state.crashReason,
-      magnetT: sim.state.magnetT,
-      shieldT: sim.state.shieldT,
-      boostT: sim.state.boostT,
-      multiplier: sim.state.multiplier,
-      wardenGap: sim.state.wardenGap,
-      turnArmed: sim.player.turnArmed,
-      segIndex: sim.player.segIndex,
-      fps,
-      frameMs: gfx.getFrameEma(),
-      quality: gfx.quality.name,
-      dpr: gfx.getDpr(),
+      solo,
+      score: runner.score,
+      distance: runner.distance,
+      lane: runner.lane,
+      laneX: runner.laneX,
+      yaw: runner.yaw,
+      y: runner.y,
+      x: runner.x,
+      z: runner.z,
+      sliding: runner.sliding,
+      grounded: runner.grounded,
+      crashed: runner.crashed,
+      others: [...remotes.values()].map((r) => ({ id: r.sim.id, bot: r.bot, x: r.sim.x, z: r.sim.z, name: r.sim.name })),
+      pending: runner.pending,
+      edge: runner.edge,
+      dist: runner.dist,
+      remain: city.edges[runner.edge].len - runner.dist,
     }),
-    grant: (kind) => {
-      if (kind === "magnet") sim.state.magnetT = 8;
-      if (kind === "shield") sim.state.shieldT = 10;
-      if (kind === "boost") sim.state.boostT = 4;
-      if (kind === "multi") {
-        sim.state.multiT = 9;
-        sim.state.multiplier = 2;
-      }
-    },
-    forceCoin: () => {
-      sim.state.coins += 1;
-      sim.state.score += 10;
-    },
-    world,
-    sim,
     projectRunner: () => {
-      const v = playerPos.clone().project(gfx.camera);
+      const v = new THREE.Vector3(runner.x || 0, (runner.yWorld || 0) + 1, runner.z || 0).project(camera);
       return {
-        ndcX: v.x,
-        ndcY: v.y,
         screenX: (v.x * 0.5 + 0.5) * canvas.clientWidth,
         screenY: (-v.y * 0.5 + 0.5) * canvas.clientHeight,
       };
     },
+    city,
+    choose: (kind) => onAction(kind),
   };
 }
 
-try {
-  boot();
-} catch (err) {
-  showFatal(err && err.message ? err.message : "開唔到霓虹巷走");
-}
+boot().catch((err) => showError(err && err.message ? err.message : "開唔到霓虹巷走"));

@@ -69,10 +69,110 @@ html, body {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(92vw, 440px);
-  padding: 22px 22px 18px;
+  width: min(94vw, 560px);
+  max-height: min(92dvh, 760px);
+  overflow: auto;
+  padding: 18px 16px 14px;
   text-align: center;
 }
+
+.avatarStage {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+
+#avatarPreview {
+  width: 180px;
+  height: 180px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 16px;
+}
+
+#avatarPicker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.avatarBtn {
+  appearance: none;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.06);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 6px 4px;
+  font: inherit;
+  min-height: 44px;
+}
+
+.avatarBtn strong, .avatarBtn span { display: block; }
+.avatarBtn span { font-size: 0.72rem; color: var(--muted); }
+.avatarBtn.on { outline: 2px solid var(--gold); }
+
+.nick {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  text-align: left;
+}
+
+.nick input {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(0,0,0,0.25);
+  color: var(--ink);
+  padding: 0 10px;
+  font: inherit;
+}
+
+#routeChoice {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  width: min(94vw, 420px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  text-align: center;
+}
+
+#routeChoice p, #routeChoice small { width: 100%; margin: 0; text-shadow: 0 2px 8px #000; }
+#routeChoice button {
+  pointer-events: auto;
+  min-width: 96px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 800;
+  background: linear-gradient(180deg, #ffe7a3, #f0c14a);
+  color: #1a1408;
+}
+
+#netStatus {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  font-size: 0.78rem;
+  color: var(--gold-2);
+  text-shadow: 0 2px 8px #000;
+  pointer-events: none;
+}
+
+#routeChoice[hidden], #pausePanel[hidden], #menu[hidden] { display: none !important; }
 
 h1 {
   margin: 0;
@@ -272,6 +372,11 @@ h1 {
   #powerRow { top: 128px; }
   #tutorial { top: 168px; }
   #turnPrompt { top: 214px; }
+}
+
+@media (max-width: 520px) {
+  .avatarStage { grid-template-columns: 1fr; justify-items: center; }
+  #avatarPicker { width: 100%; max-height: 140px; }
 }
 
 @media (max-height: 430px) {
