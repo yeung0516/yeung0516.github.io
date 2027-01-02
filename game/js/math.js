@@ -1,6 +1,8 @@
 /**
- * Path sampling for straight causeways and 90° ruin turns.
- * Yaw 0 faces +Z; positive yaw turns toward +X (right).
+ * Path sampling for straight streets and 90° corners.
+ * Yaw 0 faces +Z; positive yaw turns toward +X.
+ * laneX is metres along the mathematical right vector; callers pass laneOffset()
+ * so lane -1 stays runner-left / screen-left after the chase camera lookAt.
  */
 import { TURN_RADIUS } from "./config.js";
 
@@ -41,7 +43,7 @@ export function turnArcLength(radius = TURN_RADIUS) {
 
 /**
  * Write world position and heading for a point on a segment.
- * `z` is distance along the segment centreline; `laneX` is metres to the right.
+ * `z` is distance along the segment centreline; `laneX` is metres along yawRight.
  */
 export function sampleSegment(seg, z, laneX, y, outPos, outYaw) {
   if (seg.kind === "straight") {

@@ -1,11 +1,11 @@
 :root {
-  --bg: #07140f;
-  --panel: rgba(8, 22, 16, 0.82);
+  --bg: #0b1220;
+  --panel: rgba(10, 16, 28, 0.84);
   --gold: #f0c14a;
   --gold-2: #ffe7a3;
   --ink: #f4efe4;
-  --muted: #c9d4c8;
-  --accent: #3ecfbf;
+  --muted: #c9d4e0;
+  --accent: #3dffd2;
   --danger: #ff7a59;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -24,7 +24,7 @@ html, body {
   overflow: hidden;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: "PingFang HK", "PingFang TC", "Noto Sans HK", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -77,7 +77,7 @@ html, body {
 h1 {
   margin: 0;
   font-size: clamp(2rem, 7vw, 3rem);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--gold-2);
   text-shadow: 0 2px 0 #6a4a10, 0 8px 24px rgba(0, 0, 0, 0.45);
 }
@@ -85,8 +85,7 @@ h1 {
 .subtitle {
   margin: 6px 0 14px;
   color: var(--accent);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0.12em;
   font-size: 0.78rem;
 }
 
@@ -179,8 +178,7 @@ h1 {
 .stat span {
   display: block;
   font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
@@ -236,17 +234,19 @@ h1 {
 
 #powerRow { top: 86px; color: var(--accent); font-weight: 700; }
 #turnPrompt {
-  top: 22%;
-  font-size: clamp(1.4rem, 5vw, 2.2rem);
+  top: 168px;
+  font-size: clamp(1.05rem, 4vw, 1.45rem);
   color: var(--gold-2);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
 }
 #tutorial {
-  bottom: 18%;
-  width: min(90vw, 420px);
-  background: rgba(7, 20, 15, 0.7);
+  top: 112px;
+  width: min(86vw, 380px);
+  background: rgba(8, 14, 26, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 6px 10px;
+  font-size: 0.86rem;
 }
 
 #newBest {
@@ -270,7 +270,8 @@ h1 {
   #touchPad { display: flex; }
   #hud { right: 8px; top: 60px; }
   #powerRow { top: 128px; }
-  #tutorial { bottom: 22%; }
+  #tutorial { top: 168px; }
+  #turnPrompt { top: 214px; }
 }
 
 @media (max-height: 430px) {

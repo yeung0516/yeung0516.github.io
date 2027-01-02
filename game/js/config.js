@@ -1,13 +1,22 @@
 /**
- * Relic Rush — centralized constants.
+ * 霓虹巷走 — centralized constants.
  * Distances are metres, time is seconds, angles are radians.
  */
-export const GAME_TITLE = "Relic Rush";
-export const GAME_SUBTITLE = "Canopy of the Lost";
-export const STORAGE_KEY = "relic-rush-v1";
+export const GAME_TITLE = "霓虹巷走";
+export const GAME_SUBTITLE = "舊城夜奔";
+export const STORAGE_KEY = "neon-alley-v1";
 
 export const LANES = Object.freeze([-1, 0, 1]);
 export const LANE_WIDTH = 2.15;
+
+/**
+ * Lane index -1 is runner-left / screen-left.
+ * The chase camera looks along +forward; with yaw 0 that puts world -X on screen-right,
+ * so lane offsets are negated relative to the mathematical right vector.
+ */
+export function laneOffset(lane) {
+  return -lane * LANE_WIDTH;
+}
 export const TRACK_HALF_WIDTH = 3.55;
 export const TRACK_THICKNESS = 0.42;
 
@@ -63,13 +72,17 @@ export const SHIELD_DURATION = 10;
 export const BOOST_DURATION = 4.2;
 export const MULTIPLIER_DURATION = 9;
 
-export const CAM_BACK = 5.8;
-export const CAM_HEIGHT = 2.72;
-export const CAM_LOOK_AHEAD = 9.2;
-export const CAM_STIFFNESS = 14;
-export const CAM_DAMPING = 7.2;
-export const CAM_FOV_BASE = 62;
-export const CAM_FOV_BOOST = 70;
+export const CAM_BACK = 10.2;
+export const CAM_HEIGHT = 7.1;
+export const CAM_LOOK_AHEAD = 22;
+export const CAM_LOOK_HEIGHT = 0.05;
+export const CAM_STIFFNESS = 11;
+export const CAM_DAMPING = 6.4;
+export const CAM_YAW_DAMP = 7.5;
+export const CAM_FOV_BASE = 64;
+export const CAM_FOV_PORTRAIT = 76;
+export const CAM_FOV_BOOST = 72;
+export const FOG_DENSITY = 0.0062;
 
 export const QUALITY = Object.freeze({
   low: {
