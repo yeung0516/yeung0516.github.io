@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { runOne } from "../src/refresh.js";
+import { runOne, runRefresh } from "../src/refresh.js";
 import { writeDoc } from "../src/store.js";
 import { createEnv } from "./helpers.js";
 
@@ -254,6 +254,83 @@ test("NY Fed EFFR and Yahoo dollar fill funds and dollar when FRED is down", asy
     } finally {
       globalThis.fetch = original;
     }
+  }
+});
+
+test("one refresh fills the missing and stale crisis factors", async () => {
+  const env = createEnv();
+  await seedIdle(env);
+  await writeDoc(env.DB, "latest", {
+    factors: {
+      creditSpread: { status: "unavailable" },
+      yieldCurve: { status: "ok", asOf: "2016-03-31" },
+      initialClaims: { status: "unavailable" },
+      cape: { status: "unavailable" },
+      consumerSentiment: { status: "ok", asOf: "2015-01-01" },
+      financialStress: { status: "unavailable" },
+      social: { status: "unavailable" },
+      fedFunds: { status: "unavailable" },
+      dollar: { status: "unavailable" },
+      vix: { status: "ok", asOf: "2027-01-01" },
+      fundingStress: { status: "ok", asOf: "2027-01-01" },
+      momentum: { status: "ok", asOf: "2027-01-01" },
+      breadth: { status: "ok", asOf: "2027-01-01" },
+      fearGreed: { status: "ok", asOf: "2027-01-01" },
+      putCall: { status: "ok", asOf: "2027-01-01" },
+      correlation: { status: "ok", asOf: "2027-01-01" },
+      fundFlows: { status: "ok", asOf: "2027-01-01" },
+      searchTrends: { status: "ok", asOf: "2027-01-01" },
+      smallCapWeakness: { status: "ok", asOf: "2027-01-01" },
+    },
+  }, "2027-01-02T00:00:00.000Z");
+  await writeDoc(env.DB, "series:T10Y2Y", [["2016-03-31", 1.05]], "2026-12-31T00:00:00.000Z");
+  await writeDoc(env.DB, "series:UMCSENT", [["2015-01-01", 98.1]], "2026-12-31T00:00:00.000Z");
+  const claims = [];
+  for (let i = 0; i < 53; i += 1) {
+    const date = new Date(Date.UTC(2025, 11, 6) + i * 7 * 86400000).toISOString().slice(0, 10);
+    claims.push([date, 200000]);
+  }
+  await writeDoc(env.DB, "series:ICSA", claims, "2026-12-31T00:00:00.000Z");
+  await writeDoc(env.DB, "series:DFF", [["2026-06-01", 4.33]], "2026-12-31T00:00:00.000Z");
+  await writeDoc(env.DB, "series:DTWEXBGS", [["2026-09-20", 120]], "2026-12-31T00:00:00.000Z");
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const href = String(url);
+    if (href.includes("BAMLH0A0HYM2")) return response(fixture("fred_bamlh0a0hym2.csv"), 200, "text/csv");
+    if (href.includes("id=ICSA") || href.includes("ICSA")) return response(fixture("fred_icsa.csv"), 200, "text/csv");
+    if (href.includes("STLFSI4")) return response(fixture("fred_stlfsi4.csv"), 200, "text/csv");
+    if (href.includes("id=DFF") || href.includes("DFF")) return response(fixture("fred_dff.csv"), 200, "text/csv");
+    if (href.includes("DTWEXBGS")) return response(fixture("fred_dtwexbgs.csv"), 200, "text/csv");
+    if (href.includes("T10Y2Y")) return response(fixture("fred_t10y2y.csv"), 200, "text/csv");
+    if (href.includes("UMCSENT")) return response(fixture("fred_umcsent.csv"), 200, "text/csv");
+    if (href.includes("tbmics.csv")) return response(fixture("umich_tbmics.csv"), 200, "text/csv");
+    if (href.includes("multpl.com")) return response("down", 521, "text/plain");
+    if (href.includes("sp500-cape-ratio.csv")) return response(fixture("cape_eco3min.csv"), 200, "text/csv");
+    if (href.includes("stocktwits.com")) {
+      return response({
+        messages: [
+          { entities: { sentiment: { basic: "Bearish" } } },
+          { entities: { sentiment: { basic: "Bearish" } } },
+          { entities: { sentiment: { basic: "Bearish" } } },
+          { entities: { sentiment: { basic: "Bullish" } } },
+          { entities: { sentiment: { basic: "Bullish" } } },
+        ],
+      });
+    }
+    return response("unavailable", 404, "text/plain");
+  };
+  try {
+    const steps = await runRefresh(env, { now: new Date("2027-01-02T00:17:00Z") });
+    assert.ok(steps.length > 1);
+    const snapshot = JSON.parse(await env.SNAPSHOT.get("snapshot"));
+    for (const id of ["creditSpread", "yieldCurve", "initialClaims", "cape", "consumerSentiment", "financialStress", "social", "fedFunds", "dollar"]) {
+      const factor = snapshot.factors.find((row) => row.id === id);
+      assert.equal(factor.status, "ok", `${id} ${factor.status} ${factor.asOf || ""} ${factor.reason || ""}`);
+    }
+    assert.ok(snapshot.composite.coverage >= 0.48);
+  } finally {
+    globalThis.fetch = original;
   }
 });
 

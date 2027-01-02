@@ -37,7 +37,7 @@ test("a live refresh lease blocks a second refresh", async () => {
   assert.ok(await acquireLease(db, "2026-12-05T15:02:00.000Z"));
 });
 
-test("a dirty chart is rebuilt before another upstream fetch", async () => {
+test("a dirty chart is rebuilt in the same run as the next data task", async () => {
   const env = createEnv({ FRED_API_KEY: "fred-test-key" });
   await writeDoc(env.DB, "meta", {
     tasks: {},
@@ -58,8 +58,8 @@ test("a dirty chart is rebuilt before another upstream fetch", async () => {
   };
   try {
     const outcome = await runOne(env, { now: new Date("2026-12-05T15:00:00.000Z") });
-    assert.equal(outcome.task, "rebuild-chart");
-    assert.equal(called, false);
+    assert.equal(outcome.task, "yahoo-market");
+    assert.equal(called, true);
     const chart = JSON.parse((await env.DB.prepare("SELECT body FROM documents WHERE id = ?").bind("chart").first()).body);
     assert.equal(chart.daily.length, 1);
   } finally {

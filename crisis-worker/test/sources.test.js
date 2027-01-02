@@ -6,6 +6,7 @@ import {
   parseCnn,
   parseCapeCsv,
   parseFredCsv,
+  parseOfrFsi,
   parseFredObservations,
   parseFunding,
   parseNyFedEffr,
@@ -104,6 +105,8 @@ test("parsers keep the fields the score needs", () => {
   const effr = parseNyFedEffr(JSON.parse(readFileSync(new URL("./fixtures/nyfed_effr.json", import.meta.url), "utf8")));
   assert.equal(effr.at(-1)[0], "2026-12-30");
   assert.equal(effr.at(-1)[1], 4.14);
+
+  assert.deepEqual(parseOfrFsi("Date,OFR FSI\n2026-12-29,-2.377\n2026-12-30,-2.146\n").at(-1), ["2026-12-30", -2.146]);
 
   const iwm = parseYahooChart(JSON.parse(readFileSync(new URL("./fixtures/yahoo_iwm_chart.json", import.meta.url), "utf8")));
   assert.ok(iwm.bars.length >= 64);

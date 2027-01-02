@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runOne } from "../src/refresh.js";
+import { runOne, runRefresh } from "../src/refresh.js";
 import { createEnv } from "./helpers.js";
 
 test("one Yahoo refresh publishes the same snapshot every reader will see", async () => {
@@ -30,20 +30,14 @@ test("one Yahoo refresh publishes the same snapshot every reader will see", asyn
 
   try {
     const now = new Date("2026-12-05T18:00:00Z");
-    const first = await runOne(env, { now });
-    assert.equal(first.task, "yahoo-market");
-    assert.equal(first.status, "ok");
+    const steps = await runRefresh(env, { now });
+    assert.equal(steps.some((step) => step.task === "yahoo-market" && step.status === "ok"), true);
     let snapshot = JSON.parse(await env.SNAPSHOT.get("snapshot"));
     const vix = snapshot.factors.find((factor) => factor.id === "vix");
     assert.equal(vix.status, "ok");
     assert.equal(vix.source, "Yahoo Finance ^VIX");
     assert.ok(snapshot.composite.score > 20);
     assert.equal(snapshot.factors.find((factor) => factor.id === "cape").status, "unavailable");
-
-    for (let step = 0; step < 8 && !(snapshot.chart.daily || []).length; step += 1) {
-      await runOne(env, { now: new Date(now.getTime() + (step + 1) * 60000) });
-      snapshot = JSON.parse(await env.SNAPSHOT.get("snapshot"));
-    }
     assert.ok(snapshot.chart.daily.length > 100);
   } finally {
     globalThis.fetch = original;

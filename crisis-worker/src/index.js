@@ -15,7 +15,7 @@ export default {
   },
 
   async scheduled(_event, env) {
-    await runRefresh(env, { maxSteps: 1 });
+    await runRefresh(env);
   },
 };
 
