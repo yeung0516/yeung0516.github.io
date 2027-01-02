@@ -1,0 +1,74 @@
+[
+  {
+    "id": "office",
+    "name": "阿珊",
+    "role": "寫字樓",
+    "glb": "office.glb"
+  },
+  {
+    "id": "student",
+    "name": "阿俊",
+    "role": "學生",
+    "glb": "student.glb"
+  },
+  {
+    "id": "chef",
+    "name": "蓮姐",
+    "role": "點心師傅",
+    "glb": "chef.glb"
+  },
+  {
+    "id": "driver",
+    "name": "強哥",
+    "role": "小巴司機",
+    "glb": "driver.glb"
+  },
+  {
+    "id": "artist",
+    "name": "阿詩",
+    "role": "街頭畫家",
+    "glb": "artist.glb"
+  },
+  {
+    "id": "lion",
+    "name": "阿龍",
+    "role": "醒獅",
+    "glb": "lion.glb"
+  },
+  {
+    "id": "grandma",
+    "name": "珍姐",
+    "role": "買餸",
+    "glb": "grandma.glb"
+  },
+  {
+    "id": "hiker",
+    "name": "阿峰",
+    "role": "行山",
+    "glb": "hiker.glb"
+  },
+  {
+    "id": "tea",
+    "name": "阿晴",
+    "role": "茶餐廳",
+    "glb": "tea.glb"
+  },
+  {
+    "id": "tramfan",
+    "name": "阿樂",
+    "role": "電車迷",
+    "glb": "tramfan.glb"
+  },
+  {
+    "id": "fisher",
+    "name": "阿月",
+    "role": "漁家",
+    "glb": "fisher.glb"
+  },
+  {
+    "id": "builder",
+    "name": "阿斌",
+    "role": "地盤",
+    "glb": "builder.glb"
+  }
+]

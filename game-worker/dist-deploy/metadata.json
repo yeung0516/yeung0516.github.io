@@ -1,0 +1,32 @@
+{
+  "main_module": "worker.js",
+  "compatibility_date": "2026-12-31",
+  "bindings": [
+    {
+      "type": "durable_object_namespace",
+      "name": "MATCHMAKER",
+      "class_name": "Matchmaker"
+    },
+    {
+      "type": "durable_object_namespace",
+      "name": "ROOMS",
+      "class_name": "GameRoom"
+    },
+    {
+      "type": "durable_object_namespace",
+      "name": "LEADERBOARD",
+      "class_name": "Leaderboard"
+    }
+  ],
+  "migrations": {
+    "new_tag": "v1",
+    "new_sqlite_classes": [
+      "Matchmaker",
+      "GameRoom",
+      "Leaderboard"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

@@ -8,74 +8,68 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="霓虹巷走">
   <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="霓虹巷走：原創三維無盡跑酷，喺舊香港夜街狂奔。轉線、跳、跣低，避開電車同小巴，執蛋撻菠蘿油，唔好俾醒獅追上。">
-  <title>霓虹巷走 — 舊城夜奔</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230b1220%22/><rect x=%2218%22 y=%2222%22 width=%2218%22 height=%2256%22 rx=%224%22 fill=%22%23ff4d6d%22/><rect x=%2241%22 y=%2214%22 width=%2218%22 height=%2264%22 rx=%224%22 fill=%22%233dffd2%22/><rect x=%2264%22 y=%2228%22 width=%2218%22 height=%2250%22 rx=%224%22 fill=%22%23ffd166%22/></svg>">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230b1220%22/><rect x=%2218%22 y=%2222%22 width=%2218%22 height=%2256%22 rx=%224%22 fill=%22%23ff4d6d%22/><rect x=%2241%22 y=%2214%22 width=%2218%22 height=%2264%22 rx=%224%22 fill=%22%233dffd2%22/><rect x=%2264%22 y=%2228%22 width=%2218%22 height=%2250%22 rx=%224%22 fill=%22%23ffd166%22/></svg>">
-  <link rel="stylesheet" href="game/css/relic.css">
+  <meta name="description" content="霓虹巷走方塊城：原創方塊香港城市跑酷。揀角色，喺大街小巷轉線、跳、踎低，可以同房入面其他玩家一齊跑。">
+  <title>霓虹巷走 — 方塊城</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%230b1220%22/><rect x=%2218%22 y=%2218%22 width=%2228%22 height=%2228%22 fill=%22%23ff4d6d%22/><rect x=%2254%22 y=%2218%22 width=%2228%22 height=%2228%22 fill=%22%233dffd2%22/><rect x=%2218%22 y=%2254%22 width=%2228%22 height=%2228%22 fill=%22%23ffd166%22/><rect x=%2254%22 y=%2254%22 width=%2228%22 height=%2228%22 fill=%22%237aa2ff%22/></svg>">
+  <link rel="stylesheet" href="game/css/relic.css?v=3.0.0">
 </head>
 <body>
-  <canvas id="gameCanvas" aria-label="霓虹巷走三維遊戲畫面"></canvas>
+  <canvas id="gameCanvas" aria-label="霓虹巷走方塊城三維畫面"></canvas>
   <div id="app">
     <div id="hud" hidden>
       <div class="stat"><span>分數</span><strong id="scoreValue">0</strong></div>
       <div class="stat"><span>金幣</span><strong id="coinValue">0</strong></div>
       <div class="stat"><span>距離</span><strong id="distValue">0 米</strong></div>
-      <div class="stat"><span>連擊</span><strong id="multiValue">x1</strong></div>
+      <div class="stat"><span>同場</span><strong id="multiValue">單人</strong></div>
       <div class="stat"><span>最高</span><strong id="bestValue">0</strong></div>
     </div>
-    <button class="btn secondary" id="muteBtn" type="button" aria-pressed="false" aria-label="音效開">音效開</button>
+    <button class="btn secondary" id="muteBtn" type="button" hidden aria-label="音效開">音效開</button>
     <button class="btn secondary" id="pauseBtn" type="button" hidden aria-label="暫停">暫停</button>
-    <div id="powerRow" aria-live="polite"></div>
-    <div id="turnPrompt" hidden></div>
+    <div id="netStatus" aria-live="polite"></div>
+    <div id="routeChoice" hidden>
+      <p>前面路口，揀條路</p>
+      <button type="button" data-route="left">← 左轉</button>
+      <button type="button" data-route="straight">↑ 直行</button>
+      <button type="button" data-route="right">右轉 →</button>
+      <small>唔揀都會照跑，冇懲罰</small>
+    </div>
     <div id="tutorial" hidden></div>
-    <div id="fpsMeter" hidden></div>
     <div id="touchPad" hidden>
       <button type="button" data-act="left" aria-label="向左">左</button>
       <button type="button" data-act="jump" aria-label="跳">跳</button>
-      <button type="button" data-act="slide" aria-label="跣低">跣</button>
+      <button type="button" data-act="slide" aria-label="踎低">踎地</button>
       <button type="button" data-act="right" aria-label="向右">右</button>
     </div>
 
     <section class="panel" id="menu">
       <h1>霓虹巷走</h1>
-      <p class="subtitle">舊城夜奔</p>
-      <p class="lead">喺舊香港夜街狂奔：唐樓、霓虹招牌、竹棚同街市檔。轉線避開電車小巴，跳過的士，跣過晾衫竹，執金幣、蛋撻同菠蘿油，唔好俾後面隻醒獅追上。</p>
-      <p class="help">最高分：<strong id="menuBest">0</strong></p>
+      <p class="subtitle">方塊城</p>
+      <div class="avatarStage">
+        <canvas id="avatarPreview" width="180" height="180" aria-label="角色預覽"></canvas>
+        <div id="avatarPicker" role="listbox" aria-label="揀角色"></div>
+      </div>
+      <p class="lead">喺方塊香港城市入面跑。路口可以揀左轉、直行或者右轉；唔揀就照直行，冇懲罰。伺服器連唔上就會用單人模式，電腦角色會標明「電腦」。</p>
+      <label class="nick">花名（可留空）
+        <input id="nickInput" maxlength="12" autocomplete="off" aria-label="花名">
+      </label>
       <div class="row">
-        <button class="btn" id="playBtn" type="button">開始</button>
+        <button class="btn" id="playBtn" type="button">入房開跑</button>
+        <button class="btn secondary" id="soloBtn" type="button">單人練習</button>
       </div>
-      <p class="help">左右掃或者用方向鍵轉線。向上掃或者空白鍵就跳。向下掃就跣低。Esc 暫停。</p>
-      <div class="settings">
-        <label>畫質
-          <select id="qualitySelect" aria-label="畫質">
-            <option value="auto">自動</option>
-            <option value="low">低</option>
-            <option value="medium">中</option>
-            <option value="high">高</option>
-          </select>
-        </label>
-        <label>減少鏡頭晃動
-          <input id="motionToggle" type="checkbox">
-        </label>
-      </div>
-      <p class="fine">原創遊戲。載入之後可以離線玩。最高分只留喺呢部機。改畫質要重新載入先生效。</p>
+      <p class="help">左右掃轉線。路口時左右掃或者撳大掣揀路。向上掃就跳，向下掃就踎低。</p>
     </section>
 
     <section class="panel" id="pausePanel" hidden>
       <h1>暫停</h1>
-      <p class="lead">夜街靜咗一陣，等你抖吓。</p>
       <div class="row">
         <button class="btn" id="resumeBtn" type="button">繼續</button>
-        <button class="btn secondary" id="quitBtn" type="button">返回</button>
       </div>
     </section>
 
     <section class="panel" id="overPanel" hidden>
       <h1>今鋪玩完</h1>
-      <p id="newBest" hidden>新紀錄</p>
-      <p class="lead">分數 <strong id="overScore">0</strong> · 最高 <strong id="overBest">0</strong></p>
-      <p class="help">距離 <strong id="overDist">0 米</strong> · 金幣 <strong id="overCoins">0</strong> · 點心 <strong id="overGems">0</strong></p>
+      <p class="lead" id="overReason">撞到障礙</p>
+      <p class="help">分數 <strong id="overScore">0</strong> · 距離 <strong id="overDist">0 米</strong></p>
       <div class="row">
         <button class="btn" id="retryBtn" type="button">再嚟一次</button>
         <button class="btn secondary" id="menuBtn" type="button">返回</button>
@@ -84,7 +78,7 @@
 
     <section class="panel" id="fallback" hidden>
       <h1>需要 WebGL</h1>
-      <p class="lead">霓虹巷走要用 WebGL 先畫到夜街。請用最新 Safari 或者 Chrome；如果畫面一直空白，可以試吓閂咗低電量模式。</p>
+      <p class="lead">霓虹巷走要用 WebGL 先畫到方塊城。請用最新 Safari 或者 Chrome。</p>
     </section>
 
     <section class="panel" id="errorPanel" hidden>
@@ -95,6 +89,6 @@
   <noscript>
     <p style="color:#fff;padding:24px">霓虹巷走需要 JavaScript。</p>
   </noscript>
-  <script type="module" src="game/js/main.js"></script>
+  <script type="module" src="game/js/main.js?v=3.0.0"></script>
 </body>
 </html>
