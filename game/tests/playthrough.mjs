@@ -115,7 +115,7 @@ while (Date.now() - started < 22000) {
 
 const end = await page.evaluate(() => window.__RELIC_RUSH__.getState());
 await mkdir("/opt/cursor/artifacts", { recursive: true });
-await page.screenshot({ path: "/opt/cursor/artifacts/relic-rush-playthrough.png" });
+await page.screenshot({ path: "/opt/cursor/artifacts/neon-alley-playthrough.png" });
 await browser.close();
 server.close();
 

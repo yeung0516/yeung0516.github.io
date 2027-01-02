@@ -15,7 +15,7 @@ import {
   JUMP_BUFFER,
   JUMP_SPEED,
   LANE_CHANGE_TIME,
-  LANE_WIDTH,
+  laneOffset,
   MAGNET_DURATION,
   MAGNET_RADIUS,
   MULTIPLIER_DURATION,
@@ -207,7 +207,7 @@ export function createSim(world) {
     for (let i = 0; i < seg.coins.length; i += 1) {
       const c = seg.coins[i];
       if (c.taken) continue;
-      const dx = (c.lane * LANE_WIDTH) - player.laneX;
+      const dx = laneOffset(c.lane) - player.laneX;
       const dz = (seg.distanceStart + c.z) - player.distance;
       const dy = c.y - (player.y + 0.7);
       const dist = Math.hypot(dx, dy, dz);
@@ -234,7 +234,7 @@ export function createSim(world) {
     for (let i = 0; i < seg.powerups.length; i += 1) {
       const p = seg.powerups[i];
       if (p.taken) continue;
-      const dx = (p.lane * LANE_WIDTH) - player.laneX;
+      const dx = laneOffset(p.lane) - player.laneX;
       const dz = (seg.distanceStart + p.z) - player.distance;
       if (Math.abs(dx) < 0.95 && Math.abs(dz) < 0.95 && Math.abs(p.y - (player.y + 0.8)) < 1.4) {
         p.taken = true;
@@ -264,7 +264,7 @@ export function createSim(world) {
       const lanes = o.allLanes ? [-1, 0, 1] : [o.lane];
       let laneHit = false;
       for (let L = 0; L < lanes.length; L += 1) {
-        const lx = lanes[L] * LANE_WIDTH;
+        const lx = laneOffset(lanes[L]);
         const halfW = ((o.width || 1.7) * 0.5) - HIT_FORGIVE;
         if (Math.abs(player.laneX - lx) < halfW + PLAYER_RADIUS * 0.85) laneHit = true;
       }
@@ -389,10 +389,10 @@ export function createSim(world) {
 
     if (player.laneT < 1) {
       player.laneT = Math.min(1, player.laneT + dt / LANE_CHANGE_TIME);
-      const target = player.lane * LANE_WIDTH;
+      const target = laneOffset(player.lane);
       player.laneX = lerp(player.laneFrom, target, smoothstep(player.laneT));
     } else {
-      player.laneX = player.lane * LANE_WIDTH;
+      player.laneX = laneOffset(player.lane);
     }
 
     if (player.jumpBuf > 0) player.jumpBuf -= dt;

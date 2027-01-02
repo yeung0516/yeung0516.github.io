@@ -1,99 +1,99 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Relic Rush">
-  <meta name="theme-color" content="#07140f">
-  <meta name="description" content="Relic Rush: an original 3D endless runner through jungle ruins. Switch lanes, jump, slide, and outrun the stone warden.">
-  <title>Relic Rush — Canopy of the Lost</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2307140f%22/><path d=%22M20 70 L50 18 L80 70 Z%22 fill=%22%23f0c14a%22/><circle cx=%2250%22 cy=%2258%22 r=%2210%22 fill=%22%233ecfbf%22/></svg>">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2307140f%22/><path d=%22M20 70 L50 18 L80 70 Z%22 fill=%22%23f0c14a%22/><circle cx=%2250%22 cy=%2258%22 r=%2210%22 fill=%22%233ecfbf%22/></svg>">
+  <meta name="apple-mobile-web-app-title" content="霓虹巷走">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="霓虹巷走：原創三維無盡跑酷，喺舊香港夜街狂奔。轉線、跳、跣低，避開電車同小巴，執蛋撻菠蘿油，唔好俾醒獅追上。">
+  <title>霓虹巷走 — 舊城夜奔</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230b1220%22/><rect x=%2218%22 y=%2222%22 width=%2218%22 height=%2256%22 rx=%224%22 fill=%22%23ff4d6d%22/><rect x=%2241%22 y=%2214%22 width=%2218%22 height=%2264%22 rx=%224%22 fill=%22%233dffd2%22/><rect x=%2264%22 y=%2228%22 width=%2218%22 height=%2250%22 rx=%224%22 fill=%22%23ffd166%22/></svg>">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230b1220%22/><rect x=%2218%22 y=%2222%22 width=%2218%22 height=%2256%22 rx=%224%22 fill=%22%23ff4d6d%22/><rect x=%2241%22 y=%2214%22 width=%2218%22 height=%2264%22 rx=%224%22 fill=%22%233dffd2%22/><rect x=%2264%22 y=%2228%22 width=%2218%22 height=%2250%22 rx=%224%22 fill=%22%23ffd166%22/></svg>">
   <link rel="stylesheet" href="game/css/relic.css">
 </head>
 <body>
-  <canvas id="gameCanvas" aria-label="Relic Rush 3D game view"></canvas>
+  <canvas id="gameCanvas" aria-label="霓虹巷走三維遊戲畫面"></canvas>
   <div id="app">
     <div id="hud" hidden>
-      <div class="stat"><span>Score</span><strong id="scoreValue">0</strong></div>
-      <div class="stat"><span>Relics</span><strong id="coinValue">0</strong></div>
-      <div class="stat"><span>Distance</span><strong id="distValue">0 m</strong></div>
-      <div class="stat"><span>Combo</span><strong id="multiValue">x1</strong></div>
-      <div class="stat"><span>Best</span><strong id="bestValue">0</strong></div>
+      <div class="stat"><span>分數</span><strong id="scoreValue">0</strong></div>
+      <div class="stat"><span>金幣</span><strong id="coinValue">0</strong></div>
+      <div class="stat"><span>距離</span><strong id="distValue">0 米</strong></div>
+      <div class="stat"><span>連擊</span><strong id="multiValue">x1</strong></div>
+      <div class="stat"><span>最高</span><strong id="bestValue">0</strong></div>
     </div>
-    <button class="btn secondary" id="muteBtn" type="button" aria-pressed="false">Sound on</button>
-    <button class="btn secondary" id="pauseBtn" type="button" hidden>Pause</button>
+    <button class="btn secondary" id="muteBtn" type="button" aria-pressed="false" aria-label="音效開">音效開</button>
+    <button class="btn secondary" id="pauseBtn" type="button" hidden aria-label="暫停">暫停</button>
     <div id="powerRow" aria-live="polite"></div>
     <div id="turnPrompt" hidden></div>
     <div id="tutorial" hidden></div>
     <div id="fpsMeter" hidden></div>
     <div id="touchPad" hidden>
-      <button type="button" data-act="left" aria-label="Move left">Left</button>
-      <button type="button" data-act="jump" aria-label="Jump">Jump</button>
-      <button type="button" data-act="slide" aria-label="Slide">Slide</button>
-      <button type="button" data-act="right" aria-label="Move right">Right</button>
+      <button type="button" data-act="left" aria-label="向左">左</button>
+      <button type="button" data-act="jump" aria-label="跳">跳</button>
+      <button type="button" data-act="slide" aria-label="跣低">跣</button>
+      <button type="button" data-act="right" aria-label="向右">右</button>
     </div>
 
     <section class="panel" id="menu">
-      <h1>RELIC RUSH</h1>
-      <p class="subtitle">Canopy of the Lost</p>
-      <p class="lead">Sprint the mossy causeways of a forgotten jungle city. Gather sun-gold relics, ride the wind, and stay ahead of the stone warden.</p>
-      <p class="help">Best score: <strong id="menuBest">0</strong></p>
+      <h1>霓虹巷走</h1>
+      <p class="subtitle">舊城夜奔</p>
+      <p class="lead">喺舊香港夜街狂奔：唐樓、霓虹招牌、竹棚同街市檔。轉線避開電車小巴，跳過的士，跣過晾衫竹，執金幣、蛋撻同菠蘿油，唔好俾後面隻醒獅追上。</p>
+      <p class="help">最高分：<strong id="menuBest">0</strong></p>
       <div class="row">
-        <button class="btn" id="playBtn" type="button">Start run</button>
+        <button class="btn" id="playBtn" type="button">開始</button>
       </div>
-      <p class="help">Swipe or use arrows / WASD. Up or Space jumps. Down slides. Esc pauses.</p>
+      <p class="help">左右掃或者用方向鍵轉線。向上掃或者空白鍵就跳。向下掃就跣低。Esc 暫停。</p>
       <div class="settings">
-        <label>Quality
-          <select id="qualitySelect">
-            <option value="auto">Auto</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
+        <label>畫質
+          <select id="qualitySelect" aria-label="畫質">
+            <option value="auto">自動</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
           </select>
         </label>
-        <label>Reduce camera motion
+        <label>減少鏡頭晃動
           <input id="motionToggle" type="checkbox">
         </label>
       </div>
-      <p class="fine">Original game. Runs offline after load. Best scores stay on this device. Quality changes apply after reload.</p>
+      <p class="fine">原創遊戲。載入之後可以離線玩。最高分只留喺呢部機。改畫質要重新載入先生效。</p>
     </section>
 
     <section class="panel" id="pausePanel" hidden>
-      <h1>Paused</h1>
-      <p class="lead">The canopy holds its breath.</p>
+      <h1>暫停</h1>
+      <p class="lead">夜街靜咗一陣，等你抖吓。</p>
       <div class="row">
-        <button class="btn" id="resumeBtn" type="button">Resume</button>
-        <button class="btn secondary" id="quitBtn" type="button">Menu</button>
+        <button class="btn" id="resumeBtn" type="button">繼續</button>
+        <button class="btn secondary" id="quitBtn" type="button">返回</button>
       </div>
     </section>
 
     <section class="panel" id="overPanel" hidden>
-      <h1>Run over</h1>
-      <p id="newBest" hidden>NEW BEST</p>
-      <p class="lead">Score <strong id="overScore">0</strong> · Best <strong id="overBest">0</strong></p>
-      <p class="help">Distance <strong id="overDist">0 m</strong> · Relics <strong id="overCoins">0</strong> · Idols <strong id="overGems">0</strong></p>
+      <h1>今鋪玩完</h1>
+      <p id="newBest" hidden>新紀錄</p>
+      <p class="lead">分數 <strong id="overScore">0</strong> · 最高 <strong id="overBest">0</strong></p>
+      <p class="help">距離 <strong id="overDist">0 米</strong> · 金幣 <strong id="overCoins">0</strong> · 點心 <strong id="overGems">0</strong></p>
       <div class="row">
-        <button class="btn" id="retryBtn" type="button">Run again</button>
-        <button class="btn secondary" id="menuBtn" type="button">Menu</button>
+        <button class="btn" id="retryBtn" type="button">再嚟一次</button>
+        <button class="btn secondary" id="menuBtn" type="button">返回</button>
       </div>
     </section>
 
     <section class="panel" id="fallback" hidden>
-      <h1>WebGL needed</h1>
-      <p class="lead">Relic Rush needs WebGL to draw the ruins. Try the latest Safari or Chrome, and turn off Low Power Mode if the canvas stays blank.</p>
+      <h1>需要 WebGL</h1>
+      <p class="lead">霓虹巷走要用 WebGL 先畫到夜街。請用最新 Safari 或者 Chrome；如果畫面一直空白，可以試吓閂咗低電量模式。</p>
     </section>
 
     <section class="panel" id="errorPanel" hidden>
-      <h1>Could not start</h1>
-      <p class="lead" id="errorText">Please reload the page.</p>
+      <h1>開唔到遊戲</h1>
+      <p class="lead" id="errorText">請重新載入呢一頁。</p>
     </section>
   </div>
   <noscript>
-    <p style="color:#fff;padding:24px">Relic Rush needs JavaScript.</p>
+    <p style="color:#fff;padding:24px">霓虹巷走需要 JavaScript。</p>
   </noscript>
   <script type="module" src="game/js/main.js"></script>
 </body>

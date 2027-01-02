@@ -1,10 +1,11 @@
 /**
- * Relic Rush bootstrap: state machine, fixed-timestep loop, scene sync, debug API.
+ * 霓虹巷走 bootstrap: state machine, fixed-timestep loop, scene sync, debug API.
  */
 import * as THREE from "../vendor/three.module.js";
 import { createAudio } from "./audio.js";
 import { createHunter, createWarden } from "./character.js";
 import {
+  FOG_DENSITY,
   MAX_FRAME_DT,
   MAX_PHYS_STEPS,
   PHYS_DT,
@@ -15,6 +16,7 @@ import {
   createLights,
   createMaterials,
   createSky,
+  createSkyline,
   createTextures,
   createTrackKit,
   createWater,
@@ -36,14 +38,14 @@ const params = new URLSearchParams(window.location.search);
 const debug = params.has("debug") || params.has("autostart");
 
 function showFatal(message) {
-  ui.showError(message || "Something went wrong. Reload to try again.");
+  ui.showError(message || "出咗問題，請重新載入再試。");
 }
 
 window.addEventListener("error", (event) => {
-  showFatal(event.message || "Unexpected error");
+  showFatal(event.message || "發生未預期錯誤");
 });
 window.addEventListener("unhandledrejection", (event) => {
-  showFatal(String(event.reason || "Unexpected error"));
+  showFatal(String(event.reason || "發生未預期錯誤"));
 });
 
 function boot() {
@@ -63,11 +65,13 @@ function boot() {
   }
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x8fb9a8, 0.012);
+  scene.fog = new THREE.FogExp2(0x1a2438, FOG_DENSITY);
   const textures = createTextures();
   const materials = createMaterials(textures);
   const sky = createSky();
   scene.add(sky);
+  const skyline = createSkyline(materials);
+  scene.add(skyline.root);
   const lights = createLights(scene, gfx.quality);
   const ground = createGround(materials);
   scene.add(ground);
@@ -148,6 +152,7 @@ function boot() {
     playerPos.set(pose.x, pose.y, pose.z);
     hunter.root.position.copy(playerPos);
     hunter.root.rotation.y = yawBox.value;
+    const runnerYaw = yawBox.value;
     hunter.pose(time, {
       speed: view.speed,
       sliding: view.sliding,
@@ -165,10 +170,11 @@ function boot() {
       warden.root.position.copy(wardenPos);
       warden.root.rotation.y = yawBox.value;
       warden.pose(time, view.speed);
-      warden.root.scale.setScalar(1.15);
+      warden.root.scale.setScalar(0.92);
     }
 
     sky.position.copy(playerPos);
+    skyline.follow(playerPos, runnerYaw);
     ground.position.x = playerPos.x;
     ground.position.z = playerPos.z;
     if (water) {
@@ -183,10 +189,10 @@ function boot() {
 
   function tutorialText() {
     if (save.tutorialDone) return "";
-    if (tutorialT < 3.2) return "Swipe left or right, or use arrows, to change lanes.";
-    if (tutorialT < 6.2) return "Swipe up or press Space to jump gaps and hurdles.";
-    if (tutorialT < 9.2) return "Swipe down to slide under beams.";
-    if (tutorialT < 12.5) return "When a turn appears, swipe the matching way before the corner.";
+    if (tutorialT < 3.2) return "左右掃，或者用方向鍵轉線。";
+    if (tutorialT < 6.2) return "向上掃或者撳空白鍵，跳過缺口同的士。";
+    if (tutorialT < 9.2) return "向下掃，跣過晾衫竹。";
+    if (tutorialT < 12.5) return "見到轉角，就向同一邊掃。";
     return "";
   }
 
@@ -465,6 +471,8 @@ function boot() {
       gems: sim.state.gems,
       distance: sim.state.distance,
       lane: sim.player.lane,
+      laneX: sim.player.laneX,
+      yaw: sim.player.yaw,
       y: sim.player.y,
       sliding: sim.player.sliding,
       grounded: sim.player.grounded,
@@ -497,11 +505,20 @@ function boot() {
     },
     world,
     sim,
+    projectRunner: () => {
+      const v = playerPos.clone().project(gfx.camera);
+      return {
+        ndcX: v.x,
+        ndcY: v.y,
+        screenX: (v.x * 0.5 + 0.5) * canvas.clientWidth,
+        screenY: (-v.y * 0.5 + 0.5) * canvas.clientHeight,
+      };
+    },
   };
 }
 
 try {
   boot();
 } catch (err) {
-  showFatal(err && err.message ? err.message : "Failed to start Relic Rush");
+  showFatal(err && err.message ? err.message : "開唔到霓虹巷走");
 }

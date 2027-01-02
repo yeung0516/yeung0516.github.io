@@ -4,7 +4,7 @@
 import {
   BASE_SPEED,
   FIRST_TURN_AT,
-  LANE_WIDTH,
+  laneOffset,
   MAX_SPEED,
   SAFE_SEGMENTS,
   SEGMENT_LENGTH,
@@ -192,7 +192,7 @@ export function createWorld(rng) {
     segmentByIndex,
     speedAt,
     difficultyAt,
-    laneX: (lane) => lane * LANE_WIDTH,
+    laneX: (lane) => laneOffset(lane),
     reset(nextRng) {
       rng = nextRng;
       segments.length = 0;
